@@ -324,3 +324,17 @@ describe("statistics and undo (A140)", () => {
     assert.deepEqual([today.created, today.done, today.open], [2, 1, 1]);
   });
 });
+
+describe("footer short line", () => {
+  it("names an item added and finished since the version only under „erledigt“, not under „neu“ as well", async () => {
+    const p = await freshProject("delta");
+    const old = (await api(`/projects/${p}/items`, { method: "POST", body: { kind: "A", title: "Alt" } })).body.item.ref;
+    const since = (await api("/version")).body.version;
+    const open = (await api(`/projects/${p}/items`, { method: "POST", body: { kind: "A", title: "Neu offen" } })).body.item.ref;
+    const both = (await api(`/projects/${p}/items`, { method: "POST", body: { kind: "A", title: "Neu und fertig" } })).body.item.ref;
+    for (const ref of [old, both]) await api(`/projects/${p}/items/${ref}`, { method: "PATCH", body: { status: "done" } });
+    const line = async (q) => (await api(`/projects/${p}/footer?delta=1&lang=de&${q}`)).body.footer;
+    assert.equal(await line(`since=${since}`), `neu: ${open} · erledigt: ${old}, ${both}`);
+    assert.equal(await line(`since=${encodeURIComponent("2000-01-01T00:00:00Z")}`), `neu: ${open} · erledigt: ${old}, ${both}`, "an ISO time too");
+  });
+});

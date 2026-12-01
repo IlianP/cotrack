@@ -1719,8 +1719,10 @@ export function buildFooter(
     const isClosed = changed
       ? (i) => changed.closed.has(itemKey(i)) || changed.created.has(itemKey(i))
       : (i) => i.closed_at && i.closed_at >= since;
-    const created = own.filter(isNew).map((i) => lbl(itemKey(i)));
-    const done = own.filter((i) => i.status === "done" && isClosed(i)).map((i) => lbl(itemKey(i)));
+    const isDone = (i) => i.status === "done" && isClosed(i);
+    // each item once, in its latest state: one added and finished since then is only "erledigt", not "neu" as well
+    const created = own.filter((i) => isNew(i) && !isDone(i)).map((i) => lbl(itemKey(i)));
+    const done = own.filter(isDone).map((i) => lbl(itemKey(i)));
     const dl = FOOTER_DELTA_LABELS[lang] || FOOTER_DELTA_LABELS.de;
     if (created.length) delta.push(`${dl.created}: ${created.join(", ")}`);
     if (done.length) delta.push(`${dl.done}: ${done.join(", ")}`);

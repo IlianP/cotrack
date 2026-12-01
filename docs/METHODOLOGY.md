@@ -35,7 +35,8 @@
   - Ticking the last box does not close the action, and an action may be closed with open boxes. A tick does not count as
     "done" in the short line. On `/convert` (I → A) the checklist moves along.
 - **Footer:** full only on "Status?", at the end of larger pieces of work, or roughly every four answers;
-  when items change just the short line "neu: … · erledigt: …"; otherwise nothing at all.
+  when items change just the short line "neu: … · erledigt: …"; otherwise nothing at all. Each item appears in it once, in
+  its latest state: added and already finished → only under "erledigt" (since 1 Dec 2026).
 - **Group markers (v2.6):** The footer shows `👤` for your items and `🤖` for the AI's (instead of "Du:" and "🤖KI:") –
   language-independent and shorter. Since 20 Nov 2026 without a colon, like 💡 and ⚠️ (the middle dot separates the groups);
   only text markers ("Du", "KI") still get one. In the text, responsibility is still called "Du" (you) and "KI" (AI). Since v2.7 the
