@@ -83,7 +83,8 @@
   - Das Feld „Auch angezeigt in“ pflegt die KI; im Bearbeiten-Dialog erscheint es nur, wenn es befüllt ist. Selbst eintragen
     geht über „+ Auch angezeigt in“: Name, Kürzel oder Repo tippen und aus den Vorschlägen wählen (bis zu 5 Projekte).
 - **Fußzeile:** voll nur bei „Stand?“, am Ende größerer Arbeiten oder etwa alle vier Antworten;
-  bei Änderungen nur die Kurzzeile „neu: … · erledigt: …“; sonst gar nichts.
+  bei Änderungen nur die Kurzzeile „neu: … · erledigt: …“; sonst gar nichts. Jeder Punkt steht darin nur einmal, im
+  letzten Zustand: neu angelegt und schon erledigt → nur unter „erledigt“ (seit 01.12.2026).
 - **Gruppenzeichen (v2.6):** In der Fußzeile steht `👤` für deine Punkte und `🤖` für die der KI (statt „Du:“ und „🤖KI:“) –
   sprachunabhängig, kürzer. Seit 20.11.2026 ohne Doppelpunkt, wie 💡 und ⚠️ (der Mittelpunkt trennt die Gruppen); nur
   Kennzeichen aus Text („Du“, „KI“) bekommen ihn weiter. Die Zuständigkeit heißt im Text weiter „Du“ und „KI“. Seit v2.7 lassen sich die Kennzeichen in

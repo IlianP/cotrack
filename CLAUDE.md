@@ -130,6 +130,7 @@
 - Footer delta (A121): `since` is either the version number from `cotrack_status` (the instance-wide newest event id,
   `latestEvent` in `src/mcp.js`, so it also fits a footer over several projects; digits = event id; `sinceVersion`,
   `changedSince` in `src/worker.js` – exact) or an ISO time (only as exact as the AI's clock). The MCP texts ask for the version.
+  Each item appears once, in its latest state: one created and done since then is listed only under "erledigt" (`buildFooter`).
 - Sources as links (D34): `sourceLink` in `src/ui.html` turns "PR #7", "#12", a commit hash or a repository path into a
   GitHub link when the project has a `repo`; full addresses get a readable label.
 - Several sources (decision D36, methodology v2.16): `source` holds up to `MAX_SOURCES` (3) lines, one source each – `normSource`
