@@ -600,6 +600,49 @@ describe("web app", { skip }, () => {
     await ctx.close();
   });
 
+  it("density and sort per project (D45): each project keeps its own, one without a record follows the device's last choice", async () => {
+    const a = await freshProject("ui-da"), b = await freshProject("ui-db"), c = await freshProject("ui-dc");
+    for (const slug of [a, b, c]) await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", title: "Aufgabe" } });
+    const { page, ctx, errors } = await open(a);
+    await page.waitForSelector("li.item");
+    const look = () => page.evaluate(() => ({ density: state.density, sort: state.sort, dense: document.querySelector("#denseBtn").classList.contains("on"),
+      sortOn: document.querySelector("#sortBtn").classList.contains("on") }));
+    const go = async (slug) => { await page.evaluate((x) => { location.hash = x; }, slug); await page.waitForTimeout(500); };
+    const sortBy = async (name) => { await page.click("#sortBtn"); await page.click(`#sortPop [role=menuitemradio]:has-text('${name}')`); };
+    // a: one line, sorted by change
+    await page.click("#denseBtn"); await page.click("#denseBtn");
+    await sortBy("Zuletzt geändert");
+    assert.deepEqual(await look(), { density: "line", sort: "changed", dense: true, sortOn: true });
+    // b has no record: it follows the device's last choice, then gets its own (cards, by number)
+    await go(b);
+    assert.deepEqual(await look(), { density: "line", sort: "changed", dense: true, sortOn: true }, "no record: the device's last choice");
+    await page.click("#denseBtn");
+    await sortBy("Nummer");
+    assert.deepEqual(await look(), { density: "", sort: "num", dense: false, sortOn: false });
+    // "Alle Projekte" is a project of its own here too
+    await go("*");
+    await page.click("#denseBtn");
+    assert.equal((await look()).density, "wrap");
+    // back and forth: each shows what it showed the last time
+    await go(a);
+    assert.deepEqual(await look(), { density: "line", sort: "changed", dense: true, sortOn: true }, "a keeps one line and its sort");
+    await go(b);
+    assert.deepEqual(await look(), { density: "", sort: "num", dense: false, sortOn: false }, "b keeps cards and number");
+    await go("*");
+    assert.equal((await look()).density, "wrap", "Alle Projekte keeps its own");
+    // after a reload, and a record from before D45 (only view/owner/kind) falls back to the device as well
+    await page.evaluate((x) => { const all = JSON.parse(localStorage.getItem("cotrack.filters")); all[x] = { view: "open", owner: "", kind: "" }; localStorage.setItem("cotrack.filters", JSON.stringify(all)); }, c);
+    await page.reload();
+    await page.waitForSelector("#kindChips .tg");
+    assert.equal((await look()).density, "wrap", "reload keeps Alle Projekte's density");
+    await go(a);
+    assert.deepEqual(await look(), { density: "line", sort: "changed", dense: true, sortOn: true }, "reload keeps a's");
+    await go(c);
+    assert.deepEqual(await look(), { density: "wrap", sort: "num", dense: true, sortOn: false }, "an old record: density and sort from the device");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   it("filters per project: a project replaced by the first one (archived while open) shows the filters of the new one", async () => {
     const gone = await freshProject("ui-fgone"), next = await freshProject("ui-fnext");
     const { page, ctx, errors } = await open(gone, { storage: { "cotrack.filters": JSON.stringify({ [gone]: { view: "all", owner: "ai", kind: "" }, [next]: { view: "closed", owner: "", kind: "" } }) } });

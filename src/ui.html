@@ -1701,6 +1701,7 @@ const SORTS = ["num", "changed", "created", "due"];
 // Board density (A135), cycled by one button: "" = cards with description, "wrap" = compact with the whole title, "line" =
 // one line per item. localStorage "cotrack.dense": "1" = line (as before the middle step existed), "wrap".
 const DENSITIES = ["", "wrap", "line"];
+const deviceDensity = () => ({ "1": "line", wrap: "wrap" })[store.get("cotrack.dense")] || "";
 // The footer bar at the bottom of the board (A134), per device: "" = off (default), "single" | "multi" = its layout.
 const BOARD_FOOTERS = ["", "single", "multi"];
 const SORT_FIELD = { changed: ["updated_at", "updated_by"], created: ["created_at", "created_by"] };
@@ -1737,7 +1738,7 @@ const state = {
   projectSort: PROJECT_SORTS.includes(store.get("cotrack.projectSort")) ? store.get("cotrack.projectSort") : "changed",
   view: VIEWS.includes(store.get("cotrack.view")) ? store.get("cotrack.view") : "open", q: "", owner: "", kind: "", kinds: [], projects: [], items: [], version: -1, globalVersion: -1,
   actor: null, addKind: null, addOwner: "user", allKinds: [], lastRefs: new Set(),
-  density: store.get("cotrack.dense") === "1" ? "line" : store.get("cotrack.dense") === "wrap" ? "wrap" : "", // board (this device)
+  density: deviceDensity(), // board; per project in cotrack.filters, this is the device's last choice
   boardFooter: BOARD_FOOTERS.includes(store.get("cotrack.boardFooter")) ? store.get("cotrack.boardFooter") : "",
 };
 
@@ -4380,8 +4381,9 @@ $("#add").addEventListener("submit", async (e) => {
 
 function syncViewChips() { for (const x of $("#viewChips").children) x.setAttribute("aria-pressed", String(x.dataset.view === state.view)); }
 syncViewChips();
-/* Filters per project (this device): view (open · closed · all), Du/KI and category are remembered for each project and come
-   back when it is opened again. A project without a record starts with open items and no further filter. */
+/* Filters per project (this device): view (open · closed · all), Du/KI, category, density and the sort orders (board, Ketten)
+   are remembered for each project and come back when it is opened again (D45). A project without a record starts with open
+   items and no further filter; density and sort it lacks follow the device's last choice (cotrack.dense / .sort / .depsSort). */
 const FILTERS_KEY = "cotrack.filters";
 function loadFilters() {
   try {
@@ -4392,7 +4394,7 @@ function loadFilters() {
 function saveFilters() {
   if (!state.project) return;
   const all = loadFilters();
-  all[state.project] = { view: state.view, owner: state.owner, kind: state.kind };
+  all[state.project] = { view: state.view, owner: state.owner, kind: state.kind, density: state.density, sort: state.sort, depsSort: state.depsSort };
   store.set(FILTERS_KEY, JSON.stringify(all));
 }
 function applyFilters(slug) {
@@ -4402,8 +4404,12 @@ function applyFilters(slug) {
   state.kind = typeof f.kind === "string" ? f.kind : "";
   // a stored category that no longer exists is dropped by render(); Du/KI never goes together with a kind nobody owns
   if (state.owner && state.kind && kindBy(state.kind) && !kindBy(state.kind).actionable) state.kind = "";
+  state.density = DENSITIES.includes(f.density) ? f.density : deviceDensity();
+  const devSort = store.get("cotrack.sort"), devDeps = store.get("cotrack.depsSort");
+  state.sort = SORTS.includes(f.sort) ? f.sort : SORTS.includes(devSort) ? devSort : "num";
+  state.depsSort = DEPS_SORTS.includes(f.depsSort) ? f.depsSort : DEPS_SORTS.includes(devDeps) ? devDeps : "rank";
   store.set("cotrack.view", state.view);
-  syncViewChips();
+  syncViewChips(); syncSortBtn(); syncDenseBtn();
 }
 $("#viewChips").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -4429,7 +4435,7 @@ $("#modeSwitch").addEventListener("click", (e) => {
 });
 $("#ownerChips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) toggleOwner(b.dataset.owner); });
 
-/* sort (A81): icon → short menu (Nummer · Zuletzt geändert · Zuletzt angelegt · Fälligkeit); remembered on this device.
+/* sort (A81): icon → short menu (Nummer · Zuletzt geändert · Zuletzt angelegt · Fälligkeit); remembered per project (D45).
    In Ketten the same button orders the chains (D41) with a list of its own (DEPS_SORTS, state.depsSort). */
 function sortSpec() {
   return state.mode === "deps" && state.project
@@ -4469,6 +4475,7 @@ function setSort(s) {
   if (s === sp.cur) return;
   state[sp.field] = s;
   store.set(sp.key, s);
+  saveFilters();
   syncSortBtn();
   render();
   if (sp.mode === "board") toBoardTop(); else window.scrollTo(0, 0);
@@ -4484,7 +4491,7 @@ $("#sortPop").addEventListener("keydown", (e) => {
   else if (e.key === "Tab") setSortOpen(false);
 });
 /* density (A135): one button steps through cards → compact with the whole title → one line → cards (board only); the icon
-   shows the current step, the label also the next one; remembered on this device */
+   shows the current step, the label also the next one; remembered per project (D45) */
 const densityName = (d) => tr("density." + (d || "cards"));
 const nextDensity = () => DENSITIES[(DENSITIES.indexOf(state.density) + 1) % DENSITIES.length];
 function syncDenseBtn() {
@@ -4497,6 +4504,7 @@ syncDenseBtn();
 $("#denseBtn").addEventListener("click", () => {
   state.density = nextDensity();
   store.set("cotrack.dense", { line: "1", wrap: "wrap" }[state.density] || null);
+  saveFilters();
   syncDenseBtn();
   render();
   toast(densityName(state.density));
