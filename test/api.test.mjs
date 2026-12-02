@@ -230,7 +230,7 @@ describe("web app version (A124)", () => {
 
 describe("instructions fit Claude Code's limit (A146)", () => {
   // Claude Code reads only the first 4,096 characters; the session rule sat at ~4,960 and never arrived.
-  it("both languages stay at most 4,000 characters, the session rule within the first 1,500", async () => {
+  it("instructions and tool descriptions stay at most 4,000 characters, the session rule within the first 1,500", async () => {
     const before = (await api("/settings")).body;
     try {
       for (const language of ["de", "en"]) {
@@ -239,6 +239,8 @@ describe("instructions fit Claude Code's limit (A146)", () => {
         assert.ok([...text].length <= 4000, `${language}: ${[...text].length} characters`);
         const at = text.search(/Session-Link:|Session link:/);
         assert.ok(at >= 0 && at < 1500, `${language}: session rule at ${at}`);
+        // The same 4,096-character cut applies to each tool description.
+        for (const t of (await mcpRaw("tools/list")).tools) assert.ok([...t.description].length <= 4000, `${language} ${t.name}: ${[...t.description].length}`);
       }
     } finally {
       await api("/settings", { method: "PATCH", body: { language: before.settings?.language ?? before.language ?? null } });

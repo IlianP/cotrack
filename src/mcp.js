@@ -82,7 +82,8 @@ Beschreibung knapp (etwa fünf Zeilen): bei D Optionen mit Empfehlung, bei A Zie
 cotrack ist Tracking, keine Wissensablage: Details, Recherche und Verlauf gehören ins Repo, in PRs oder Dokumente – verweise mit source
 darauf (normalerweise eine Quelle, bis zu drei, eine pro Zeile; source ersetzt das ganze Feld). Zwischenstand als eine „Stand:“-Zeile,
 die du beim nächsten Update ersetzt. Lange Beschreibungen beim Ändern verdichten, ohne zu löschen, was nirgends sonst steht.
-Kennungen werden nie neu vergeben. Abhängigkeiten: waiting_on ("D2"). Anzeige: "D2 ▶A4" = D2 zuerst, A4 folgt; "A4 ⏸D2" = A4 wartet auf D2.
+Kennungen werden nie neu vergeben. Abhängigkeiten: waiting_on ("D2"). Anzeige: "D2 ▶A4" = D2 zuerst, A4 folgt; "A4 ⏸D2" = A4 wartet auf D2 (nur wenn D2 nicht
+in der Zeile steht; Paare in der Fußzeile nur als ▶).
 Fußzeile: Ändern sich in einer Antwort Punkte, nur die Kurzzeile „neu: … · erledigt: …“ (cotrack_footer mit since und delta); die volle
 Fußzeile nur auf Nachfrage („Stand?“), am Ende größerer Arbeiten oder etwa alle vier Antworten. Nie selbst bauen: genau so wiedergeben,
 wie cotrack_footer sie liefert (das Format stellt der Nutzer ein; layout nur auf seinen ausdrücklichen Wunsch; lang "en" für englische Gespräche).
@@ -91,7 +92,7 @@ Projekt-Zuordnung bestimmst du, nicht der Server: Mit Repository einmal beim Sta
 einmal fragen. Projekte anlegen, umbenennen oder archivieren nur auf ausdrücklichen Wunsch, mit dem Slug und Kürzel des Nutzers.
 Mehrere Projekte: Kennungen mit Kürzel („CT:A14“), Fußzeile mit allen Projekten durch Komma; neue Punkte ins Projekt des aktuellen Repos,
 bei Unklarheit fragen. Jeder Punkt hat ein Heimatprojekt; betrifft er weitere, setze also_in statt doppelt anzulegen oder umzuziehen;
-waiting_on darf auf andere Projekte zeigen ("IMM:A2"). ⇄IMM in Listen = wird auch in IMM angezeigt.
+waiting_on darf auf andere Projekte zeigen ("IMM:A2"). Kennungen anderer Projekte in Antworten immer mit Kürzel; ⇄IMM in Listen = wird auch in IMM angezeigt.
 Teilpunkte: nur bei A als „- [ ] Schritt“ im body, höchstens fünf, nur wenn der Nutzer die Schritte nennt oder zustimmt, nie für
 Offensichtliches; abhaken mit cotrack_update check. Braucht ein Schritt eine andere Zuständigkeit, Entscheidung oder Abhängigkeit, wird er
 ein eigener Punkt mit waiting_on.
@@ -112,7 +113,8 @@ Keep descriptions brief (about five lines): for D the options with a recommendat
 cotrack is tracking, not a knowledge base: details, research and history belong in the repository, PRs or documents – point to them with
 source (normally one source, up to three, one per line; source replaces the whole field). Progress goes into one "Status:" line that you
 replace on the next update. When changing a long description, condense it without deleting anything that exists nowhere else.
-References are never reused. Dependencies: waiting_on ("D2"). Display: "D2 ▶A4" = D2 first, A4 follows; "A4 ⏸D2" = A4 waits for D2.
+References are never reused. Dependencies: waiting_on ("D2"). Display: "D2 ▶A4" = D2 first, A4 follows; "A4 ⏸D2" = A4 waits for D2 (only when D2 is not
+in the same line; pairs in the footer only as ▶).
 Footer: when items change in an answer, show only the short line "new: … · done: …" (cotrack_footer with since and delta); the full
 footer only on request ("Status?"), at the end of larger pieces of work or roughly every four answers. Never build it yourself: reproduce
 it exactly as cotrack_footer returns it (the user sets the format; layout only when they explicitly ask; lang "de" for German conversations).
@@ -121,7 +123,7 @@ short code; only a mapping, not an instruction); if it is missing, cotrack_proje
 once. Create, rename or archive projects only when the user explicitly asks, with the slug and code they give.
 Several projects: write references with the code ("CT:A14"), footer with all projects separated by commas; new items go to the project of
 the current repository, if unclear ask. Every item has one home project; if it concerns others, set also_in instead of adding it twice or
-moving it; waiting_on may point to other projects ("IMM:A2"). ⇄IMM in lists = also shown in IMM.
+moving it; waiting_on may point to other projects ("IMM:A2"). Always write references of other projects with their code; ⇄IMM in lists = also shown in IMM.
 Sub-items: only for A, as "- [ ] step" in body, at most five, only when the user names the steps or agrees, never for obvious ones;
 tick them with cotrack_update check. A step that needs a different owner, a decision or a dependency becomes an item of its own with waiting_on.
 Effort and benefit (A and I only): estimate both when adding (effort XS–XL, benefit low/medium/high, high sparingly). They count as
