@@ -102,14 +102,14 @@
   conversion keeps the idea's first. The event data records `session` as a note on where the change was made – never as a
   field change (`SESSION_COLS` are stripped from it). Without migration 0011 the columns are skipped (`sessionColumns`) and
   only the events keep it. MCP: `session` on add/update/convert, the rule in `INSTRUCTIONS`, `sourceHint` when a session link
-  lands in `source`, `sessionHint` when update/convert without `session` touch an item last worked on in Claude Code. UI: `sessionLink`/`sessionAnchor`, the field in `openEdit` (shown when set, otherwise "🔗 Session-Link
-  eintragen"; `save` sends `session` only when the field was changed), a ↗ column in `itemHistTable`; undo restores it via
+  lands in `source`, `sessionHint` when update/convert without `session` touch an item last worked on in Claude Code. UI: `sessionLink`/`sessionAnchor`, in `openEdit` a line of links just above the history
+  (`sessLine`: "Session: Claude Code ↗ · Erste Session: …", only when known – no input, the AI fills it; A152), a ↗ column in `itemHistTable`; undo restores it via
   `last_session` in `UNDO_FIELDS`/`EXPECT_COLS`, sent back as `session`. Session links never go into `source`; search (`q`) covers `source` as well.
 - Empty fields in the edit dialog (I34): every optional field (sub-items, effort/benefit, short label, waiting on, source,
-  due, session, also in) sits in a cell of its own (`optCell`, `.opt[data-field]` in `src/ui.html`); empty, the cell holds a
+  due, also in) sits in a cell of its own (`optCell`, `.opt[data-field]` in `src/ui.html`); empty, the cell holds a
   slim dashed "+ <label>" button that opens the field in place. Fixed order and pairs whatever is set – status and owner
-  (always set) share the first pair, then short label | source (nearly always set), waiting on | due and session | also in
-  (mostly both empty – D42); a pair with both empty keeps its two columns on phones too. Nothing moves or reorders.
+  (always set) share the first pair, then short label | source (nearly always set), waiting on | due
+  (mostly both empty – D42), also in alone; a pair with both empty keeps its two columns on phones too. Nothing moves or reorders.
 - Compact board (D34, three steps since A135): `#denseBtn` steps `state.density` through `DENSITIES` – cards · `wrap`
   (whole title, no description; reference and title flow like a sentence, the signs float right of the first line) ·
   `line` (one line; a title that does not fit gives way to its short label, `fitTitles` after layout and resize – A138) –

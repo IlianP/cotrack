@@ -112,7 +112,7 @@ describe("web app", { skip }, () => {
       const btn = c.querySelector(":scope > .ai-add:not([hidden])"), r = c.getBoundingClientRect();
       return { f: c.dataset.field, slim: !!btn, h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top) };
     }));
-    const order = ["checks", "effort", "benefit", "short", "source", "waiting_on", "due", "session", "also_in"];
+    const order = ["checks", "effort", "benefit", "short", "source", "waiting_on", "due", "also_in"];
     for (const viewport of [{ width: 1000, height: 1200 }, { width: 390, height: 1400 }]) {
       const a = await open(`${p}/${empty}`, { viewport });
       await a.page.waitForSelector("dialog[open] .opt");
@@ -120,7 +120,7 @@ describe("web app", { skip }, () => {
       assert.deepEqual(e.map((c) => c.f), order, "fixed order");
       assert.ok(e.every((c) => c.slim && c.h <= 34), `every empty field is a slim button (${viewport.width}px)`);
       // pairs stay side by side, also on a phone: same row, left one first
-      for (const [l, r] of [["effort", "benefit"], ["short", "source"], ["waiting_on", "due"], ["session", "also_in"]]) {
+      for (const [l, r] of [["effort", "benefit"], ["short", "source"], ["waiting_on", "due"]]) {
         const [cl, cr] = [e.find((c) => c.f === l), e.find((c) => c.f === r)];
         assert.ok(cl.y === cr.y && cl.x < cr.x, `${l} | ${r} side by side (${viewport.width}px)`);
       }
@@ -130,6 +130,11 @@ describe("web app", { skip }, () => {
       assert.deepEqual(g.map((c) => c.f), order, "same cells in the same order when filled");
       assert.ok(g.filter((c) => c.f !== "also_in").every((c) => !c.slim), "filled fields are shown as fields");
       if (viewport.width > 560) assert.deepEqual(g.map((c) => c.x), e.map((c) => c.x), "each field keeps its column");
+      // the session is a line of links above the history, not a field (A152); none known: no line
+      assert.equal(await a.page.$("dialog[open] .sess-line"), null, "no session line without a session");
+      assert.deepEqual(await b.page.$eval("dialog[open] .sess-line", (l) => [l.textContent, l.querySelector("a").href,
+        !!l.closest("dialog").querySelector('input[type="url"]'), l.nextElementSibling.classList.contains("ihist")]),
+        ["Session: Claude Code ↗", "https://claude.ai/code/session_01ABC", false, true]);
       // a tap opens the field in its cell
       await a.page.click('dialog[open] .opt[data-field="due"] > .ai-add');
       assert.equal(await a.page.evaluate(() => {
