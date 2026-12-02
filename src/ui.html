@@ -871,8 +871,6 @@ dialog.pal[open] { display: flex; flex-direction: column; }
   padding: 4px; max-height: 232px; background: var(--surface); color: var(--text); font-size: 15px; box-shadow: 0 8px 28px rgb(0 0 0 / .16); }
 .ai-list.up { box-shadow: 0 -8px 28px rgb(0 0 0 / .16); }
 .btn.ai-add { justify-self: start; height: 32px; font-size: 13px; color: var(--muted); }
-.sess-field { display: grid; gap: 4px; }
-.sess-field[hidden] { display: none; }
 /* Empty fields in the edit dialog (I34): the field's own cell holds a slim "+ Feld" button instead – same order and column
    whether set or not, so nothing changes place; the field opens right there (optCell). Pushed to the bottom of its cell,
    so beside a filled field it sits on the input's line. */
@@ -881,8 +879,8 @@ dialog.pal[open] { display: flex; flex-direction: column; }
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .opt > .ai-add:hover { background: var(--surface-2); }
 .opt > label[hidden], .checks[hidden] { display: none; }
-.sess-first { margin: 0; }
-.sess-first a { color: var(--accent); }
+.sess-line { margin: 0; }
+.sess-line a { color: var(--accent); }
 .pill.checks-pill { color: var(--accent); font-variant-numeric: tabular-nums; }
 .nx-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .nx-actions .primary, .nx-actions .btn { height: 42px; }
@@ -1191,7 +1189,7 @@ const STRINGS = {
     shortPh: "1–3 Wörter für die Fußzeile", nobody: "– niemand –", waitingPh: "z. B. D2, A1, IMM:A2", sourcePh: "Link oder Datei – eine pro Zeile, höchstens 3",
     sourcesMax: (n) => `Höchstens ${n} Quellen – eine überholte ersetzen statt anhängen`,
     fTitle: "Titel", fBody: "Beschreibung", fShort: "Kurzlabel", fStatus: "Status", fWaiting: "Wartet auf", fSource: "Quelle", fDue: "Fällig",
-    fSession: "Session", sessionPh: "Link zum Chat oder zur Session (https://…)", sessionAdd: "Session-Link eintragen",
+    fSession: "Session",
     sessionFirst: "Erste Session:", sessionTitle: (l) => `Session öffnen (${l})`,
     history: (c, by, u, uby) => `Angelegt ${c} von ${by}` + (u ? ` · geändert ${u} von ${uby}` : ""),
     accept: "Zusagen →", asKind: (code, name) => `als ${code} (${name})`,
@@ -1446,7 +1444,7 @@ const STRINGS = {
     shortPh: "1–3 words for the footer", nobody: "– nobody –", waitingPh: "e.g. D2, A1, IMM:A2", sourcePh: "Link or file – one per line, at most 3",
     sourcesMax: (n) => `At most ${n} sources – replace an outdated one instead of adding`,
     fTitle: "Title", fBody: "Description", fShort: "Short label", fStatus: "Status", fWaiting: "Waiting for", fSource: "Source", fDue: "Due",
-    fSession: "Session", sessionPh: "Link to the chat or session (https://…)", sessionAdd: "Add session link",
+    fSession: "Session",
     sessionFirst: "First session:", sessionTitle: (l) => `Open the session (${l})`,
     history: (c, by, u, uby) => `Created ${c} by ${by}` + (u ? ` · changed ${u} by ${uby}` : ""),
     accept: "Accept →", asKind: (code, name) => `as ${code} (${name})`,
@@ -5135,8 +5133,6 @@ function openEdit(it) {
       // back to the start of each address once the field is left
       onblur: (e) => { e.currentTarget.scrollLeft = 0; } }, it.source || ""),
     due: h("input", { type: "date", value: it.due || "" }),
-    session: h("input", { type: "url", value: it.last_session || "", maxlength: 500, placeholder: tr("sessionPh"),
-      autocomplete: "off", autocapitalize: "off", spellcheck: "false" }),
   };
   // One source per line (D36): a link for each that leads somewhere – "öffnen ↗" for one, named by target for several.
   // The field grows by one line per source (no wrapping), up to a limit in CSS; measured once the dialog is open.
@@ -5160,22 +5156,14 @@ function openEdit(it) {
   };
   f.source.addEventListener("input", syncSrc);
   syncSrc();
-  // Session link (D35): where the item was last worked on – sent by the AI, or entered here (e.g. a claude.ai chat, whose
-  // address the model does not know). Shown when set; otherwise a small button opens it, like "Auch angezeigt in".
-  const sessOpen = h("a", { class: "src-open", target: "_blank", rel: "noopener noreferrer" });
-  const syncSess = () => {
-    const l = sessionLink(f.session.value);
-    sessOpen.hidden = !l;
-    if (l) Object.assign(sessOpen, { href: l.href, title: tr("sessionTitle", l.label), textContent: l.label + " ↗" });
-  };
-  f.session.addEventListener("input", syncSess);
-  syncSess();
+  // Session links (D35): where the item was last (and first) worked on – sent by the AI, so a line of links, not a field
+  // (A152); just above the history, whose rows link each change's session. Hidden while none is known.
+  const lastSess = sessionLink(it.last_session);
   const firstSess = it.first_session !== it.last_session ? sessionLink(it.first_session) : null;
-  const sessField = h("div", { class: "sess-field", hidden: !it.last_session && !firstSess },
-    h("label", null, h("span", { class: "lbl-row" }, tr("fSession"), sessOpen), f.session),
-    firstSess ? h("p", { class: "small sess-first" }, tr("sessionFirst"), " ", sessionAnchor(firstSess, firstSess.label + " ↗")) : null);
-  const sessAdd = h("button", { type: "button", class: "btn ai-add", hidden: !sessField.hidden, title: tr("sessionAdd"),
-    onclick: () => { sessField.hidden = false; sessAdd.hidden = true; f.session.focus(); } }, "+ " + tr("fSession"));
+  const sessLine = lastSess || firstSess ? h("p", { class: "small sess-line" },
+    lastSess ? [tr("fSession") + ": ", sessionAnchor(lastSess, lastSess.label + " ↗")] : null,
+    lastSess && firstSess ? " · " : null,
+    firstSess ? [tr("sessionFirst"), " ", sessionAnchor(firstSess, firstSess.label + " ↗")] : null) : null;
   const ai = alsoInPicker(it);
   // Effort and benefit (actions and ideas): an untouched estimate stays an estimate unless "confirm" is ticked.
   const sizable = isSizable(it), est = isEstimate(it);
@@ -5236,9 +5224,6 @@ function openEdit(it) {
     e.preventDefault();
     const body = {};
     for (const [key, el] of Object.entries(f)) body[key] = el.value;
-    // The session link only when it was changed here: otherwise this save would count as made in that session, and an
-    // open dialog would overwrite a newer session an AI recorded meanwhile.
-    if (f.session.value.trim() === (it.last_session || "")) delete body.session;
     if (!ai.commit()) return;
     if (sourceLines(f.source.value).length > MAX_SOURCES) { toast(tr("sourcesMax", MAX_SOURCES)); f.source.focus(); return; }
     if (ai.changed()) body.also_in = ai.value.value;
@@ -5285,7 +5270,7 @@ function openEdit(it) {
     // Fixed order (I34): always-set fields first, then the optional ones in pairs – an empty one is a slim button in its
     // own cell, so nothing moves whether a field is set or not, on wide screens and on phones. Pairs by how often they are
     // filled (D42, open items on the live instance): short label and source nearly always, so together; waiting on | due
-    // and session | also in are mostly both empty, so their row turns slim as a whole.
+    // are mostly both empty, so their row turns slim as a whole; also in stands alone (the session is a line of links, A152).
     sz ? h("div", { class: "row2" }, optCell("effort", field(tr("effort"), sz.effort), sz.effort, !!it.effort, "+ " + tr("effort")),
       optCell("benefit", field(tr("benefit"), sz.benefit), sz.benefit, !!it.benefit, "+ " + tr("benefit"))) : null,
     sz?.confirm ? h("label", { class: "chk size-confirm" }, sz.confirm, h("span", null, `${tr("sizeEstimated")} – ${tr("sizeConfirm")}`)) : null,
@@ -5295,8 +5280,8 @@ function openEdit(it) {
         f.source, !!it.source, "+ " + tr("fSource"), fitSrc)),
     h("div", { class: "row2" }, optCell("waiting_on", field(tr("fWaiting"), f.waiting_on), f.waiting_on, !!f.waiting_on.value, "+ " + tr("fWaiting")),
       optCell("due", field(tr("fDue"), f.due), f.due, !!it.due, "+ " + tr("fDue"))),
-    h("div", { class: "row2" }, h("div", { class: "opt", "data-field": "session" }, sessField, sessAdd),
-      h("div", { class: "opt", "data-field": "also_in" }, ai.field, ai.add)),
+    h("div", { class: "row2" }, h("div", { class: "opt", "data-field": "also_in" }, ai.field, ai.add)),
+    sessLine,
     // never changed since it was created (both times are set together): only "Angelegt …"
     itemHistory(it, it.updated_at && it.updated_at !== it.created_at
       ? tr("history", fmt(it.created_at), actorLabel(it.created_by), fmt(it.updated_at), actorLabel(it.updated_by))
