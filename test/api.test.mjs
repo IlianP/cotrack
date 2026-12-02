@@ -237,6 +237,10 @@ describe("instructions fit Claude Code's limit (A146)", () => {
         assert.equal((await api("/settings", { method: "PATCH", body: { language } })).status, 200);
         const text = (await mcpRaw("initialize", { protocolVersion: "2025-06-18" })).instructions;
         assert.ok([...text].length <= 4000, `${language}: ${[...text].length} characters`);
+        // Rule against test tasks for the user (A-owner user) – in the instructions and on cotrack_add's owner.
+        assert.match(text, language === "de" ? /Keine A „testen\/prüfen“ für den Nutzer/ : /No A "test\/check" for the user/, `${language}: no-test-task rule`);
+        const add = (await mcpRaw("tools/list")).tools.find((t) => t.name === "cotrack_add");
+        assert.match(add.inputSchema.properties.owner.description, language === "de" ? /Kein owner user für „testen/ : /No owner user for "test/, `${language}: owner hint`);
         const at = text.search(/Session-Link:|Session link:/);
         assert.ok(at >= 0 && at < 1500, `${language}: session rule at ${at}`);
         // The same 4,096-character cut applies to each tool description.

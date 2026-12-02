@@ -7,7 +7,7 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v2.17 (Stand 22. November 2026)
+## Gültig: Methodik v2.18 (Stand 2. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
@@ -130,6 +130,13 @@
   - Im Bearbeiten-Dialog steht er unter „Session“, benannt nach dem Ziel („Claude Code ↗“, „claude.ai ↗“, „ChatGPT ↗“),
     darunter die erste Session, wenn es eine andere war; der Verlauf zeigt je Zeile ein ↗. Das Board zeigt ihn nicht.
   - Fußzeile und Prompt bleiben unverändert; die Regel steht in der Server-Anweisung und in den Werkzeugbeschreibungen.
+- **Keine Test-Aufgaben für Kleinigkeiten (v2.18, Sofortregel vor D28/D44):** Die KI legt keine A „testen / ausprobieren /
+  PR prüfen“ für dich an, wenn sie die Änderung selbst testen kann (Tests, Build, Lauf im Container). Das Ergebnis steht im
+  Chat („Tests grün, Regressionstest ergänzt“). Eine A für dich nur, wenn der Test **allein auf deinen Geräten oder Konten**
+  möglich ist **und** es um mehr als eine Kleinigkeit geht (z. B. Tablet-Prototyp, größere Funktion) oder du es wünschst.
+  Zusagen („Ich teste das später“) bleiben möglich. Die Regel steht in der Anweisung des MCP-Servers und in der Beschreibung
+  von `owner` bei `cotrack_add`; Prompt unverändert. Sie ist der erste Schritt von A89 (Prüfstapel), A94/A95 (Anlege-Regeln je
+  Kategorie) und D44 (Anlege-Schwelle), die noch auf D28 warten – diese verfeinern sie, ersetzen sie nicht.
 - **Quellen (v2.16, Entscheidung D36):** Ein Punkt hat **normalerweise eine** Quelle – die Stelle, an der die Details stehen.
   Bis zu **drei** sind möglich, eine pro Zeile, aber nur, wenn sie Verschiedenes enthalten (z. B. das Konzept und der PR, der
   es umsetzt). Eine überholte Quelle wird **ersetzt statt angehängt**; Session-Links gehören nie in die Quelle (v2.15).
@@ -145,6 +152,7 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
+  v2.18 ändert den Prompt nicht (die Regel gegen Test-Aufgaben steht in der Server-Anweisung).
   v2.17 streicht im Prompt den Satz zu alten T-Kennungen aus v1 (T gibt es nicht mehr).
   v2.16 ändert den Prompt nicht (die Regel für Quellen steht in der Server-Anweisung).
   v2.15 ändert den Prompt nicht (der Session-Link steht in der Server-Anweisung).

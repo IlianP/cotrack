@@ -82,6 +82,7 @@ Whether a new version needs anything from you is in the last column.
 
 | Version | What's new | Reinstall? |
 |---|---|---|
+| v2.18 (2 Dec 2026) | **No test tasks for trifles:** the AI reports its own test results in the chat instead of adding an A for you. The rule lives in the MCP server's instructions and the tool description. | No – prompt unchanged |
 | v2.17 (22 Nov 2026) | The sentence "Old T references from v1 stay valid." at the end of part 1 is gone – T no longer exists. | Worth it, not required: just delete the sentence |
 | v2.16 | **Up to three sources:** one per line, normally one; replace what is outdated instead of appending. The rule lives in the MCP server's instructions and the tool description. | No – prompt unchanged |
 | v2.15 | **Session link:** cotrack remembers in which session (Claude Code) an item was worked on and links it in the edit dialog. The rule lives in the MCP server's instructions and the tool descriptions. | No – prompt unchanged |

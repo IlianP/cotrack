@@ -51,6 +51,9 @@
 - MCP instructions length (A146): Claude Code reads only the first 4,096 characters of `INSTRUCTIONS` – each language stays at
   most 4,000 (test in `test/api.test.mjs`), the core (how to work, session link) at the top; details go into tool/parameter
   descriptions or tool answers (`titleHint`, `bodyHint`, `sessionHint` in `src/mcp.js`).
+- No test tasks for trifles (methodology v2.18): the AI does not add an A for the user to test/try out/review what it can test
+  itself – the result goes into the chat. The rule lives in `INSTRUCTIONS` and the `owner` description of `cotrack_add`
+  (`src/mcp.js`, test in `test/api.test.mjs`); first step of A89/A94/A95/D44.
 - Short titles (decision D23, methodology v2.11): at most 80 characters (`TITLE_TARGET`), details in the body. No hard limit:
   the MCP answer of `cotrack_add`/`cotrack_update` carries a note from `TITLE_HINT_AT` (100) on (`titleHint` in `src/mcp.js`),
   the edit dialog counts from 80 on, and text lists mark items with a description with 📝 (`hasDetails` in `src/worker.js`).
