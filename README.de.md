@@ -154,7 +154,7 @@ Alles, was cotrack kann – von Teilpunkten, Fälligkeiten und Rückgängig bis 
   Voraussetzung zum wartenden Punkt, erledigte Voraussetzungen gestrichelt, frei gewordene Punkte hervorgehoben, Kreise und
   unbekannte Kennungen rot; dazu „Auffällig“ (frei geworden, hält am meisten auf, du bist dran). Filter und Suche falten
   Punkte nur ein („⋯ 2“), die Kette bleibt ganz. Die Chips in „Auffällig“ filtern die Ketten (z. B. nur die mit Freiem).
-  Der Sortier-Knopf ordnet die Ketten: Wichtig (Kreise und Unbekanntes, dann Freies, dann was am meisten aufhält), Nummer,
+  Der Sortier-Knopf ordnet die Ketten: Wichtig (Kreise und Unbekanntes, dann Freies, dann was am meisten aufhält, dann Nutzen und Fälligkeit), Nummer,
   Größe, Zuletzt geändert, Fälligkeit oder Nutzen – je Gerät gespeichert. Auf dem Handy im Hochformat ist eine Kette eine
   Liste, eine Karte pro Zeile, die Pfeile laufen am linken Rand.
 - **STATUS.md-Export** – der Abschnitt „Offene Punkte“ für Übergaben.

@@ -1289,7 +1289,7 @@ const STRINGS = {
     depsSortNote: "Gilt für die Ketten · auf diesem Gerät gespeichert",
     depsSortNames: { rank: "Wichtig", num: "Nummer", size: "Größe", changed: "Zuletzt geändert", due: "Fälligkeit", benefit: "Nutzen" },
     depsSortHints: {
-      rank: "Kreise und Unbekanntes, dann Freies, dann was am meisten aufhält · bei „Erledigt“: zuletzt abgeschlossen oben",
+      rank: "Kreise und Unbekanntes, dann Freies, dann was am meisten aufhält, dann Nutzen und Fälligkeit · bei „Erledigt“: zuletzt abgeschlossen oben",
       num: "Nach der ersten Kennung der Kette", size: "Ketten mit den meisten Punkten oben",
       changed: "Jüngste Änderung in der Kette oben", due: "Was in der Kette zuerst fällig ist, steht oben",
       benefit: "Höchster Nutzen eines offenen Punkts oben",
@@ -1544,7 +1544,7 @@ const STRINGS = {
     depsSortNote: "Applies to the chains · saved on this device",
     depsSortNames: { rank: "Important", num: "Number", size: "Size", changed: "Recently changed", due: "Due date", benefit: "Benefit" },
     depsSortHints: {
-      rank: "Cycles and unknown references, then what is free, then what holds up most · in “Done”: latest finished on top",
+      rank: "Cycles and unknown references, then what is free, then what holds up most, then benefit and due date · in “Done”: latest finished on top",
       num: "By the chain's first reference", size: "Chains with the most items on top",
       changed: "Latest change in the chain on top", due: "What in the chain is due first comes first",
       benefit: "Highest benefit of an open item on top",
@@ -3862,16 +3862,19 @@ function depsPrepare() {
 function depsCompare() {
   const time = (iso) => (iso ? Date.parse(iso) || 0 : 0);
   const openItems = (c) => c.nodes.filter((v) => v.open).map((v) => v.item);
-  // "rank" – in "Erledigt" nothing is open, so there: the latest finished chain first
+  const benefit = (c) => -Math.max(0, ...openItems(c).map((i) => BENEFIT_PTS[i.benefit] || 0)); // highest of an open item
+  const due = (c) => time(openItems(c).map((i) => i.due).filter(Boolean).sort()[0]) || Infinity; // earliest of an open item
+  // "rank" – in "Erledigt" nothing is open, so there: the latest finished chain first. Otherwise cycle, unknown reference,
+  // free, holds up most; then (4a, 4b) highest benefit and earliest due date, so that equal chains are not left to the number.
   const rank = state.view === "closed"
     ? (c) => [-Math.max(0, ...c.nodes.map((v) => time(v.item?.closed_at || v.item?.updated_at)))]
     : (c) => [c.nodes.some((v) => v.cycle) ? 0 : 1, c.nodes.some((v) => !v.item && !v.external) ? 0 : 1,
-      c.nodes.some((v) => v.free) ? 0 : 1, -Math.max(0, ...c.nodes.map((v) => v.behind))];
+      c.nodes.some((v) => v.free) ? 0 : 1, -Math.max(0, ...c.nodes.map((v) => v.behind)), benefit(c), due(c)];
   const first = {
     size: (c) => [-c.nodes.filter((v) => v.item).length],
     changed: (c) => [-Math.max(0, ...c.nodes.map((v) => time(v.item?.updated_at)))],
-    due: (c) => [time(openItems(c).map((i) => i.due).filter(Boolean).sort()[0]) || Infinity],
-    benefit: (c) => [-Math.max(0, ...openItems(c).map((i) => BENEFIT_PTS[i.benefit] || 0))],
+    due: (c) => [due(c)],
+    benefit: (c) => [benefit(c)],
   }[state.depsSort] || (() => []);
   const key = (c) => (state.depsSort === "num" ? [c.key] : [...first(c), ...rank(c), c.key]);
   return (a, b) => cmpRank(key(a), key(b));

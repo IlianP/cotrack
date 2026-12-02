@@ -149,7 +149,7 @@ Everything cotrack does – from sub-items, due dates and undo to statistics and
   prerequisite to the waiting item, done prerequisites dashed, freed-up items highlighted, cycles and unknown references in
   red; plus "Worth a look" (freed up, holds up the most, your turn). Filters and search only fold items away ("⋯ 2"), the
   chain stays whole. Its chips filter the chains (only those with something freed up, for example). The sort button orders the
-  chains: Important (cycles and unknown references, then what is free, then what holds up most), Number, Size, Recently
+  chains: Important (cycles and unknown references, then what is free, then what holds up most, then benefit and due date), Number, Size, Recently
   changed, Due date or Benefit – remembered on each device. On phones held upright a chain is a list, one card per line, with
   the arrows running along the left side.
 - **STATUS.md export** – the "Offene Punkte" section for handovers.
