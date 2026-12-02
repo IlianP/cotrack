@@ -228,6 +228,40 @@ describe("web app version (A124)", () => {
   });
 });
 
+describe("instructions fit Claude Code's limit (A146)", () => {
+  // Claude Code reads only the first 4,096 characters; the session rule sat at ~4,960 and never arrived.
+  it("instructions and tool descriptions stay at most 4,000 characters, the session rule within the first 1,500", async () => {
+    const before = (await api("/settings")).body;
+    try {
+      for (const language of ["de", "en"]) {
+        assert.equal((await api("/settings", { method: "PATCH", body: { language } })).status, 200);
+        const text = (await mcpRaw("initialize", { protocolVersion: "2025-06-18" })).instructions;
+        assert.ok([...text].length <= 4000, `${language}: ${[...text].length} characters`);
+        const at = text.search(/Session-Link:|Session link:/);
+        assert.ok(at >= 0 && at < 1500, `${language}: session rule at ${at}`);
+        // The same 4,096-character cut applies to each tool description.
+        for (const t of (await mcpRaw("tools/list")).tools) assert.ok([...t.description].length <= 4000, `${language} ${t.name}: ${[...t.description].length}`);
+      }
+    } finally {
+      await api("/settings", { method: "PATCH", body: { language: before.settings?.language ?? before.language ?? null } });
+    }
+  });
+});
+
+describe("hint when a Claude Code item is changed without session (A146)", () => {
+  let p;
+  before(async () => { p = await freshProject("sesshint"); });
+  it("update and convert without session get the hint, with session or a chat item not", async () => {
+    const ref = refOf((await mcp("cotrack_add", { project: p, kind: "A", title: "Code item", session: S1 })).text);
+    assert.match((await mcp("cotrack_update", { project: p, ref, status: "doing" })).text, /ohne session|without session/);
+    assert.doesNotMatch((await mcp("cotrack_update", { project: p, ref, status: "open", session: S2 })).text, /ohne session|without session/);
+    const plain = refOf((await mcp("cotrack_add", { project: p, kind: "A", title: "Chat item" })).text);
+    assert.doesNotMatch((await mcp("cotrack_update", { project: p, ref: plain, status: "doing" })).text, /ohne session|without session/);
+    const idea = refOf((await mcp("cotrack_add", { project: p, kind: "I", title: "Idea", session: S1 })).text);
+    assert.match((await mcp("cotrack_convert", { project: p, ref: idea, kind: "A" })).text, /ohne session|without session/);
+  });
+});
+
 describe("statistics limited to some projects (A132)", () => {
   it("projects=a,b counts only those, without it every project", async () => {
     const a = await freshProject("stats"), b = await freshProject("stats");

@@ -48,6 +48,9 @@
   only when the user named or confirmed them). Decisions inherit benefit via chains (computed in Next, `src/ui.html`). The lists
   `SIZED_KINDS`/`EFFORTS`/`BENEFITS` exist in `src/worker.js` and `src/ui.html` – keep both in sync. The rule for the AI lives in
   the MCP instructions (`src/mcp.js`), not in the prompt (ChatGPT length limit).
+- MCP instructions length (A146): Claude Code reads only the first 4,096 characters of `INSTRUCTIONS` – each language stays at
+  most 4,000 (test in `test/api.test.mjs`), the core (how to work, session link) at the top; details go into tool/parameter
+  descriptions or tool answers (`titleHint`, `bodyHint`, `sessionHint` in `src/mcp.js`).
 - Short titles (decision D23, methodology v2.11): at most 80 characters (`TITLE_TARGET`), details in the body. No hard limit:
   the MCP answer of `cotrack_add`/`cotrack_update` carries a note from `TITLE_HINT_AT` (100) on (`titleHint` in `src/mcp.js`),
   the edit dialog counts from 80 on, and text lists mark items with a description with 📝 (`hasDetails` in `src/worker.js`).
@@ -96,7 +99,7 @@
   conversion keeps the idea's first. The event data records `session` as a note on where the change was made – never as a
   field change (`SESSION_COLS` are stripped from it). Without migration 0011 the columns are skipped (`sessionColumns`) and
   only the events keep it. MCP: `session` on add/update/convert, the rule in `INSTRUCTIONS`, `sourceHint` when a session link
-  lands in `source`. UI: `sessionLink`/`sessionAnchor`, the field in `openEdit` (shown when set, otherwise "🔗 Session-Link
+  lands in `source`, `sessionHint` when update/convert without `session` touch an item last worked on in Claude Code. UI: `sessionLink`/`sessionAnchor`, the field in `openEdit` (shown when set, otherwise "🔗 Session-Link
   eintragen"; `save` sends `session` only when the field was changed), a ↗ column in `itemHistTable`; undo restores it via
   `last_session` in `UNDO_FIELDS`/`EXPECT_COLS`, sent back as `session`. Session links never go into `source`; search (`q`) covers `source` as well.
 - Empty fields in the edit dialog (I34): every optional field (sub-items, effort/benefit, short label, waiting on, source,
