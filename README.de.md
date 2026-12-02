@@ -134,8 +134,8 @@ Alles, was cotrack kann – von Teilpunkten, Fälligkeiten und Rückgängig bis 
 - **Quellen als Links** – bis zu drei je Punkt, eine pro Zeile (normalerweise eine). Hat das Projekt ein GitHub-Repository,
   öffnen „PR #7“, „#12“, Commit-Kennungen und Dateipfade in der Quelle eines Punkts die passende Seite.
 - **Session-Links** – Claude Code schickt bei jeder Änderung die Adresse seiner Session mit; der Bearbeiten-Dialog verlinkt die
-  Session, in der zuletzt an einem Punkt gearbeitet wurde (und die erste), der Verlauf jeden Schritt. Für einen claude.ai-Chat
-  oder ChatGPT trägst du den Link selbst ein.
+  Session, in der zuletzt an einem Punkt gearbeitet wurde (und die erste), der Verlauf jeden Schritt. Chats (claude.ai,
+  ChatGPT) kennen ihre Adresse nicht, dort bleibt der Punkt ohne Session.
 - **Chat-Fußzeile** – die Zusammenfassung oben, eine Zeile je Gruppe oder alles in einer Zeile – das stellst du in der
   Web-App ein (☰ → Chat-Fußzeile → Anpassen), ebenso die Kennzeichen 👤 / 🤖; eine kurze „neu / erledigt“-Zeile für Antworten, die
   etwas ändern; ein Block pro Projekt, wenn mehrere im Spiel sind. Im Board erscheint sie als Leiste unten nur, wenn du sie

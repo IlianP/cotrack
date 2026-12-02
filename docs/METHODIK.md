@@ -126,9 +126,10 @@
   - Session-Links gehören **nicht in die Quelle**: Die Quelle sagt, wo die Details stehen (Dokument, PR, Recherche), die
     Session, wo daran gearbeitet wurde. Landet doch einer in der Quelle, antwortet der MCP-Server mit einem Hinweis.
   - Nur Claude Code kennt seine Session-Adresse. claude.ai-Chat und ChatGPT geben dem Modell ihre Adresse nicht – dort bleibt
-    das Feld leer, die KI rät nie. Den Link trägst du dann im Bearbeiten-Dialog selbst ein („+ Session“).
-  - Im Bearbeiten-Dialog steht er unter „Session“, benannt nach dem Ziel („Claude Code ↗“, „claude.ai ↗“, „ChatGPT ↗“),
-    darunter die erste Session, wenn es eine andere war; der Verlauf zeigt je Zeile ein ↗. Das Board zeigt ihn nicht.
+    der Punkt ohne Session, die KI rät nie. Von Hand lässt sich keine eintragen: Das Feld füllt nur die KI.
+  - Im Bearbeiten-Dialog steht sie als kleine Link-Zeile direkt über dem Verlauf („Session: Claude Code ↗“, benannt nach dem
+    Ziel: „Claude Code ↗“, „claude.ai ↗“, „ChatGPT ↗“), dahinter die erste Session, wenn es eine andere war – ohne Session
+    keine Zeile; der Verlauf zeigt je Zeile ein ↗. Das Board zeigt ihn nicht.
   - Fußzeile und Prompt bleiben unverändert; die Regel steht in der Server-Anweisung und in den Werkzeugbeschreibungen.
 - **Quellen (v2.16, Entscheidung D36):** Ein Punkt hat **normalerweise eine** Quelle – die Stelle, an der die Details stehen.
   Bis zu **drei** sind möglich, eine pro Zeile, aber nur, wenn sie Verschiedenes enthalten (z. B. das Konzept und der PR, der
