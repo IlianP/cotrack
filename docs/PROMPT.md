@@ -83,6 +83,7 @@ Ob du nach einer neuen Version etwas tun musst, steht in der letzten Spalte.
 
 | Version | Was ist neu | Neu einspielen? |
 |---|---|---|
+| v2.18 (2.12.2026) | **Keine Test-Aufgaben für Kleinigkeiten:** Die KI meldet eigene Testergebnisse im Chat, statt eine A für dich anzulegen. Die Regel steht in der Anweisung des MCP-Servers und in der Werkzeugbeschreibung. | Nein – Prompt unverändert |
 | v2.17 (22.11.2026) | Der Satz „Alte T-Kennungen aus v1 bleiben gültig.“ am Ende von Teil 1 entfällt – T gibt es nicht mehr. | Lohnt sich, nicht nötig: den Satz einfach löschen |
 | v2.16 | **Bis zu drei Quellen:** eine pro Zeile, normalerweise eine; Überholtes ersetzen statt anhängen. Die Regel steht in der Anweisung des MCP-Servers und in der Werkzeugbeschreibung. | Nein – Prompt unverändert |
 | v2.15 | **Session-Link:** cotrack merkt sich, in welcher Session (Claude Code) an einem Punkt gearbeitet wurde, und verlinkt sie im Bearbeiten-Dialog. Die Regel steht in der Anweisung des MCP-Servers und in den Werkzeugbeschreibungen. | Nein – Prompt unverändert |

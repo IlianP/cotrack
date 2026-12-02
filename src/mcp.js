@@ -79,6 +79,7 @@ Punkten, die eine andere Session angelegt hat. So zeigt der Verlauf, aus welcher
 (claude.ai-Chat, ChatGPT), lass session weg – nie raten, nie in source.
 Titel kurz (höchstens 80 Zeichen): was zu tun, zu entscheiden oder zu beachten ist; alles Weitere in body (📝 in Listen = hat einen).
 Beschreibung knapp (etwa fünf Zeilen): bei D Optionen mit Empfehlung, bei A Ziel oder Schritte, bei W Folge und Gegenmaßnahme.
+Keine A „testen/prüfen“ für den Nutzer, wenn du es selbst testen kannst (Tests, Build): Ergebnis in den Chat. Nur wenn es allein auf seinen Geräten/Konten geht und keine Kleinigkeit ist, oder auf Wunsch.
 cotrack ist Tracking, keine Wissensablage: Details, Recherche und Verlauf gehören ins Repo, in PRs oder Dokumente – verweise mit source
 darauf (normalerweise eine Quelle, bis zu drei, eine pro Zeile; source ersetzt das ganze Feld). Zwischenstand als eine „Stand:“-Zeile,
 die du beim nächsten Update ersetzt. Lange Beschreibungen beim Ändern verdichten, ohne zu löschen, was nirgends sonst steht.
@@ -110,6 +111,7 @@ also for items another session created. That way the history shows which session
 (claude.ai chat, ChatGPT), leave session out – never guess, never put it in source.
 Keep titles short (at most 80 characters): what to do, decide or watch out for; everything else goes in body (📝 in lists = has one).
 Keep descriptions brief (about five lines): for D the options with a recommendation, for A the goal or steps, for W impact and countermeasure.
+No A "test/check" for the user when you can test it yourself (tests, build): put the result in the chat. Only if it is possible solely on their devices/accounts and more than a trifle, or on request.
 cotrack is tracking, not a knowledge base: details, research and history belong in the repository, PRs or documents – point to them with
 source (normally one source, up to three, one per line; source replaces the whole field). Progress goes into one "Status:" line that you
 replace on the next update. When changing a long description, condense it without deleting anything that exists nowhere else.
@@ -327,7 +329,14 @@ function toolList(lang) {
             ),
           },
           short: { type: "string", description: t("1–3 Wörter für die Fußzeile", "1–3 words for the footer") },
-          owner: { type: "string", enum: ["user", "ai"], description: t("Nur für A/D: wer zuständig ist", "Only for A/D: who is responsible") },
+          owner: {
+            type: "string",
+            enum: ["user", "ai"],
+            description: t(
+              "Nur für A/D: wer zuständig ist. Kein owner user für „testen/ausprobieren/PR prüfen“, wenn du es selbst testen kannst (Tests, Build, Container) – Ergebnis in den Chat; nur wenn der Test allein auf Geräten oder Konten des Nutzers geht und mehr als eine Kleinigkeit ist, oder auf Wunsch",
+              "Only for A/D: who is responsible. No owner user for \"test/try out/review PR\" when you can test it yourself (tests, build, container) – put the result in the chat; only if the test is possible solely on the user's devices or accounts and more than a trifle, or on request",
+            ),
+          },
           body: {
             type: "string",
             description: t(

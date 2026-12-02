@@ -7,7 +7,7 @@
 > the same as the web app's; without a choice German). It also sets the language of the server's instructions, tool descriptions and answers. The letters A/D/I/W and the references are language-independent.
 > The history sections below still show the earlier labels ("Du:", "KI:").
 
-## Current: Methodology v2.17 (as of 22 November 2026)
+## Current: Methodology v2.18 (as of 2 December 2026)
 
 | Letter | Meaning | Footer |
 |---|---|---|
@@ -131,6 +131,13 @@
   - The edit dialog shows it under "Session", named after where it leads ("Claude Code ↗", "claude.ai ↗", "ChatGPT ↗"),
     with the first session below when it was a different one; the history shows a ↗ per row. The board does not show it.
   - Footer and prompt stay unchanged; the rule lives in the server's instructions and in the tool descriptions.
+- **No test tasks for trifles (v2.18, immediate rule ahead of D28/D44):** The AI does not add an A "test / try out / review
+  PR" for you when it can test the change itself (tests, build, a run in the container). The result goes into the chat
+  ("tests green, regression test added"). An A for you only if the test is possible **solely on your devices or accounts
+  and** is more than a trifle (e.g. a tablet prototype, a larger feature), or you ask for it. Commitments ("I'll test it
+  later") stay possible. The rule lives in the server's instructions and in the description of `owner` of `cotrack_add`;
+  prompt unchanged. It is the first step of A89 (review pile), A94/A95 (creation rules per category) and D44 (creation
+  threshold), which still wait for D28 – they refine it, they do not replace it.
 - **Sources (v2.16, decision D36):** An item **normally has one** source – the place where the details are. Up to
   **three** are possible, one per line, but only when they hold different things (e.g. the concept and the PR that
   implements it). An outdated source is **replaced, not appended to**; session links never go into the source (v2.15).
@@ -145,6 +152,7 @@
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
+  v2.18 does not change the prompt (the rule against test tasks lives in the server's instructions).
   v2.17 removes the sentence about old T references from v1 from the prompt (T no longer exists).
   v2.16 does not change the prompt (the rule for sources lives in the server's instructions).
   v2.15 does not change the prompt (the session link lives in the server's instructions).
