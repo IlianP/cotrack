@@ -400,6 +400,8 @@ dialog.ask { width: min(470px, calc(100vw - 24px)); }
   width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 15px;
 }
 .dlg textarea { min-height: 90px; resize: vertical; }
+/* The description grows with its text (fitBody), so nobody has to drag the small corner handle – hard to hit on a phone. */
+.dlg textarea.body-input { overflow-y: auto; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 /* quick access (Ctrl/⌘+K) */
@@ -5145,7 +5147,7 @@ function openEdit(it) {
   const f = {
     title: h("input", { value: it.title, required: true, maxlength: 500 }),
     short: h("input", { value: it.short || "", maxlength: 40, placeholder: tr("shortPh") }),
-    body: h("textarea", { maxlength: 20000 }, (isTask ? parts.rest : it.body) || ""),
+    body: h("textarea", { class: "body-input", maxlength: 20000 }, (isTask ? parts.rest : it.body) || ""),
     owner: h("select", null, ["user", "ai"].map((o) => h("option", { value: o, selected: it.owner === o }, OWNER_LABELS[o])),
       it.owner && !OWNER_LABELS[it.owner] ? h("option", { value: it.owner, selected: true }, it.owner) : null,
       h("option", { value: "" , selected: !it.owner }, tr("nobody"))),
@@ -5216,6 +5218,21 @@ function openEdit(it) {
   };
   f.body.addEventListener("input", countBody);
   countBody();
+  // The description is as high as its text, up to half the screen (then it scrolls). The limit is taken when the dialog opens
+  // and on turning the device – not on every resize, or the on-screen keyboard would shrink the field while typing.
+  let bodyCap = 0;
+  const fitBody = () => {
+    if (!f.body.isConnected) return;
+    const dlg = f.body.closest("dialog"), top = dlg ? dlg.scrollTop : 0;
+    f.body.style.height = "auto";
+    const own = f.body.offsetHeight - f.body.clientHeight; // borders
+    f.body.style.height = Math.min(f.body.scrollHeight + own, Math.max(bodyCap, 90)) + "px";
+    if (dlg) dlg.scrollTop = top; // the dialog must not jump while the field changes its height
+  };
+  const capBody = () => { bodyCap = Math.round(window.innerHeight * 0.5); fitBody(); };
+  f.body.addEventListener("input", fitBody);
+  const onTurn = () => { if (!f.body.isConnected) window.removeEventListener("orientationchange", onTurn); else setTimeout(capBody, 250); };
+  window.addEventListener("orientationchange", onTurn);
   const checks = isTask ? parts.checks.map((c) => ({ ...c })) : [];
   const checkBox = isTask ? h("div", { class: "checks" }) : null;
   const addInput = h("input", { class: "check-add", maxlength: 300, placeholder: tr("checkAdd"), "aria-label": tr("checkAdd"),
@@ -5320,7 +5337,7 @@ function openEdit(it) {
       h("button", { type: "submit", class: "primary" }, tr("save"))),
   );
   d.querySelector("form").addEventListener("submit", save);
-  requestAnimationFrame(fitSrc);
+  requestAnimationFrame(() => { fitSrc(); capBody(); });
 }
 const fmt = (iso) => iso ? new Date(iso).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" }) : "–";
 const actorLabel = (a) => STRINGS[LANG].actors[a] || a || "–";
