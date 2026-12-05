@@ -88,6 +88,38 @@ describe("web app", { skip }, () => {
     await ctx.close();
   });
 
+  it("makes the description as high as its text, up to half the screen (no dragging the corner)", async () => {
+    const long = Array.from({ length: 40 }, (_, i) => `Zeile ${i + 1}`).join("\n");
+    const mid = Array.from({ length: 8 }, (_, i) => `Zeile ${i + 1}`).join("\n");
+    const mk = async (title, body) => (await api(`/projects/${p}/items`, { method: "POST", body: { kind: "A", title, body } })).body.item.ref;
+    const [rShort, rMid, rLong] = [await mk("Kurz", "nur eine Zeile"), await mk("Mittel", mid), await mk("Lang", long)];
+    const height = async (ref) => {
+      const { page, ctx } = await open(`${p}/${ref}`, { viewport: { width: 400, height: 800 } });
+      await page.waitForSelector("dialog[open] .body-input");
+      await page.waitForTimeout(150);
+      const m = await page.evaluate(() => {
+        const t = document.querySelector("dialog[open] .body-input");
+        return { h: t.offsetHeight, cut: t.scrollHeight > t.clientHeight + 1 };
+      });
+      if (ref === rMid) { // typing grows it, deleting shrinks it again
+        await page.fill("dialog[open] .body-input", long);
+        await page.dispatchEvent("dialog[open] .body-input", "input");
+        m.typed = await page.evaluate(() => document.querySelector("dialog[open] .body-input").offsetHeight);
+        await page.fill("dialog[open] .body-input", "x");
+        await page.dispatchEvent("dialog[open] .body-input", "input");
+        m.cleared = await page.evaluate(() => document.querySelector("dialog[open] .body-input").offsetHeight);
+      }
+      await ctx.close();
+      return m;
+    };
+    const a = await height(rShort), b = await height(rMid), c = await height(rLong);
+    assert.ok(a.h >= 90 && a.h <= 100, `a short text keeps the minimum (${a.h}px)`);
+    assert.ok(b.h > 150 && !b.cut, `eight lines show completely (${b.h}px)`);
+    assert.ok(c.h <= 400 && c.h >= 380 && c.cut, `a long text stops at half the screen and scrolls (${c.h}px)`);
+    assert.ok(b.typed > b.h && b.typed <= 400, `typing more grows the field (${b.typed}px)`);
+    assert.ok(b.cleared < b.h && b.cleared >= 90, `deleting text shrinks it again (${b.cleared}px)`);
+  });
+
   it("blocks saving a fourth source in the dialog", async () => {
     const ref = (await api(`/projects/${p}/items`, { method: "POST", body: { kind: "A", title: "Vier", source: TWO } })).body.item.ref;
     const { page, ctx } = await open(`${p}/${ref}`);
