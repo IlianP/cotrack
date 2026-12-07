@@ -4044,16 +4044,7 @@ function depsChain(c, filtered, match, compact, before) {
     }
     if (prev !== e.a) lpre.set(e.b, lpre.get(e.b).map((p) => (p === e.a ? prev : p)));
   }
-  // within a column: near what it waits for (fewer crossing arrows); the first column: what holds up most on top
-  const pos = new Map();
-  cols.forEach((col, i) => {
-    const bary = (x) => {
-      const ps = lpre.get(x).filter((p) => pos.has(p));
-      return ps.length ? ps.reduce((s, p) => s + pos.get(p), 0) / ps.length : 1e9;
-    };
-    col.sort((x, y) => (i === 0 ? y.post.size - x.post.size : bary(x) - bary(y)) || natural(x.key, y.key));
-    col.forEach((x, j) => pos.set(x, j));
-  });
+  depsOrder(cols, lpre);
   const els = new Map();
   let graph, lanes = null;
   if (NARROW.matches) {
@@ -4080,6 +4071,64 @@ function depsChain(c, filtered, match, compact, before) {
   graph.prepend(svg);
   deps.chains.push({ graph, svg, els, cols, edges: edgeList, lanes });
   return h("section", { class: "dg-chain" }, graph);
+}
+
+// Order within the columns, so that few arrows cross. Start: the first column with what holds up most on top, every other
+// card near what it waits for. That alone leaves cards that wait for nothing in this chain but stand further right (a
+// starting card moved next to what needs it) at the bottom, their arrows across the others. So sweeps follow, right
+// (near what it waits for) and back left (near what waits for it) – a card with no neighbour on that side keeps its
+// place –, then neighbours swap while that saves a crossing. The order with the fewest crossings stays; an order only
+// replaces the start when it has strictly fewer, so a chain without crossings looks as before.
+function depsOrder(cols, lpre) {
+  const col = new Map(), pos = new Map(), lpost = new Map();
+  cols.forEach((c, i) => c.forEach((x) => { col.set(x, i); lpost.set(x, []); }));
+  for (const [x, ps] of lpre) for (const p of ps) lpost.get(p)?.push(x);
+  const set = (c) => c.forEach((x, j) => pos.set(x, j));
+  const bary = (x, nb) => {
+    const ps = nb.get(x).filter((p) => pos.has(p));
+    return ps.length ? ps.reduce((s, p) => s + pos.get(p), 0) / ps.length : null;
+  };
+  cols.forEach((c, i) => {
+    c.sort((x, y) => (i === 0 ? y.post.size - x.post.size : (bary(x, lpre) ?? 1e9) - (bary(y, lpre) ?? 1e9)) || natural(x.key, y.key));
+    set(c);
+  });
+  // arrows between neighbouring columns (all of them on wide screens, thanks to the stops); two cross when their ends swap order
+  const arrows = [...lpre].flatMap(([x, ps]) => ps.filter((p) => col.get(x) - col.get(p) === 1).map((p) => [p, x]));
+  const crossings = () => {
+    let n = 0;
+    for (let i = 0; i < arrows.length; i++) for (let j = i + 1; j < arrows.length; j++) {
+      const [a, b] = arrows[i], [c, d] = arrows[j];
+      if (col.get(a) === col.get(c) && (pos.get(a) - pos.get(c)) * (pos.get(b) - pos.get(d)) < 0) n++;
+    }
+    return n;
+  };
+  const sweep = (c, nb) => {
+    const keyed = c.map((x, j) => ({ x, j, b: bary(x, nb) }));
+    const moved = keyed.filter((k) => k.b !== null).sort((p, q) => p.b - q.b || p.j - q.j);
+    let m = 0;
+    c.splice(0, c.length, ...keyed.map((k) => (k.b === null ? k.x : moved[m++].x)));
+    set(c);
+  };
+  let best = crossings(), keep = cols.map((c) => c.slice());
+  const note = () => { const n = crossings(); if (n < best) { best = n; keep = cols.map((c) => c.slice()); } return n; };
+  for (let round = 0, calm = 0; best && round < 8 && calm < 2; round++) {
+    const before = best;
+    for (let i = 1; i < cols.length; i++) sweep(cols[i], lpre);
+    note();
+    for (let i = cols.length - 2; i >= 0; i--) sweep(cols[i], lpost);
+    note();
+    calm = best < before ? 0 : calm + 1;
+  }
+  cols.forEach((c, i) => { c.splice(0, c.length, ...keep[i]); set(c); });
+  // neighbours swap places while that saves a crossing (bounded: every swap saves at least one)
+  for (let more = !!best; more && best;) {
+    more = false;
+    for (const c of cols) for (let j = 0; j + 1 < c.length && best; j++) {
+      [c[j], c[j + 1]] = [c[j + 1], c[j]]; set(c);
+      const n = crossings();
+      if (n < best) { best = n; more = true; } else { [c[j], c[j + 1]] = [c[j + 1], c[j]]; set(c); }
+    }
+  }
 }
 
 // Phones: every card that something waits for gets a lane, a line beside the list from its own row to the farthest row it

@@ -552,6 +552,42 @@ describe("web app", { skip }, () => {
     });
   });
 
+  it("Ketten: the order within the columns avoids crossing arrows (A160)", async () => {
+    const dp = await freshProject("ui-deps-cross");
+    const add = async (kind, title, waiting_on) =>
+      (await api(`/projects/${dp}/items`, { method: "POST", body: { kind, title, ...(waiting_on ? { waiting_on } : {}) } })).body.item.ref;
+    // the chain from VB that crossed: starting cards that stand further right (A45, A103) sank to the bottom
+    const a107 = await add("A", "Start erledigt");
+    const w12 = await add("W", "W zwölf", a107), w15 = await add("W", "W fünfzehn", a107); await add("W", "W achtzehn", a107);
+    const d19 = await add("D", "Fristen"), w9 = await add("W", "Zugänge"), w13 = await add("W", "Vor Aktivierung");
+    const a45 = await add("A", "AVV"), a103 = await add("A", "Fassung");
+    await add("D", "Kontexte", `${d19}, ${w13}, ${w9}`);
+    const a38 = await add("A", "Gate", `${w12}, ${a103}`);
+    await add("A", "Mailversand", `${a45}, ${d19}, ${w15}`);
+    await add("D", "Annahmen", a38);
+    assert.equal((await api(`/projects/${dp}/items/${a107}`, { method: "PATCH", body: { status: "done" } })).status, 200);
+    const { page, ctx, errors } = await open(dp, { viewport: { width: 1400, height: 900 }, storage: { "cotrack.mode": "deps" } });
+    await page.waitForSelector("#deps .dg-chain");
+    // crossings between neighbouring columns, counted from the drawn order (stops of longer arrows included)
+    const crossings = await page.evaluate(() => {
+      const ch = deps.chains[0], col = new Map(), pos = new Map();
+      ch.cols.forEach((c, i) => c.forEach((x, j) => { col.set(x, i); pos.set(x, j); }));
+      const arrows = ch.edges.filter((e) => !e.back && e.a !== e.b).flatMap((e) => {
+        const pts = [e.a, ...e.via, e.b];
+        return pts.slice(1).map((q, n) => [pts[n], q]);
+      });
+      let n = 0;
+      for (let i = 0; i < arrows.length; i++) for (let j = i + 1; j < arrows.length; j++) {
+        const [a, b] = arrows[i], [c, d] = arrows[j];
+        if (col.get(a) === col.get(c) && (pos.get(a) - pos.get(c)) * (pos.get(b) - pos.get(d)) < 0) n++;
+      }
+      return n;
+    });
+    assert.equal(crossings, 0, "this chain can be drawn without crossings");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   it("Ketten: sort menu orders the chains, the chips in „Auffällig“ filter them (D41)", async () => {
     const dp = await freshProject("ui-deps");
     const add = async (body) => (await api(`/projects/${dp}/items`, { method: "POST", body: { kind: "A", ...body } })).body.item.ref;
