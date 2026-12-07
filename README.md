@@ -165,6 +165,8 @@ Everything cotrack does – from sub-items, due dates and undo to statistics and
   window with its own entry in the app switcher, and on Android links to it open in the app. iOS: Share → *Add to Home Screen*.
 - **Token for another device** – ☰ → *Show token* shows the token this device signed in with (hidden until asked) and copies
   it; Cloudflare never shows a secret again.
+- **Connected apps** – ☰ → *Connected apps* lists the AI apps connected through OAuth (claude.ai, ChatGPT, Claude Code …)
+  and disconnects one or all of them, without opening the app itself.
 - Responsive (phone, tablet, desktop), dark mode (follows the system, or set light/dark in ☰), **no build step, no dependencies** (plain Cloudflare Worker + D1).
 - **German and English – for you and your AI** – ☰ → *Language* sets one language for the web app on every device and for
   what cotrack tells Claude, ChatGPT & co. (instructions, tool descriptions, answers, footer). Without a choice ("Auto") the
@@ -314,6 +316,7 @@ The token decides the actor (`user` or `ai`) recorded on every change.
 | GET | `/api/stats?project=&tz=` | statistics for the web app (per day, open by category, lead times, streaks, records, ideas, waiting times, activity by weekday and hour, effort & benefit); without `project` across all projects; `tz` = the browser's `getTimezoneOffset()` |
 | GET | `/api/items?owner=user&status=open&format=text` | items across all projects (as JSON with `ext_open`/`ext_next` like the project lists) |
 | GET / POST | `/api/kinds` | list / create-or-update categories |
+| GET / DELETE | `/api/oauth/connections[/:id]` | connected apps (OAuth, see [docs/MCP.en.md](docs/MCP.en.md)): `GET` lists `{connections: [{id, name, host, last_active, expires}]}`, `DELETE` ends one (`/:id`) or all; only with `TOKEN_USER` |
 | GET / PATCH | `/api/settings` | instance settings `{footer_layout: "multi"\|"single", footer_label_user, footer_label_ai, language: "de"\|"en"}` (defaults `multi`, `👤`, `🤖`, `de`); `null` or `""` restores the default; `PATCH` only with `TOKEN_USER` |
 
 </details>

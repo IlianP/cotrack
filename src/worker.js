@@ -7,7 +7,7 @@
 import UI_HTML from "./ui.html";
 import { pwaResponse } from "./pwa.js";
 import { handleMcp } from "./mcp.js";
-import { handleOAuth } from "./oauth.js";
+import { handleOAuth, listConnections, endConnections } from "./oauth.js";
 import { seedStatements } from "../demo/data.mjs";
 import { DEMO_SLUGS_ALL as DEMO_SLUGS, contentAll } from "../demo/data.en.mjs"; // German and English (A132)
 
@@ -286,6 +286,14 @@ async function route(req, db, url, actor, { guest = false } = {}) {
     }
   }
 
+  // Connected apps (OAuth, W7): which apps hold a connection, and ending one or all of them (web app: ☰ → Verbundene Apps).
+  // Only the human – not the AI, whose own connection this is, and not a demo guest.
+  if (seg[0] === "oauth" && seg[1] === "connections" && seg.length <= 3) {
+    if (actor !== "user" || guest) throw new HttpError(403, "forbidden", "connections can only be managed with the user token");
+    if (seg.length === 2 && method === "GET") return json(await listConnections(db));
+    if (method === "DELETE") return json({ ended: await endConnections(db, seg[2] || null) });
+  }
+
   if (seg.length === 1 && seg[0] === "version" && method === "GET") {
     const row = await db.prepare("SELECT COALESCE(MAX(id), 0) AS v FROM events").first();
     return json({ version: row.v });
@@ -361,6 +369,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
             ? await listItems(db, { ...filtersFrom(q), project: project.slug })
             : await projectItems(db, project, filtersFrom(q));
           if (q.get("format") === "text") {
+            if (q.get("shared") === "0") await annotateLinks(db, items); // ext_open: which blockers outside the list are still open
             const [kinds, lang, codes] = await Promise.all([listKinds(db, true), langFor(db, q), projectCodes(db)]);
             return plain(itemsAsText(items, kinds, { lang, viewSlug: project.slug, codes }));
           }
@@ -1643,6 +1652,12 @@ export function successorMap(items) {
   return map;
 }
 
+// Is the blocker k of item it still open? Known from the loaded items (status: key -> status); blockers outside them
+// from projectItems' ext_open (annotateLinks) – without it, unknown keeps the marker. Footer and text lists drop the rest (I23).
+function blockerOpen(it, k, status) {
+  return status.has(k) ? OPEN.includes(status.get(k)) : !Array.isArray(it.ext_open) || it.ext_open.includes(k);
+}
+
 export function buildFooter(
   items,
   kinds,
@@ -1695,8 +1710,7 @@ export function buildFooter(
   const succ = successorMap(items);
   const status = new Map(items.map((i) => [itemKey(i), i.status]));
   const shownKeys = new Set(ordered.flatMap((g, i) => g.items.slice(0, shown[i]).map(itemKey)));
-  // Blockers outside the loaded items: with projectItems' ext_open only the open ones; without it, unknown keeps the marker.
-  const stillOpen = (it, k) => (status.has(k) ? OPEN.includes(status.get(k)) : !Array.isArray(it.ext_open) || it.ext_open.includes(k));
+  const stillOpen = (it, k) => blockerOpen(it, k, status);
   const parts = ordered
     .map((g, i) => {
       if (!shown[i]) return null;
@@ -1944,13 +1958,15 @@ export async function footerFor(db, keys, { since = null, delta = false, max = 8
 
 /**
  * Compact one-line-per-item listing for AI assistants (few tokens), e.g.
- * "A2 MCP-Server bauen ⏸D1 [in Arbeit] @Maria" or "D1 Lizenz wählen 📝 ▶A2,A4" (▶ = items waiting for it).
+ * "A2 MCP-Server bauen ⏸D1 [in Arbeit] @Maria" or "D1 Lizenz wählen 📝 ▶A2,A4" (▶ = open items waiting for it;
+ * ⏸ = blockers still open).
  * Bodies are left out; 📝 marks an item with a description (beyond its checklist) – fetch the item for details.
  */
 export function itemsAsText(items, kinds, { withProject = false, lang = "de", viewSlug = items[0]?.project_slug, codes = null } = {}) {
   const T = TEXT[lang] || TEXT.de;
   const kindBy = new Map(kinds.map((k) => [k.code, k]));
   const succ = successorMap(items);
+  const status = new Map(items.map((i) => [itemKey(i), i.status]));
   const lines = items.map((it) => {
     const k = kindBy.get(it.kind);
     // Cross-project list: references relative to each item's own project; otherwise to the project in view (D26).
@@ -1961,7 +1977,9 @@ export function itemsAsText(items, kinds, { withProject = false, lang = "de", vi
     if (progress) parts.push(`☑${progress}`);
     const size = sizeText(it, lang);
     if (size) parts.push(size);
-    if (it.waiting_on) parts.push(`⏸${waitKeys(it).map(lbl).join(",")}`);
+    // ⏸ only for blockers still open (I23) – one done or dropped no longer holds the item up, as in the footer and the board.
+    const waits = waitKeys(it).filter((k) => blockerOpen(it, k, status));
+    if (waits.length) parts.push(`⏸${waits.map(lbl).join(",")}`);
     const next = succ.get(itemKey(it));
     if (next && !withProject) parts.push(`▶${next.map(lbl).join(",")}`);
     // ⇄ = also shown in these projects (on the item's home side; elsewhere its qualified reference says it all)

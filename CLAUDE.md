@@ -19,6 +19,15 @@
   `demo_snap_*`: the copied Patchwerk), `GUEST_LIMIT` limits per address, the cron runs `resetDemo` nightly (snapshot + data).
   The web app's guest mode: `state.guest`, `signedIn()`, slower poll, no settings/projects in ☰. The live instance has no
   `DEMO_OPEN`, so nothing changes there.
+- OAuth: open endpoints and connected apps (W6, W7, I25, migration 0012). `/register` and the consent page answer anyone,
+  so `src/oauth.js` limits them (`LIMITS`: registrations and wrong user tokens, per address and overall; `reserve` checks and
+  counts in one statement per counter, so parallel requests cannot pass together; a right token gives its attempt back
+  (`release`), a refused request writes nothing; without migration 0012 nothing is limited) and removes clients that
+  never connected after a week. The human sees and ends connections in ☰ → Verbundene Apps (`openConnections` in `src/ui.html`;
+  `GET/DELETE /api/oauth/connections[/:id]` in `src/worker.js`, user token only, never a guest; `listConnections`,
+  `endConnections`). `issueTokens` writes a new token pair only while the code or refresh token it is given for still exists,
+  in one transaction (`spent`) – an ended connection is not brought back by a refresh already on its way. Tests: `test/oauth.test.mjs`; `test/zz-oauth-limits.test.mjs` uses the limits up and must stay the last
+  file (alphabetical order) – share one registered client per test file (`oauthConnect(name, clientId)`).
 - `COTRACK.md` (repo root) maps this repo to its cotrack project (`project:` = slug; `code:` = short code once set). Keep it in sync with the board.
 - Open points of this project live in cotrack itself (project `cotrack`), never in `docs/STATUS.md` (that file only
   links to the board). Use the cotrack MCP tools if connected, otherwise the API with `COTRACK_TOKEN`:
@@ -61,7 +70,8 @@
   `src/worker.js`: as the Worker's main module, its named exports must be handlers (functions) or objects.
 - Brief descriptions (decision D25, methodology v2.12): cotrack is tracking, not a knowledge base – a body holds what is needed
   to act (about five lines), details live in the linked `source`, progress is one replaced "Stand:" line. No hard limit: a note in
-  the MCP answer from `BODY_HINT_AT` (600) on (`bodyHint` in `src/mcp.js`), a counter in the edit dialog. `BODY_HINT_AT` exists
+  the MCP answer from `BODY_HINT_AT` (600) on (`bodyHint` in `src/mcp.js`), a counter in the edit dialog, whose description
+  field grows with its text up to half the screen (`fitBody`, D40). `BODY_HINT_AT` exists
   in `src/mcp.js` and `src/ui.html` – keep both in sync.
 - Items across projects (decision D26, methodology v2.13, migration 0010): an item has one home project; `also_in` (slugs)
   shows it in further projects under its qualified reference ("FIN:W3"). `waiting_on` stores plain refs for the same project
@@ -115,7 +125,8 @@
   `line` (one line; a title that does not fit gives way to its short label, `fitTitles` after layout and resize – A138) –
   rendered in `renderItem`; localStorage `cotrack.dense` = `wrap` | `1` (= line, as before).
   A prerequisite that is done shows as ✓ instead of ⏸: `stillOpen` (open in the list, or in `ext_open`) – `GET /api/items`
-  therefore annotates `ext_open`/`ext_next` like the project lists.
+  therefore annotates `ext_open`/`ext_next` like the project lists. Footer and text lists for the AI (`itemsAsText`) likewise
+  drop ⏸ for blockers that are done or dropped (`blockerOpen` in `src/worker.js`, I23).
 - Chain order and filter (D41, A143): Ketten reuses the board's sort button with a list of its own – `DEPS_SORTS`,
   `state.depsSort`, localStorage `cotrack.depsSort`; `sortSpec` in `src/ui.html` picks the list by mode. `depsCompare`
   orders the chains ("rank": cycle, unknown reference, free, most open items behind (`v.behind`, the same count as
@@ -152,7 +163,11 @@
   neither and are not affected. Reason: an old page's single-line source field merged two sources into one line (D36).
 - Tests: `npm test` (`test/run.mjs`) starts `wrangler dev` on a temporary D1 with test tokens and runs `test/*.test.mjs` with
   node:test – `api.test.mjs` (API + MCP), `ui.test.mjs` (Playwright, skipped without it). Add a test for every fix and check it
-  fails without the fix. Each test file uses a project of its own (`freshProject`). Tests run **locally only – never in GitHub
+  fails without the fix. Each test file uses a project of its own (`freshProject`). In `ui.test.mjs`, route handlers swallow
+  their errors and `open()`'s `ctx.close()` first calls `unrouteAll` – a poll in flight must not fail the file (A133).
+  `sync.test.mjs` (I30) reads the sources only and checks the "keep in sync" pairs of this file: texts in both languages
+  (`STRINGS`, `MSG`, `TEXT`, `PAGE_TEXT`, every `tr("…")`/`data-t` key), constants held twice, and the outline of the
+  documents that exist in German and English – add a new pair there when you add one here. Tests run **locally only – never in GitHub
   Actions or any other CI** (the user's decision: Actions minutes cost real money); do not add workflows that run them.
 - All user text in the UI must be rendered via `textContent` (the `h()` helper) – never `innerHTML`.
 - Board layout (decision D30, landscape changed with A136): `layoutBoard` in `src/ui.html` picks one of three by the screen

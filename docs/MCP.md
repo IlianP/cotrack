@@ -109,7 +109,8 @@ aber als „Du“ statt „KI“ protokolliert.
 2. Beim Verbinden öffnet sich die cotrack-Seite „cotrack verbinden“ (in der Sprache deines Browsers, Deutsch oder Englisch). Dort deinen **Nutzer-Token** eingeben (derselbe wie in
    der Web-App, nicht der KI-Token) und „Zugriff erlauben“ wählen.
 3. Fertig. Die App bekommt einen Zugangstoken für eine Stunde, den sie selbst erneuert (bis zu 30 Tage ohne Nutzung).
-   Änderungen über den Connector werden als „KI“ protokolliert. Trennen in der App beendet die Verbindung.
+   Änderungen über den Connector werden als „KI“ protokolliert. Trennen in der App beendet die Verbindung;
+   in der Web-App zeigt ☰ → **Verbundene Apps** alle Verbindungen und trennt sie auch von dort (einzeln oder alle).
 
 (Die Menünamen ändern sich bei beiden Apps gelegentlich.)
 
@@ -133,6 +134,17 @@ Umgesetzt ohne Bibliothek in [`src/oauth.js`](../src/oauth.js), wie es die MCP-S
 Gespeichert werden nur Hashes der Tokens und Codes (Migration `0005_oauth.sql`). OAuth-Tokens gelten nur für `/mcp`,
 nicht für die HTTP-API und nicht im Pfad. Die festen Tokens (`TOKEN_USER`, optional `TOKEN_AI`) im Header
 funktionieren unverändert.
+
+**Schutz der offenen Adressen.** `/register` und die Freigabeseite müssen ohne Token erreichbar sein, so verlangt es
+MCP. Beide sind begrenzt (Migration `0012_oauth_limits.sql`): höchstens 10 Registrierungen pro Stunde je Adresse
+(60 insgesamt) und höchstens 10 falsche Nutzer-Tokens in 10 Minuten je Adresse (200 insgesamt); danach antwortet
+cotrack mit `429` und nennt die Wartezeit. Bestehende Verbindungen laufen weiter. Registrierte Apps, die sich nie
+verbunden haben, werden nach einer Woche entfernt. Gespeichert wird dafür nur ein gekürzter Hash der Adresse, bis das
+Zeitfenster abgelaufen ist.
+
+**Verbundene Apps.** `GET /api/oauth/connections` (nur mit `TOKEN_USER`) listet die Verbindungen, die noch gelten;
+`DELETE /api/oauth/connections/<id>` beendet eine, `DELETE /api/oauth/connections` alle. Ein neuer `TOKEN_USER`
+beendet bestehende Verbindungen nicht – dafür „Alle trennen“.
 
 ## Selbst ausprobieren
 

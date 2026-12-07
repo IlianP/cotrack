@@ -376,3 +376,35 @@ describe("footer short line", () => {
     assert.equal(await line(`since=${encodeURIComponent("2000-01-01T00:00:00Z")}`), `neu: ${open} · erledigt: ${old}, ${both}`, "an ISO time too");
   });
 });
+
+describe("text lists: ⏸ only for blockers still open (I23)", () => {
+  it("drops done or dropped prerequisites, in this project and in others, like the footer", async () => {
+    const p = await freshProject("waits"), o = await freshProject("waits-o");
+    const add = async (slug, body) => (await api(`/projects/${slug}/items`, { method: "POST", body })).body.item.ref;
+    const done = await add(p, { kind: "D", title: "Erledigt" }), dropped = await add(p, { kind: "D", title: "Verworfen" });
+    const open = await add(p, { kind: "D", title: "Offen" });
+    const xDone = await add(o, { kind: "A", title: "Fremd erledigt" }), xOpen = await add(o, { kind: "A", title: "Fremd offen" });
+    await api(`/projects/${p}/items/${done}`, { method: "PATCH", body: { status: "done" } });
+    await api(`/projects/${p}/items/${dropped}`, { method: "PATCH", body: { status: "dropped" } });
+    await api(`/projects/${o}/items/${xDone}`, { method: "PATCH", body: { status: "done" } });
+    const waiter = await add(p, { kind: "A", title: "Wartet", waiting_on: `${done},${dropped},${open},${o}:${xDone},${o}:${xOpen}` });
+    const code = (await api(`/projects/${o}`)).body.project.code || o;
+    const want = `⏸${open},${code}:${xOpen}`;
+    const lineOf = (text) => text.split("\n").find((l) => l.includes("Wartet"));
+    const texts = {
+      list: (await api(`/projects/${p}/items?format=text`)).body,
+      listAll: (await api(`/projects/${p}/items?format=text&status=all`)).body,
+      own: (await api(`/projects/${p}/items?format=text&shared=0`)).body,
+      search: (await api(`/projects/${p}/items?format=text&q=Wartet`)).body,
+      across: (await api(`/items?format=text&q=Wartet`)).body,
+      mcpList: (await mcp("cotrack_list", { project: p })).text,
+      mcpStatus: (await mcp("cotrack_status", { project: p })).text.split("\n\n").slice(1).join("\n\n"),
+    };
+    for (const [name, text] of Object.entries(texts)) {
+      const line = lineOf(text);
+      assert.ok(line, `${name}: ${text}`);
+      assert.ok(line.includes(want) && !/⏸.*⏸/.test(line), `${name}: ${line}`);
+    }
+    assert.ok(lineOf(texts.list).startsWith(`${waiter} `));
+  });
+});
