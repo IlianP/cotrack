@@ -173,6 +173,8 @@ Alles, was cotrack kann – von Teilpunkten, Fälligkeiten und Rückgängig bis 
   *Zum Home-Bildschirm*.
 - **Token für ein weiteres Gerät** – ☰ → *Token anzeigen* zeigt den Token, mit dem dieses Gerät angemeldet ist (verdeckt, auf
   Wunsch sichtbar), und kopiert ihn; Cloudflare zeigt ein Secret nie wieder an.
+- **Verbundene Apps** – ☰ → *Verbundene Apps* listet die per OAuth verbundenen KI-Apps (claude.ai, ChatGPT, Claude Code …)
+  und trennt eine oder alle, ohne die jeweilige App zu öffnen.
 - Responsiv (Smartphone, Tablet, Desktop), Dark Mode (folgt dem System oder per ☰ hell/dunkel), **kein Build-Schritt, keine Abhängigkeiten** (reiner Cloudflare Worker + D1).
 - **Deutsch und Englisch – für dich und deine KI** – ☰ → *Sprache* stellt eine Sprache für die Web-App auf allen Geräten und
   für das ein, was cotrack Claude, ChatGPT & Co. sagt (Anweisungen, Werkzeugbeschreibungen, Antworten, Fußzeile). Ohne Wahl
@@ -327,6 +329,7 @@ Das Token bestimmt den Akteur (`user` oder `ai`), der bei jeder Änderung festge
 | GET | `/api/stats?project=&tz=` | Statistiken für die Web-App (pro Tag, offen nach Kategorie, Durchlaufzeiten, Serien, Rekorde, Ideen, Wartezeiten, Aktivität nach Wochentag und Uhrzeit, Aufwand & Nutzen); ohne `project` über alle Projekte; `tz` = `getTimezoneOffset()` des Browsers |
 | GET | `/api/items?owner=user&status=open&format=text` | Punkte über alle Projekte hinweg (als JSON mit `ext_open`/`ext_next` wie in den Projektlisten) |
 | GET / POST | `/api/kinds` | Kategorien auflisten / anlegen oder ändern |
+| GET / DELETE | `/api/oauth/connections[/:id]` | verbundene Apps (OAuth, siehe [docs/MCP.md](docs/MCP.md)): `GET` listet `{connections: [{id, name, host, last_active, expires}]}`, `DELETE` beendet eine (`/:id`) oder alle; nur mit `TOKEN_USER` |
 | GET / PATCH | `/api/settings` | Einstellungen der Instanz `{footer_layout: "multi"\|"single", footer_label_user, footer_label_ai, language: "de"\|"en"}` (Standard `multi`, `👤`, `🤖`, `de`); `null` oder `""` stellt den Standard wieder her; `PATCH` nur mit `TOKEN_USER` |
 
 </details>

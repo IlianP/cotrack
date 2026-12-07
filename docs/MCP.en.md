@@ -109,7 +109,8 @@ logged as "You" instead of "AI".
 2. When connecting, the cotrack page "Connect cotrack" opens (in your browser's language, German or English). Enter your
    **user token** there (the same as in the web app, not the AI token) and choose "Allow access".
 3. Done. The app gets an access token for one hour, which it renews itself (for up to 30 days without use).
-   Changes made through the connector are logged as "AI". Disconnecting in the app ends the connection.
+   Changes made through the connector are logged as "AI". Disconnecting in the app ends the connection;
+   in the web app, ☰ → **Connected apps** lists all connections and ends them from there as well (one or all).
 
 (Both apps rename their menus now and then.)
 
@@ -133,6 +134,16 @@ Implemented without a library in [`src/oauth.js`](../src/oauth.js), as the MCP s
 Only hashes of the tokens and codes are stored (migration `0005_oauth.sql`). OAuth tokens are valid only for `/mcp`,
 not for the HTTP API and not in the path. The fixed tokens (`TOKEN_USER`, optional `TOKEN_AI`) in the header
 keep working unchanged.
+
+**Protecting the open addresses.** `/register` and the consent page have to be reachable without a token – MCP
+requires it. Both are limited (migration `0012_oauth_limits.sql`): at most 10 registrations an hour per address
+(60 overall) and at most 10 wrong user tokens in 10 minutes per address (200 overall); beyond that cotrack answers
+`429` and names the waiting time. Existing connections carry on. Registered apps that never connected are removed
+after a week. Only a truncated hash of the address is stored for this, until the time window has passed.
+
+**Connected apps.** `GET /api/oauth/connections` (only with `TOKEN_USER`) lists the connections that are still valid;
+`DELETE /api/oauth/connections/<id>` ends one, `DELETE /api/oauth/connections` all of them. A new `TOKEN_USER` does
+not end existing connections – use "Disconnect all" for that.
 
 ## Try it yourself
 

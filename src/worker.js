@@ -7,7 +7,7 @@
 import UI_HTML from "./ui.html";
 import { pwaResponse } from "./pwa.js";
 import { handleMcp } from "./mcp.js";
-import { handleOAuth } from "./oauth.js";
+import { handleOAuth, listConnections, endConnections } from "./oauth.js";
 import { seedStatements } from "../demo/data.mjs";
 import { DEMO_SLUGS_ALL as DEMO_SLUGS, contentAll } from "../demo/data.en.mjs"; // German and English (A132)
 
@@ -284,6 +284,14 @@ async function route(req, db, url, actor, { guest = false } = {}) {
       await updateSettings(db, await readJson(req), actor);
       return json(await readSettings(db));
     }
+  }
+
+  // Connected apps (OAuth, W7): which apps hold a connection, and ending one or all of them (web app: ☰ → Verbundene Apps).
+  // Only the human – not the AI, whose own connection this is, and not a demo guest.
+  if (seg[0] === "oauth" && seg[1] === "connections" && seg.length <= 3) {
+    if (actor !== "user" || guest) throw new HttpError(403, "forbidden", "connections can only be managed with the user token");
+    if (seg.length === 2 && method === "GET") return json(await listConnections(db));
+    if (method === "DELETE") return json({ ended: await endConnections(db, seg[2] || null) });
   }
 
   if (seg.length === 1 && seg[0] === "version" && method === "GET") {

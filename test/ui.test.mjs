@@ -4,7 +4,7 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { BASE, USER, AI, api, freshProject, item, events } from "./helpers.mjs";
+import { BASE, USER, AI, api, freshProject, item, events, oauthConnect, mcpStatus } from "./helpers.mjs";
 
 let chromium = null;
 try { ({ chromium } = createRequire(import.meta.url)("playwright")); } catch {}
@@ -651,6 +651,30 @@ describe("web app", { skip }, () => {
     assert.deepEqual(await look(), { density: "wrap", sort: "num", dense: true, sortOn: false }, "an old record: density and sort from the device");
     assert.deepEqual(errors, []);
     await ctx.close();
+  });
+
+  it("connected apps (W7): the menu lists an OAuth connection and ends it; the AI token gets no entry", async () => {
+    const app = await oauthConnect("Browser app");
+    const { page, ctx, errors } = await open(p);
+    await page.waitForSelector("#kindChips .tg");
+    await page.click("#menuBtn");
+    await page.click('dialog[open] button:has-text("Verbundene Apps")');
+    const row = page.locator("dialog[open] .conn", { hasText: "Browser app" });
+    await row.waitFor();
+    assert.match(await row.innerText(), /app\.example · zuletzt aktiv/);
+    await row.locator("button").click();
+    await page.waitForFunction(() => ![...document.querySelectorAll("dialog[open] .conn")].some((el) => el.textContent.includes("Browser app")));
+    assert.equal(await mcpStatus(app.access_token), 401, "the app is cut off at once");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+
+    // Signed in with the AI token: managing connections is the human's.
+    const ai = await open(p, { storage: { "cotrack.token": AI } });
+    await ai.page.waitForSelector("#kindChips .tg");
+    await ai.page.click("#menuBtn");
+    await ai.page.waitForSelector("dialog[open] .menu-list");
+    assert.equal(await ai.page.locator('dialog[open] button:has-text("Verbundene Apps")').count(), 0);
+    await ai.ctx.close();
   });
 
   it("filters per project: a project replaced by the first one (archived while open) shows the filters of the new one", async () => {

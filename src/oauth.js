@@ -18,6 +18,11 @@
  *
  * Only the human can authorize (TOKEN_USER); tokens issued here always act as "ai", so changes made through a
  * connector are attributed to the AI as before. Secrets are stored as SHA-256 hashes only (migrations/0005_oauth.sql).
+ *
+ * Two of these endpoints answer anyone, as the specification requires: /register and the consent page. Both are limited
+ * (LIMITS, migrations/0012_oauth_limits.sql), and clients that never completed a connection are removed after a week.
+ * The human sees the connections in the web app (☰ → Verbundene Apps) and can end them there (listConnections,
+ * endConnections; routes in src/worker.js).
  */
 import { tokenActor, preferredLang } from "./worker.js";
 
@@ -29,6 +34,15 @@ const AUTH_METHODS = ["none", "client_secret_post", "client_secret_basic"];
 const PKCE_RE = /^[A-Za-z0-9\-._~]{43,128}$/;
 // The only request parameters carried through the consent page. Anything else (e.g. "decision" or "token" smuggled
 // into the authorization URL) is dropped, so a client cannot pre-fill the user's choice.
+// What anyone can do without a token is limited per address and for the instance as a whole (W6, I25): registering clients
+// (each one is a row in oauth_clients) and wrong user tokens on the consent page. A window is counted in oauth_limits.
+// The total keeps the table and the database's write quota safe even against many addresses; reaching it only delays new
+// connections – existing ones refresh their tokens at /token, which is not limited here.
+const LIMITS = {
+  register: { window: 3600, perAddress: 10, total: 60 },
+  consent: { window: 600, perAddress: 10, total: 200 },
+};
+const UNUSED_CLIENT_TTL = 7 * 24 * 3600; // a registered client that never received a token
 const AUTHORIZE_PARAMS = ["client_id", "redirect_uri", "response_type", "code_challenge", "code_challenge_method", "state", "scope", "resource"];
 
 const CORS = {
@@ -49,6 +63,7 @@ const PAGE_TEXT = {
     redirect: "Weiterleitung danach zu:",
     tokenLabel: "Dein Nutzer-Token (derselbe wie in der Web-App)",
     wrongToken: "Der Token stimmt nicht. Nur der Nutzer-Token ist hier gültig, nicht der KI-Token.",
+    tooMany: (min) => `Zu viele Fehlversuche. Bitte in ${min} ${min === 1 ? "Minute" : "Minuten"} noch einmal versuchen.`,
     allow: "Zugriff erlauben",
     deny: "Ablehnen",
     notYou: "Nicht du hast die Verbindung gestartet? Dann ablehnen.",
@@ -67,6 +82,7 @@ Changes made through this connection are logged as <strong>AI</strong>.`,
     redirect: "Afterwards you are sent back to:",
     tokenLabel: "Your user token (the same as in the web app)",
     wrongToken: "That token is not correct. Only the user token works here, not the AI token.",
+    tooMany: (min) => `Too many failed attempts. Please try again in ${min} ${min === 1 ? "minute" : "minutes"}.`,
     allow: "Allow access",
     deny: "Deny",
     notYou: "You did not start this connection? Then deny it.",
@@ -184,13 +200,21 @@ async function register(request, db) {
   }
   const name = typeof body.client_name === "string" ? body.client_name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 100) : null;
 
+  // Only a valid registration writes a row, so only those are counted – and refused beyond the limit.
+  const wait = await limited(db, request, "register");
+  if (wait) return tooManyRequests("too many registrations, try again later", wait);
+
   const clientId = randomToken("ctc_");
   const secret = method === "none" ? null : randomToken("cts_");
   const t = nowSec();
-  await db
-    .prepare("INSERT INTO oauth_clients (client_id, secret_hash, auth_method, client_name, redirect_uris, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(clientId, secret ? await sha256hex(secret) : null, method, name || null, JSON.stringify(uris), t)
-    .run();
+  await db.batch([
+    db
+      .prepare("INSERT INTO oauth_clients (client_id, secret_hash, auth_method, client_name, redirect_uris, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(clientId, secret ? await sha256hex(secret) : null, method, name || null, JSON.stringify(uris), t),
+    // Housekeeping: a client nobody ever connected with is of no use; one that was connected stays, also after "Trennen".
+    db.prepare("DELETE FROM oauth_clients WHERE last_used_at IS NULL AND created_at < ?").bind(t - UNUSED_CLIENT_TTL),
+  ]);
+  await countAttempt(db, request, "register");
   return oauthJson(
     {
       client_id: clientId,
@@ -248,10 +272,16 @@ async function authorizePost(request, env, origin, lang) {
   if (decisions.length !== 1 || decisions[0] !== "allow") {
     return redirectTo(check.redirectUri, { error: "access_denied", error_description: "The user denied access.", state: p.state, iss: origin });
   }
+  // Guessing the user token is slowed down: after too many wrong ones the page refuses for the rest of the window –
+  // before looking at the token, so a right guess does not get through either.
+  const page = { params: p, client: check.client, redirectUri: check.redirectUri, lang };
+  const wait = await limited(env.DB, request, "consent");
+  if (wait) return consentPage({ ...page, tooMany: wait }, 429);
   // Only the human may connect a client: the AI token is deliberately not accepted here.
   const userToken = form.get("token");
   if (typeof userToken !== "string" || (await tokenActor(userToken.trim(), env)) !== "user") {
-    return consentPage({ params: p, client: check.client, redirectUri: check.redirectUri, wrongToken: true, lang }, 401);
+    await countAttempt(env.DB, request, "consent");
+    return consentPage({ ...page, wrongToken: true }, 401);
   }
 
   const code = randomToken("ctk_");
@@ -303,7 +333,7 @@ async function checkAuthorizeRequest(db, p, origin) {
   return { client, redirectUri, resource };
 }
 
-function consentPage({ params, client, redirectUri, wrongToken = false, fatal = null, lang = "en" }, status = 200) {
+function consentPage({ params, client, redirectUri, wrongToken = false, tooMany = 0, fatal = null, lang = "en" }, status = 200) {
   const T = PAGE_TEXT[lang] || PAGE_TEXT.en;
   let body;
   if (fatal) {
@@ -322,7 +352,7 @@ function consentPage({ params, client, redirectUri, wrongToken = false, fatal = 
 ${hidden}<input type="hidden" name="redirect_uri" value="${esc(redirectUri)}">
 <label for="token">${esc(T.tokenLabel)}</label>
 <input id="token" name="token" type="password" autocomplete="current-password" required autofocus>
-${wrongToken ? `<p class="err">${esc(T.wrongToken)}</p>` : ""}
+${wrongToken ? `<p class="err">${esc(T.wrongToken)}</p>` : ""}${tooMany ? `<p class="err">${esc(T.tooMany(Math.ceil(tooMany / 60)))}</p>` : ""}
 <div class="row"><button type="submit" name="decision" value="allow">${esc(T.allow)}</button>
 <button type="submit" name="decision" value="deny" formnovalidate class="sec">${esc(T.deny)}</button></div>
 </form>
@@ -347,6 +377,7 @@ button.sec{background:transparent;color:var(--fg);border:1px solid var(--muted)}
       "cache-control": "no-store",
       "content-language": lang === "de" ? "de" : "en",
       vary: "accept-language",
+      ...(tooMany ? { "retry-after": String(tooMany) } : {}),
       // No form-action: browsers apply it to the redirect after the POST, which goes to the client's own URL.
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
       "x-frame-options": "DENY",
@@ -424,6 +455,108 @@ async function revoke(request, db) {
   }
   // RFC 7009: unknown tokens are not an error.
   return new Response(null, { status: 200, headers: { "cache-control": "no-store", ...CORS } });
+}
+
+/* ---------------------------------------------------------------- limits */
+
+// Seconds until the caller may try again (0 = allowed). Reading only: a refused request writes nothing, so the limit also
+// bounds the writes an attacker can cause. Without migration 0012 there is no limit, as before.
+async function limited(db, request, what) {
+  const { perAddress, total } = LIMITS[what];
+  try {
+    const t = nowSec();
+    const keys = await limitKeys(request, what);
+    const { results } = await db.prepare("SELECT key, n, until FROM oauth_limits WHERE until > ? AND key IN (?, ?)").bind(t, ...keys).all();
+    const hit = results.filter((r) => r.n >= (r.key === keys[0] ? total : perAddress));
+    return hit.length ? Math.max(...hit.map((r) => r.until - t)) : 0;
+  } catch (err) {
+    console.error(err);
+    return 0;
+  }
+}
+
+// One more in the current window – for the instance and for the caller's address. Windows are fixed (they end at a
+// multiple of the window length); rows of past windows go with the next count.
+async function countAttempt(db, request, what) {
+  try {
+    const t = nowSec();
+    const until = (Math.floor(t / LIMITS[what].window) + 1) * LIMITS[what].window;
+    const add = db.prepare("INSERT INTO oauth_limits (key, until, n) VALUES (?, ?, 1) ON CONFLICT (key, until) DO UPDATE SET n = n + 1");
+    await db.batch([
+      ...(await limitKeys(request, what)).map((key) => add.bind(key, until)),
+      db.prepare("DELETE FROM oauth_limits WHERE until <= ?").bind(t),
+    ]);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+// [instance-wide, this address]. The address is stored as a hash only and leaves with its window.
+async function limitKeys(request, what) {
+  const address = request.headers.get("cf-connecting-ip") || "unknown";
+  return [`${what}:*`, `${what}:${(await sha256hex("cotrack:" + address)).slice(0, 32)}`];
+}
+
+function tooManyRequests(description, wait) {
+  const res = oauthError("temporarily_unavailable", description, 429);
+  res.headers.set("retry-after", String(wait));
+  return res;
+}
+
+/* ----------------------------------------------------------- connections */
+
+/**
+ * The connections that still work (W7): one per grant, i.e. per consent – with the app's name as it registered, where it
+ * sends the human back to, and when it last fetched new tokens (an app in use does so about hourly). For the web app,
+ * user token only (src/worker.js). `available` is false before migration 0005.
+ */
+export async function listConnections(db) {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT t.grant_id, t.created_at, t.expires_at, c.client_name, c.redirect_uris
+         FROM oauth_tokens t LEFT JOIN oauth_clients c ON c.client_id = t.client_id
+         WHERE t.kind = 'refresh' AND t.expires_at > ? ORDER BY t.created_at DESC, t.grant_id`,
+      )
+      .bind(nowSec())
+      .all();
+    const iso = (sec) => new Date(sec * 1000).toISOString();
+    return {
+      available: true,
+      connections: results.map((r) => ({
+        id: r.grant_id,
+        name: r.client_name || null,
+        host: redirectHost(r.redirect_uris),
+        last_active: iso(r.created_at),
+        expires: iso(r.expires_at),
+      })),
+    };
+  } catch (err) {
+    console.error(err);
+    return { available: false, connections: [] };
+  }
+}
+
+/** Ends one connection (its grant id) or, without an id, all of them and every pending code. Returns how many ended. */
+export async function endConnections(db, grantId = null) {
+  const count = "SELECT COUNT(DISTINCT grant_id) AS n FROM oauth_tokens WHERE kind = 'refresh'";
+  if (grantId) {
+    const [before] = await db.batch([
+      db.prepare(count + " AND grant_id = ?").bind(grantId),
+      db.prepare("DELETE FROM oauth_tokens WHERE grant_id = ?").bind(grantId),
+    ]);
+    return before.results[0].n;
+  }
+  const [before] = await db.batch([db.prepare(count), db.prepare("DELETE FROM oauth_tokens"), db.prepare("DELETE FROM oauth_codes")]);
+  return before.results[0].n;
+}
+
+function redirectHost(urisJson) {
+  try {
+    return new URL(JSON.parse(urisJson)[0]).host;
+  } catch {
+    return null;
+  }
 }
 
 /* --------------------------------------------------------------- helpers */

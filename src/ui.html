@@ -453,6 +453,12 @@ dialog.pal[open] { display: flex; flex-direction: column; }
 .menu-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
 /* labels may wrap (long project texts, other languages): the button grows instead of overflowing */
 .menu-list .btn, .menu-row .btn { height: auto; min-height: 38px; padding: 8px 14px; line-height: 1.3; }
+.conn-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 4px 0 12px; }
+.conn { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.conn > div { flex: 1; min-width: 0; }
+.conn b, .conn span { display: block; }
+.conn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn .btn { flex: none; }
 .token-field { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
 .menu-row .btn { display: flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
 .menu-row .btn.danger { color: var(--danger); }
@@ -1209,6 +1215,13 @@ const STRINGS = {
     signOut: "Abmelden", menuToken: "🔑 Token anzeigen", tokenDialog: "Dein Token",
     tokenInfo: "Damit meldest du dich auf einem weiteren Gerät an. Er gilt wie ein Passwort: nur in den Passwort-Manager, nicht in Chats oder Nachrichten. Er ist nur hier auf diesem Gerät gespeichert – Cloudflare zeigt ihn nicht wieder an.",
     tokenShow: "Anzeigen", tokenHide: "Verbergen", tokenCopied: "Token kopiert",
+    menuApps: "🔌 Verbundene Apps", appsDialog: "Verbundene Apps",
+    appsInfo: "KI-Apps, die über OAuth mit cotrack verbunden sind (claude.ai, ChatGPT, Claude Code …). Jede darf deine Punkte lesen und als KI ändern. Trennen beendet den Zugriff sofort; zum erneuten Verbinden fragt die App wieder nach deinem Token.",
+    appsNone: "Keine App verbunden.", appsUnavailable: "Die Verbindungen lassen sich hier nicht anzeigen (Datenbank ohne OAuth-Tabellen).",
+    appsUnnamed: "App ohne Namen", appsActive: (when) => "zuletzt aktiv " + when,
+    appsEnd: "Trennen", appsEndAll: "Alle trennen", appsEndAllSure: "Wirklich alle trennen?",
+    appsEnded: (name) => `${name} getrennt`, appsEndedAll: (n) => (n === 1 ? "1 Verbindung getrennt" : `${n} Verbindungen getrennt`),
+    appsTokenNote: "Der feste KI-Token (TOKEN_AI) für Skripte steht nicht in dieser Liste; er gilt, bis du ihn in Cloudflare änderst.",
     installApp: "📲 Als App installieren", installIos: "Als App: im Teilen-Menü „Zum Home-Bildschirm“ wählen.", installed: "cotrack ist installiert",
     appearance: "Darstellung", themeLight: "Hell", themeDark: "Dunkel", themeAuto: "Wie das System",
     language: "Sprache", langAuto: "Automatisch – Web-App nach der Sprache des Browsers, KI auf Deutsch",
@@ -1464,6 +1477,13 @@ const STRINGS = {
     signOut: "Sign out", menuToken: "🔑 Show token", tokenDialog: "Your token",
     tokenInfo: "Use it to sign in on another device. Treat it like a password: into your password manager only, never into chats or messages. It is stored only here on this device – Cloudflare never shows it again.",
     tokenShow: "Show", tokenHide: "Hide", tokenCopied: "Token copied",
+    menuApps: "🔌 Connected apps", appsDialog: "Connected apps",
+    appsInfo: "AI apps connected to cotrack through OAuth (claude.ai, ChatGPT, Claude Code …). Each may read your items and change them as the AI. Disconnecting ends the access at once; to connect again, the app asks for your token.",
+    appsNone: "No app is connected.", appsUnavailable: "The connections cannot be shown here (database without the OAuth tables).",
+    appsUnnamed: "Unnamed app", appsActive: (when) => "last active " + when,
+    appsEnd: "Disconnect", appsEndAll: "Disconnect all", appsEndAllSure: "Really disconnect all?",
+    appsEnded: (name) => `${name} disconnected`, appsEndedAll: (n) => (n === 1 ? "1 connection ended" : `${n} connections ended`),
+    appsTokenNote: "The fixed AI token (TOKEN_AI) for scripts is not in this list; it works until you change it in Cloudflare.",
     installApp: "📲 Install as app", installIos: "As an app: Share menu → “Add to Home Screen”.", installed: "cotrack is installed",
     appearance: "Appearance", themeLight: "Light", themeDark: "Dark", themeAuto: "Like the system",
     language: "Language", langAuto: "Automatic – web app in the browser's language, AI in German",
@@ -5338,7 +5358,8 @@ function openMenu() {
         h("button", { type: "button", class: "btn", onclick: go(() => showLogin(null, true)) }, tr("demoSignIn"))),
     ] : [
       sec(tr("secAccess", ownerLabel(state.actor))),
-      h("div", { class: "menu-list" }, h("button", { type: "button", class: "btn", onclick: go(openToken) }, tr("menuToken"))),
+      h("div", { class: "menu-list" }, h("button", { type: "button", class: "btn", onclick: go(openToken) }, tr("menuToken")),
+        state.actor === "user" ? h("button", { type: "button", class: "btn", onclick: go(openConnections) }, tr("menuApps")) : null),
       h("div", { class: "menu-row" },
         h("a", { class: "btn", href: tr("apiDocs"), target: "_blank", rel: "noopener" }, tr("menuApi")),
         h("button", { type: "button", class: "btn danger", onclick: go(() => { store.set("cotrack.token", null); location.reload(); }) }, tr("signOut"))),
@@ -5495,6 +5516,48 @@ function openToken() {
     input,
     h("div", { class: "actions" }, toggle,
       h("button", { type: "button", class: "primary", onclick: () => copy(state.token, tr("tokenCopied")) }, tr("copy"))),
+  );
+}
+
+// Connected apps (W7): every OAuth connection that still works, with a button to end it – the only place to cut off an app
+// without opening that app. Only with the user token (the server refuses the AI token). The list is read again after
+// every change, so it shows what the server holds.
+async function openConnections() {
+  let data;
+  try { data = await api("/oauth/connections"); } catch (err) { return toast(tr("error", err.message)); }
+  const list = h("div", { class: "conn-list" });
+  const all = h("button", { type: "button", class: "btn danger", hidden: true }, tr("appsEndAll"));
+  const end = async (id, done) => {
+    try {
+      const { ended } = await api("/oauth/connections" + (id ? "/" + encodeURIComponent(id) : ""), { method: "DELETE" });
+      toast(done(ended));
+      show(await api("/oauth/connections"));
+    } catch (err) { toast(tr("error", err.message)); }
+  };
+  const show = ({ connections, available }) => {
+    all.hidden = connections.length < 2;
+    all.textContent = tr("appsEndAll");
+    delete all.dataset.sure;
+    if (!connections.length) return list.replaceChildren(h("p", { class: "small" }, tr(available ? "appsNone" : "appsUnavailable")));
+    list.replaceChildren(...connections.map((c) => {
+      const name = c.name || tr("appsUnnamed");
+      return h("div", { class: "conn" },
+        h("div", null, h("b", null, name), h("span", { class: "small" }, [c.host, tr("appsActive", ageText(c.last_active))].filter(Boolean).join(" · "))),
+        h("button", { type: "button", class: "btn", onclick: () => end(c.id, () => tr("appsEnded", name)) }, tr("appsEnd")));
+    }));
+  };
+  // Ending all at once asks once more on the button itself: there is no undo, every app has to be connected again.
+  all.addEventListener("click", () => {
+    if (!all.dataset.sure) { all.dataset.sure = "1"; all.textContent = tr("appsEndAllSure"); return; }
+    end(null, (n) => tr("appsEndedAll", n));
+  });
+  show(data);
+  openDialog(
+    h("h3", null, tr("appsDialog"), h("button", { class: "close-x", "aria-label": tr("close"), title: tr("close") }, "×")),
+    h("p", { class: "small" }, tr("appsInfo")),
+    list,
+    h("p", { class: "small" }, tr("appsTokenNote")),
+    h("div", { class: "actions" }, all, h("span", { class: "spacer" }), h("button", { type: "button", class: "btn", onclick: dismissDialog }, tr("close"))),
   );
 }
 

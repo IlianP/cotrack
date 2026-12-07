@@ -1,5 +1,6 @@
 // Shared by the tests: the local worker started by test/run.mjs, both tokens, and small clients for the API and MCP.
 import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
 
 export const BASE = process.env.COTRACK_TEST_URL;
 export const USER = process.env.COTRACK_TEST_USER;
@@ -51,3 +52,61 @@ export async function freshProject(prefix, extra = {}) {
 export const item = async (slug, ref) => (await api(`/projects/${slug}/items/${ref}`)).body.item;
 export const events = async (slug, ref) => (await api(`/projects/${slug}/items/${ref}/events`)).body.events;
 export const refOf = (text) => text.split(" ")[0];
+
+/* OAuth, as an MCP client does it (src/oauth.js): register, let the human allow it on the consent page, swap the code. */
+export const REDIRECT = "https://app.example/callback";
+
+export async function oauthRegister(name = "Test app", extra = {}) {
+  const res = await fetch(BASE + "/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ client_name: name, redirect_uris: [REDIRECT], ...extra }),
+  });
+  return { status: res.status, headers: res.headers, body: await res.json() };
+}
+
+// The consent form as the browser sends it. Returns the response (302 back to the app, or the page again).
+export async function oauthConsent(clientId, { token = USER, decision = "allow", verifier = randomBytes(32).toString("base64url") } = {}) {
+  const form = new URLSearchParams({
+    client_id: clientId, redirect_uri: REDIRECT, response_type: "code", state: "st1",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256",
+    decision, token,
+  });
+  const res = await fetch(BASE + "/authorize", { method: "POST", body: form, redirect: "manual" });
+  const location = res.headers.get("location");
+  return { status: res.status, headers: res.headers, verifier, text: location ? "" : await res.text(), back: location ? new URL(location) : null };
+}
+
+export async function oauthToken(params) {
+  const res = await fetch(BASE + "/token", { method: "POST", body: new URLSearchParams(params) });
+  return { status: res.status, body: await res.json() };
+}
+
+// A complete connection: { client_id, access_token, refresh_token }. With clientId an already registered client connects
+// once more (registrations are limited per hour, see LIMITS in src/oauth.js – tests share a client where they can).
+export async function oauthConnect(name = "Test app", clientId = null) {
+  if (!clientId) {
+    const reg = await oauthRegister(name);
+    assert.equal(reg.status, 201, JSON.stringify(reg.body));
+    clientId = reg.body.client_id;
+  }
+  const consent = await oauthConsent(clientId);
+  assert.equal(consent.status, 302, consent.text);
+  const tok = await oauthToken({
+    grant_type: "authorization_code", code: consent.back.searchParams.get("code"), code_verifier: consent.verifier,
+    client_id: clientId, redirect_uri: REDIRECT,
+  });
+  assert.equal(tok.status, 200, JSON.stringify(tok.body));
+  return { client_id: clientId, ...tok.body };
+}
+
+// An MCP call with any bearer token: the HTTP status tells whether the token is (still) accepted.
+export async function mcpStatus(token) {
+  const res = await fetch(BASE + "/mcp", {
+    method: "POST",
+    headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+  });
+  await res.arrayBuffer();
+  return res.status;
+}
