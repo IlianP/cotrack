@@ -201,7 +201,7 @@ async function register(request, db) {
   const name = typeof body.client_name === "string" ? body.client_name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 100) : null;
 
   // Only a valid registration writes a row, so only those are counted – and refused beyond the limit.
-  const wait = await limited(db, request, "register");
+  const { wait } = await reserve(db, request, "register");
   if (wait) return tooManyRequests("too many registrations, try again later", wait);
 
   const clientId = randomToken("ctc_");
@@ -214,7 +214,6 @@ async function register(request, db) {
     // Housekeeping: a client nobody ever connected with is of no use; one that was connected stays, also after "Trennen".
     db.prepare("DELETE FROM oauth_clients WHERE last_used_at IS NULL AND created_at < ?").bind(t - UNUSED_CLIENT_TTL),
   ]);
-  await countAttempt(db, request, "register");
   return oauthJson(
     {
       client_id: clientId,
@@ -273,16 +272,17 @@ async function authorizePost(request, env, origin, lang) {
     return redirectTo(check.redirectUri, { error: "access_denied", error_description: "The user denied access.", state: p.state, iss: origin });
   }
   // Guessing the user token is slowed down: after too many wrong ones the page refuses for the rest of the window –
-  // before looking at the token, so a right guess does not get through either.
+  // before looking at the token, so a right guess does not get through either. Every attempt takes one of those left
+  // before the token is looked at (parallel guesses cannot pass together); a right token gives it back.
   const page = { params: p, client: check.client, redirectUri: check.redirectUri, lang };
-  const wait = await limited(env.DB, request, "consent");
-  if (wait) return consentPage({ ...page, tooMany: wait }, 429);
+  const attempt = await reserve(env.DB, request, "consent");
+  if (attempt.wait) return consentPage({ ...page, tooMany: attempt.wait }, 429);
   // Only the human may connect a client: the AI token is deliberately not accepted here.
   const userToken = form.get("token");
   if (typeof userToken !== "string" || (await tokenActor(userToken.trim(), env)) !== "user") {
-    await countAttempt(env.DB, request, "consent");
     return consentPage({ ...page, wrongToken: true }, 401);
   }
+  await attempt.release();
 
   const code = randomToken("ctk_");
   await env.DB
@@ -398,44 +398,69 @@ async function token(request, db, origin) {
 
   if (p.grant_type === "authorization_code") {
     if (!p.code || !PKCE_RE.test(p.code_verifier || "")) return oauthError("invalid_request", "code and code_verifier are required");
-    // Deleting first makes the code single-use even under concurrent requests.
-    const row = await db.prepare("DELETE FROM oauth_codes WHERE hash = ? RETURNING *").bind(await sha256hex(p.code)).first();
-    if (!row || row.expires_at <= t || row.client_id !== client.client_id) return oauthError("invalid_grant", "code is invalid or expired");
-    if (p.redirect_uri !== undefined && p.redirect_uri !== row.redirect_uri) return oauthError("invalid_grant", "redirect_uri does not match");
-    if ((await sha256b64url(p.code_verifier)) !== row.code_challenge) return oauthError("invalid_grant", "PKCE verification failed");
-    return issueTokens(db, { clientId: client.client_id, actor: row.actor, resource: row.resource, grantId: randomToken("g_") });
+    const hash = await sha256hex(p.code);
+    const row = await db.prepare("SELECT * FROM oauth_codes WHERE hash = ?").bind(hash).first();
+    // A code is gone after its first use, whether that use succeeds or not.
+    const refuse = async (description) => {
+      await db.prepare("DELETE FROM oauth_codes WHERE hash = ?").bind(hash).run();
+      return oauthError("invalid_grant", description);
+    };
+    if (!row || row.expires_at <= t || row.client_id !== client.client_id) return refuse("code is invalid or expired");
+    if (p.redirect_uri !== undefined && p.redirect_uri !== row.redirect_uri) return refuse("redirect_uri does not match");
+    if ((await sha256b64url(p.code_verifier)) !== row.code_challenge) return refuse("PKCE verification failed");
+    const issued = await issueTokens(db, { clientId: client.client_id, actor: row.actor, resource: row.resource, grantId: randomToken("g_") }, { code: hash });
+    return issued || oauthError("invalid_grant", "code is invalid or expired");
   }
 
   if (p.grant_type === "refresh_token") {
     if (!p.refresh_token) return oauthError("invalid_request", "refresh_token is required");
     // Rotation: every refresh token works once; using it ends the old access token of the same connection.
-    const row = await db
-      .prepare("DELETE FROM oauth_tokens WHERE hash = ? AND kind = 'refresh' RETURNING *")
-      .bind(await sha256hex(p.refresh_token))
-      .first();
-    if (!row || row.expires_at <= t || row.client_id !== client.client_id) return oauthError("invalid_grant", "refresh_token is invalid or expired");
-    await db.prepare("DELETE FROM oauth_tokens WHERE grant_id = ?").bind(row.grant_id).run();
-    return issueTokens(db, { clientId: client.client_id, actor: row.actor, resource: row.resource, grantId: row.grant_id });
+    const hash = await sha256hex(p.refresh_token);
+    const row = await db.prepare("SELECT * FROM oauth_tokens WHERE hash = ? AND kind = 'refresh'").bind(hash).first();
+    if (!row) return oauthError("invalid_grant", "refresh_token is invalid or expired");
+    if (row.expires_at <= t || row.client_id !== client.client_id) {
+      // As before: a refresh token presented once is gone, also when it was of no use.
+      await db.prepare("DELETE FROM oauth_tokens WHERE hash = ?").bind(hash).run();
+      return oauthError("invalid_grant", "refresh_token is invalid or expired");
+    }
+    const issued = await issueTokens(db, { clientId: client.client_id, actor: row.actor, resource: row.resource, grantId: row.grant_id }, { refresh: hash });
+    return issued || oauthError("invalid_grant", "refresh_token is invalid or expired");
   }
 
   return oauthError("unsupported_grant_type", "authorization_code or refresh_token");
 }
 
-async function issueTokens(db, { clientId, actor, resource, grantId }) {
+/**
+ * The token pair of a connection, in exchange for what the client presented (`spent`: the hash of its code or of its
+ * refresh token). New tokens are written only while that is still there, and it goes in the same transaction: it works
+ * once even under parallel requests, and a connection ended in the meantime (☰ → Verbundene Apps, /revoke) is not
+ * brought back by a refresh that was already on its way. Returns null when it was gone.
+ */
+async function issueTokens(db, { clientId, actor, resource, grantId }, spent) {
   const t = nowSec();
   const access = randomToken("cto_");
   const refresh = randomToken("ctr_");
+  const [accessHash, refreshHash] = [await sha256hex(access), await sha256hex(refresh)];
+  const stillThere = spent.code ? "SELECT 1 FROM oauth_codes WHERE hash = ?" : "SELECT 1 FROM oauth_tokens WHERE hash = ? AND kind = 'refresh'";
+  const spentHash = spent.code || spent.refresh;
   const insert = db.prepare(
-    "INSERT INTO oauth_tokens (hash, kind, grant_id, client_id, actor, scope, resource, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    `INSERT INTO oauth_tokens (hash, kind, grant_id, client_id, actor, scope, resource, expires_at, created_at)
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (${stillThere})`,
   );
-  await db.batch([
-    insert.bind(await sha256hex(access), "access", grantId, clientId, actor, SCOPE, resource, t + ACCESS_TTL, t),
-    insert.bind(await sha256hex(refresh), "refresh", grantId, clientId, actor, SCOPE, resource, t + REFRESH_TTL, t),
-    db.prepare("UPDATE oauth_clients SET last_used_at = ? WHERE client_id = ?").bind(t, clientId),
+  const [written] = await db.batch([
+    insert.bind(accessHash, "access", grantId, clientId, actor, SCOPE, resource, t + ACCESS_TTL, t, spentHash),
+    insert.bind(refreshHash, "refresh", grantId, clientId, actor, SCOPE, resource, t + REFRESH_TTL, t, spentHash),
+    // What the new pair replaces – only if it was written: the code, or the connection's tokens so far.
+    spent.code
+      ? db.prepare("DELETE FROM oauth_codes WHERE hash = ?").bind(spentHash)
+      : db
+          .prepare("DELETE FROM oauth_tokens WHERE grant_id = ? AND hash NOT IN (?, ?) AND EXISTS (SELECT 1 FROM oauth_tokens WHERE hash = ?)")
+          .bind(grantId, accessHash, refreshHash, refreshHash),
     // Housekeeping: expired codes and tokens are of no use to anyone.
     db.prepare("DELETE FROM oauth_tokens WHERE expires_at <= ?").bind(t),
     db.prepare("DELETE FROM oauth_codes WHERE expires_at <= ?").bind(t),
   ]);
+  if (!written.meta.changes) return null;
   return oauthJson({ access_token: access, token_type: "Bearer", expires_in: ACCESS_TTL, refresh_token: refresh, scope: SCOPE });
 }
 
@@ -459,35 +484,57 @@ async function revoke(request, db) {
 
 /* ---------------------------------------------------------------- limits */
 
-// Seconds until the caller may try again (0 = allowed). Reading only: a refused request writes nothing, so the limit also
-// bounds the writes an attacker can cause. Without migration 0012 there is no limit, as before.
-async function limited(db, request, what) {
-  const { perAddress, total } = LIMITS[what];
+/**
+ * Takes one of the attempts left in the current window – for the caller's address and for the instance. Returns
+ * { wait: 0, release } when there was one (release gives it back), otherwise { wait: seconds until the window ends }.
+ * Each counter is checked and counted in one statement, so requests arriving together cannot pass together. A refused
+ * request writes nothing: the limit also bounds the writes an attacker can cause. Windows are fixed (they end at a
+ * multiple of the window length); rows of past windows go with the next count. Without migration 0012 there is no
+ * limit, as before.
+ */
+async function reserve(db, request, what) {
+  const { window, perAddress, total } = LIMITS[what];
+  const free = { wait: 0, release: async () => {} };
   try {
     const t = nowSec();
-    const keys = await limitKeys(request, what);
-    const { results } = await db.prepare("SELECT key, n, until FROM oauth_limits WHERE until > ? AND key IN (?, ?)").bind(t, ...keys).all();
-    const hit = results.filter((r) => r.n >= (r.key === keys[0] ? total : perAddress));
-    return hit.length ? Math.max(...hit.map((r) => r.until - t)) : 0;
-  } catch (err) {
-    console.error(err);
-    return 0;
-  }
-}
-
-// One more in the current window – for the instance and for the caller's address. Windows are fixed (they end at a
-// multiple of the window length); rows of past windows go with the next count.
-async function countAttempt(db, request, what) {
-  try {
-    const t = nowSec();
-    const until = (Math.floor(t / LIMITS[what].window) + 1) * LIMITS[what].window;
-    const add = db.prepare("INSERT INTO oauth_limits (key, until, n) VALUES (?, ?, 1) ON CONFLICT (key, until) DO UPDATE SET n = n + 1");
-    await db.batch([
-      ...(await limitKeys(request, what)).map((key) => add.bind(key, until)),
+    const until = (Math.floor(t / window) + 1) * window;
+    const [all, address] = await limitKeys(request, what);
+    // The address first, and only while the instance has room: a refused address must not use up what is left for all.
+    const mine = await db
+      .prepare(
+        `INSERT INTO oauth_limits (key, until, n)
+         SELECT ?1, ?2, 1 WHERE COALESCE((SELECT n FROM oauth_limits WHERE key = ?3 AND until = ?2), 0) < ?4
+         ON CONFLICT (key, until) DO UPDATE SET n = n + 1 WHERE oauth_limits.n < ?5
+         RETURNING n`,
+      )
+      .bind(address, until, all, total, perAddress)
+      .first();
+    if (!mine) return { wait: until - t };
+    const [everyone] = await db.batch([
+      db
+        .prepare(
+          `INSERT INTO oauth_limits (key, until, n) VALUES (?1, ?2, 1)
+           ON CONFLICT (key, until) DO UPDATE SET n = n + 1 WHERE oauth_limits.n < ?3
+           RETURNING n`,
+        )
+        .bind(all, until, total),
       db.prepare("DELETE FROM oauth_limits WHERE until <= ?").bind(t),
     ]);
+    // Full in the meantime (requests arriving together): refused; the address keeps its count, which errs on the safe side.
+    if (!everyone.results.length) return { wait: until - t };
+    return {
+      wait: 0,
+      release: async () => {
+        try {
+          await db.prepare("UPDATE oauth_limits SET n = n - 1 WHERE until = ? AND key IN (?, ?) AND n > 0").bind(until, all, address).run();
+        } catch (err) {
+          console.error(err);
+        }
+      },
+    };
   } catch (err) {
     console.error(err);
+    return free;
   }
 }
 

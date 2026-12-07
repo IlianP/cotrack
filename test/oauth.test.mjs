@@ -93,6 +93,34 @@ describe("connected apps (W7)", () => {
     assert.equal(consent.status, 302);
   });
 
+  it("a refresh on its way while the connection is ended does not bring it back", async () => {
+    // Both at once, several times: whichever comes first, afterwards no token of that connection may work.
+    for (let round = 0; round < 12; round++) {
+      const start = await connections();
+      const c = await connect();
+      const [{ id }] = await added(start);
+      const [refresh, end] = await Promise.all([
+        oauthToken({ grant_type: "refresh_token", refresh_token: c.refresh_token, client_id: c.client_id }),
+        api("/oauth/connections/" + id, { method: "DELETE" }),
+      ]);
+      assert.equal(end.status, 200);
+      assert.ok(!(await connections()).some((x) => x.id === id), `round ${round}: the connection is still listed`);
+      assert.equal(await mcpStatus(c.access_token), 401);
+      if (refresh.status === 200) assert.equal(await mcpStatus(refresh.body.access_token), 401, `round ${round}: the renewed token still works`);
+      else assert.equal(refresh.body.error, "invalid_grant");
+    }
+  });
+
+  it("a refresh token used twice at once works once", async () => {
+    const c = await connect();
+    const use = () => oauthToken({ grant_type: "refresh_token", refresh_token: c.refresh_token, client_id: c.client_id });
+    const results = await Promise.all([use(), use(), use(), use()]);
+    const ok = results.filter((r) => r.status === 200);
+    assert.equal(ok.length, 1, JSON.stringify(results.map((r) => r.status)));
+    assert.equal(await mcpStatus(ok[0].body.access_token), 200, "the one renewal stays valid");
+    assert.equal(await mcpStatus(c.access_token), 401, "the old access token is gone");
+  });
+
   it("ending all connections leaves the fixed tokens working", async () => {
     const a = await connect(), b = await connect();
     const n = (await connections()).length;
