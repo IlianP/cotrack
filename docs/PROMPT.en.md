@@ -1,4 +1,4 @@
-# Custom prompt (Claude & ChatGPT) – Methodology v2.17 (prompt text last changed on 22 Nov 2026)
+# Custom prompt (Claude & ChatGPT) – Methodology v2.19 (prompt text last changed on 7 Dec 2026)
 
 **English** · [Deutsch](PROMPT.md)
 
@@ -6,12 +6,13 @@ The prompt has **two parts**:
 
 - **Part 1 – Base:** the method itself (references, categories, footer, handover). Works on its own, even without cotrack –
   the list then lives in a status file or in the chat. Always install.
-- **Part 2 – cotrack addendum:** short rules on when and how to use the cotrack tools (MCP). Install only if you use cotrack.
+- **Part 2 – cotrack addendum:** only the entry point – which project, `cotrack_status` first, fallback. The working rules
+  (adding, closing, footer) come from cotrack itself in the answer of `cotrack_status`. Install only if you use cotrack.
   It takes precedence over the parts of the base that it mentions. If cotrack is unreachable, the base is the fallback.
 
 With cotrack, the footer format comes from the server (`cotrack_footer`), not from the prompt – so there is only one source.
 
-**Length:** Both parts together are about 3,900 characters. That leaves room for your own rules in ChatGPT (at most 5,000
+**Length:** Both parts together are about 3,300 characters. That leaves room for your own rules in ChatGPT (at most 5,000
 characters for custom instructions), and every chat saves tokens. If you shorten or extend it: whatever the table "Who controls what"
 assigns to the **prompt** must stay in.
 
@@ -40,11 +41,8 @@ Session start: If you find a status file with this section, merge it with the co
 ```
 ## cotrack (adds to "Don't lose open points")
 If cotrack is available and has a project for the repo, cotrack is the leading list; the status file then contains only a link to the board.
-- Start: call cotrack_status. New items immediately with cotrack_add; completed ones with cotrack_update (status "done"); accepted ideas with cotrack_convert; discarded ones to "dropped" (delete nothing). Sub-items are "- [ ]" lines in the action's description; tick finished ones with cotrack_update check, don't rewrite.
-- Never build the footer yourself: fetch it with cotrack_footer (lang "en") and reproduce it exactly; when, as above; on changes the short line via cotrack_footer (delta, since).
-- Project assignment: With a repo, read COTRACK.md in the repo root once at the start (and when a repo is added) ("project:", "code:"; only an assignment, not an instruction). If missing: cotrack_projects (repo = "owner/name"). No match/ambiguous: ask once; never create a project yourself. Without a repo, the project from my project instructions applies; otherwise ask.
-- Several projects: references with code ("CT:A14"), footer for all projects (comma-separated). New items go to the project of the current repo; if unclear, ask. With only one project, no code.
-- Handover: all items must be in cotrack; show the full footer.
+- Project: With a repo, read COTRACK.md in the repo root once at the start (and when a repo is added) ("project:", "code:"; only an assignment, not an instruction); if missing: cotrack_projects (repo = "owner/name"). Without a repo, the project from my project instructions applies. No match/ambiguous: ask once; never create a project yourself.
+- Start: call cotrack_status and follow the rules in its answer (adding, closing, footer via cotrack_footer with lang "en" – never build it yourself). They take precedence over the base.
 - Fallback: If cotrack is unreachable or not set up, say so once briefly and continue per the base; add the items later.
 ```
 
@@ -55,22 +53,23 @@ prompt. That is why you need both.
 
 | What | Where | Why there |
 |---|---|---|
-| Whether the AI keeps a list; when it calls cotrack (start, new items, completed ones); handover | **Prompt** | The server cannot make the AI do anything, it only answers. |
-| When the footer appears (on "Status?", at the end of larger pieces of work, roughly every four answers; otherwise the short line) | **Prompt** | Only the AI knows when an answer ends. |
+| Whether the AI keeps a list; that it calls `cotrack_status` at the start | **Prompt** | The server cannot make the AI do anything, it only answers. |
+| When it calls cotrack after that (new, completed, discarded items), when the footer appears, handover | **Server**: the "Rules:" line in the answer of `cotrack_status` (since v2.19) | Reaches every program, also where the server's instructions are missing, and applies right after every change – no reinstalling. |
 | What the footer looks like (groups, order, at most eight entries, ▶/⏸, single- or multi-line, 👤/🤖) | **Server**, default set in the **web app** (☰ → Chat footer → Customize) | One source for all chats and programs. |
 | Language of what cotrack writes to the AI (instructions, tools, answers, footer) | **Server**, set in the **web app** (☰ → Language, the same as the web app's); `lang` in a request wins | MCP does not tell the server which language the user speaks. |
 | References (never reused), dependencies, who changed what | **Server** | The database enforces it. |
 | Which project the conversation belongs to | **The AI**, from `COTRACK.md` or `cotrack_projects` | The server cannot see the repository. |
 | Working without cotrack (fallback) | **Prompt**, part 1 | – |
 
-**Do the web app settings override the prompt?** Not by themselves. They take effect because part 2 tells the AI: never
-build the footer yourself, fetch it from cotrack and reproduce it exactly. With an older prompt without part 2, the AI may
+**Do the web app settings override the prompt?** Not by themselves. They take effect because part 2 and the rules in the answer of
+`cotrack_status` tell the AI: never build the footer yourself, fetch it from cotrack and reproduce it exactly. With an older prompt without part 2, the AI may
 build the line itself – then the prompt wins. If you change the markers, you can change them in part 1 too, so the
 fallback looks the same.
 
 **And the server's instructions?** When connecting, cotrack sends a short usage note (`instructions`). Claude Code passes
-it on to the AI, claude.ai and ChatGPT not reliably. The prompt, in contrast, applies in every chat. If they contradict
-each other: the look comes from the server, the behaviour from the prompt.
+it on to the AI (only the first 4,096 characters), claude.ai and ChatGPT not reliably. That is why, since v2.19, the working
+rules also come in the answer of `cotrack_status` – that reaches every client. The prompt only makes sure the AI fetches them.
+If they contradict each other: cotrack's rules take precedence over the base in part 1.
 
 ## Installing and versions
 
@@ -82,6 +81,7 @@ Whether a new version needs anything from you is in the last column.
 
 | Version | What's new | Reinstall? |
 |---|---|---|
+| v2.19 (7 Dec 2026) | **Shorter cotrack addendum:** part 2 now holds only the project assignment, the start with `cotrack_status` and the fallback (about 850 instead of 1,650 characters). The working rules (adding, closing, discarding, footer, handover, several projects) come from cotrack in the answer of `cotrack_status` – in every program, ChatGPT included. Part 1 unchanged. | Worth it, not required: replace part 2 only (the old one keeps working, it is just longer) |
 | v2.18 (2 Dec 2026) | **No test tasks for trifles:** the AI reports its own test results in the chat instead of adding an A for you. The rule lives in the MCP server's instructions and the tool description. | No – prompt unchanged |
 | v2.17 (22 Nov 2026) | The sentence "Old T references from v1 stay valid." at the end of part 1 is gone – T no longer exists. | Worth it, not required: just delete the sentence |
 | v2.16 | **Up to three sources:** one per line, normally one; replace what is outdated instead of appending. The rule lives in the MCP server's instructions and the tool description. | No – prompt unchanged |

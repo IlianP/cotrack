@@ -7,7 +7,7 @@
 > the same as the web app's; without a choice German). It also sets the language of the server's instructions, tool descriptions and answers. The letters A/D/I/W and the references are language-independent.
 > The history sections below still show the earlier labels ("Du:", "KI:").
 
-## Current: Methodology v2.18 (as of 2 December 2026)
+## Current: Methodology v2.19 (as of 7 December 2026)
 
 | Letter | Meaning | Footer |
 |---|---|---|
@@ -131,6 +131,12 @@
   - The edit dialog shows it under "Session", named after where it leads ("Claude Code ↗", "claude.ai ↗", "ChatGPT ↗"),
     with the first session below when it was a different one; the history shows a ↗ per row. The board does not show it.
   - Footer and prompt stay unchanged; the rule lives in the server's instructions and in the tool descriptions.
+- **Rules come with the start (v2.19, step 1 of D43):** The working rules – add new items right away, close finished ones,
+  set discarded ones to "dropped", convert ideas, tick sub-items, when and how the footer appears, handover, codes with several
+  projects – are a "Rules:" line in the answer of `cotrack_status`. Reason: claude.ai chat and ChatGPT do not reliably pass on
+  the server's instructions, Claude Code only their first 4,096 characters; a tool's answer reaches every client and is current
+  right after each deploy. The prompt addendum (part 2) now only covers the entry point: find the project, call
+  `cotrack_status`, fallback. The rules take precedence over the base (part 1).
 - **No test tasks for trifles (v2.18, immediate rule ahead of D28/D44):** The AI does not add an A "test / try out / review
   PR" for you when it can test the change itself (tests, build, a run in the container). The result goes into the chat
   ("tests green, regression test added"). An A for you only if the test is possible **solely on your devices or accounts
@@ -152,6 +158,7 @@
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
+  v2.19 shortens part 2 to the entry point (project, `cotrack_status`, fallback); the working rules come with the answer of `cotrack_status`.
   v2.18 does not change the prompt (the rule against test tasks lives in the server's instructions).
   v2.17 removes the sentence about old T references from v1 from the prompt (T no longer exists).
   v2.16 does not change the prompt (the rule for sources lives in the server's instructions).

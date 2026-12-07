@@ -7,7 +7,7 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v2.18 (Stand 2. Dezember 2026)
+## Gültig: Methodik v2.19 (Stand 7. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
@@ -130,6 +130,12 @@
   - Im Bearbeiten-Dialog steht er unter „Session“, benannt nach dem Ziel („Claude Code ↗“, „claude.ai ↗“, „ChatGPT ↗“),
     darunter die erste Session, wenn es eine andere war; der Verlauf zeigt je Zeile ein ↗. Das Board zeigt ihn nicht.
   - Fußzeile und Prompt bleiben unverändert; die Regel steht in der Server-Anweisung und in den Werkzeugbeschreibungen.
+- **Regeln kommen mit dem Start (v2.19, Schritt 1 zu D43):** Die Arbeitsregeln – neue Punkte sofort anlegen, Erledigtes
+  abschließen, Verworfenes auf „verworfen“, Ideen umwandeln, Teilpunkte abhaken, wann und wie die Fußzeile erscheint, Übergabe,
+  Kürzel bei mehreren Projekten – stehen als Zeile „Regeln:“ in der Antwort von `cotrack_status`. Grund: claude.ai-Chat und
+  ChatGPT reichen die Server-Anweisung nicht verlässlich weiter, Claude Code nur ihre ersten 4.096 Zeichen; die Antwort eines
+  Werkzeugs kommt überall an und ist nach jedem Deploy sofort aktuell. Der Prompt-Zusatz (Teil 2) regelt nur noch den Einstieg:
+  Projekt bestimmen, `cotrack_status` aufrufen, Rückfall. Die Regeln haben Vorrang vor der Basis (Teil 1).
 - **Keine Test-Aufgaben für Kleinigkeiten (v2.18, Sofortregel vor D28/D44):** Die KI legt keine A „testen / ausprobieren /
   PR prüfen“ für dich an, wenn sie die Änderung selbst testen kann (Tests, Build, Lauf im Container). Das Ergebnis steht im
   Chat („Tests grün, Regressionstest ergänzt“). Eine A für dich nur, wenn der Test **allein auf deinen Geräten oder Konten**
@@ -152,6 +158,7 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
+  v2.19 kürzt Teil 2 auf den Einstieg (Projekt, `cotrack_status`, Rückfall); die Arbeitsregeln kommen mit der Antwort von `cotrack_status`.
   v2.18 ändert den Prompt nicht (die Regel gegen Test-Aufgaben steht in der Server-Anweisung).
   v2.17 streicht im Prompt den Satz zu alten T-Kennungen aus v1 (T gibt es nicht mehr).
   v2.16 ändert den Prompt nicht (die Regel für Quellen steht in der Server-Anweisung).
