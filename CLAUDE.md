@@ -132,6 +132,8 @@
   orders the chains ("rank": cycle, unknown reference, free, most open items behind (`v.behind`, the same count as
   "Auffällig"), then highest benefit and earliest due date of an open item; in "Erledigt" the latest finished first; every other order falls back to it). The chips in the "Auffällig"
   heading are buttons (`depsFilter`, `deps.noteFilter`, this page only): only chains with an item of that note.
+  Within a chain's columns `depsOrder` (A160) places the cards so that few arrows cross: first pass as before, then sweeps
+  both ways and neighbour swaps; an order replaces the first only with strictly fewer crossings (test in `test/ui.test.mjs`).
 - Project order (D37, A120): the server lists projects by `updated_at` (every item change, by user or AI). The web app
   re-sorts on each device (`state.projectSort`, localStorage `cotrack.projectSort`; `sortProjects`, `PROJECT_SORTS` in
   `src/ui.html`): changed · name · opened (`noteProjectOpened`, localStorage `cotrack.projectOpened`). Chosen with the
