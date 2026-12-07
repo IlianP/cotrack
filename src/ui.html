@@ -4093,13 +4093,22 @@ function depsOrder(cols, lpre) {
     set(c);
   });
   // arrows between neighbouring columns (all of them on wide screens, thanks to the stops); two cross when their ends swap order
-  const arrows = [...lpre].flatMap(([x, ps]) => ps.filter((p) => col.get(x) - col.get(p) === 1).map((p) => [p, x]));
+  const left = new Map(), right = new Map();
+  for (const x of col.keys()) { left.set(x, []); right.set(x, []); }
+  for (const [x, ps] of lpre) for (const p of ps) if (col.get(x) - col.get(p) === 1) { left.get(x).push(p); right.get(p).push(x); }
   const crossings = () => {
     let n = 0;
-    for (let i = 0; i < arrows.length; i++) for (let j = i + 1; j < arrows.length; j++) {
-      const [a, b] = arrows[i], [c, d] = arrows[j];
-      if (col.get(a) === col.get(c) && (pos.get(a) - pos.get(c)) * (pos.get(b) - pos.get(d)) < 0) n++;
+    for (let i = 1; i < cols.length; i++) {
+      const arrows = cols[i].flatMap((x) => left.get(x).map((p) => [pos.get(p), pos.get(x)]));
+      for (let j = 0; j < arrows.length; j++) for (let k = j + 1; k < arrows.length; k++)
+        if ((arrows[j][0] - arrows[k][0]) * (arrows[j][1] - arrows[k][1]) < 0) n++;
     }
+    return n;
+  };
+  // crossings among the arrows of u and v alone while u stands above v – all a swap of the two can change
+  const pair = (u, v) => {
+    let n = 0;
+    for (const nb of [left, right]) for (const p of nb.get(u)) for (const q of nb.get(v)) if (pos.get(p) > pos.get(q)) n++;
     return n;
   };
   const sweep = (c, nb) => {
@@ -4110,7 +4119,7 @@ function depsOrder(cols, lpre) {
     set(c);
   };
   let best = crossings(), keep = cols.map((c) => c.slice());
-  const note = () => { const n = crossings(); if (n < best) { best = n; keep = cols.map((c) => c.slice()); } return n; };
+  const note = () => { const n = crossings(); if (n < best) { best = n; keep = cols.map((c) => c.slice()); } };
   for (let round = 0, calm = 0; best && round < 8 && calm < 2; round++) {
     const before = best;
     for (let i = 1; i < cols.length; i++) sweep(cols[i], lpre);
@@ -4120,13 +4129,12 @@ function depsOrder(cols, lpre) {
     calm = best < before ? 0 : calm + 1;
   }
   cols.forEach((c, i) => { c.splice(0, c.length, ...keep[i]); set(c); });
-  // neighbours swap places while that saves a crossing (bounded: every swap saves at least one)
-  for (let more = !!best; more && best;) {
+  // neighbours swap places while that saves a crossing; a bounded number of passes, so a large chain stays quick
+  for (let pass = 0, more = !!best; more && pass < 12; pass++) {
     more = false;
-    for (const c of cols) for (let j = 0; j + 1 < c.length && best; j++) {
-      [c[j], c[j + 1]] = [c[j + 1], c[j]]; set(c);
-      const n = crossings();
-      if (n < best) { best = n; more = true; } else { [c[j], c[j + 1]] = [c[j + 1], c[j]]; set(c); }
+    for (const c of cols) for (let j = 0; j + 1 < c.length; j++) {
+      const u = c[j], v = c[j + 1], save = pair(u, v) - pair(v, u);
+      if (save > 0) { c[j] = v; c[j + 1] = u; pos.set(v, j); pos.set(u, j + 1); best -= save; more = true; }
     }
   }
 }

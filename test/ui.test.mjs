@@ -584,6 +584,21 @@ describe("web app", { skip }, () => {
       return n;
     });
     assert.equal(crossings, 0, "this chain can be drawn without crossings");
+    // a large chain whose crossings cannot all be avoided stays quick (it is ordered while the page renders)
+    const ms = await page.evaluate(() => {
+      let seed = 1;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const cols = [0, 1, 2].map((c) => Array.from({ length: 40 }, (_, i) => ({ key: `c${c}:${i}`, post: new Set() })));
+      const lpre = new Map(cols.flat().map((x) => [x, []]));
+      for (let c = 1; c < 3; c++) for (const x of cols[c]) for (let k = 0; k < 7; k++) {
+        const p = cols[c - 1][Math.floor(rnd() * 40)];
+        if (!lpre.get(x).includes(p)) { lpre.get(x).push(p); p.post.add(x); }
+      }
+      const t = performance.now();
+      depsOrder(cols, lpre);
+      return performance.now() - t;
+    });
+    assert.ok(ms < 1000, `120 cards with about 500 arrows are ordered in ${Math.round(ms)} ms`);
     assert.deepEqual(errors, []);
     await ctx.close();
   });
