@@ -162,7 +162,10 @@
 - Tests: `npm test` (`test/run.mjs`) starts `wrangler dev` on a temporary D1 with test tokens and runs `test/*.test.mjs` with
   node:test – `api.test.mjs` (API + MCP), `ui.test.mjs` (Playwright, skipped without it). Add a test for every fix and check it
   fails without the fix. Each test file uses a project of its own (`freshProject`). In `ui.test.mjs`, route handlers swallow
-  their errors and `open()`'s `ctx.close()` first calls `unrouteAll` – a poll in flight must not fail the file (A133). Tests run **locally only – never in GitHub
+  their errors and `open()`'s `ctx.close()` first calls `unrouteAll` – a poll in flight must not fail the file (A133).
+  `sync.test.mjs` (I30) reads the sources only and checks the "keep in sync" pairs of this file: texts in both languages
+  (`STRINGS`, `MSG`, `TEXT`, `PAGE_TEXT`, every `tr("…")`/`data-t` key), constants held twice, and the outline of the
+  documents that exist in German and English – add a new pair there when you add one here. Tests run **locally only – never in GitHub
   Actions or any other CI** (the user's decision: Actions minutes cost real money); do not add workflows that run them.
 - All user text in the UI must be rendered via `textContent` (the `h()` helper) – never `innerHTML`.
 - Board layout (decision D30, landscape changed with A136): `layoutBoard` in `src/ui.html` picks one of three by the screen
