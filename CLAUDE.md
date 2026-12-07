@@ -68,7 +68,8 @@
   `src/worker.js`: as the Worker's main module, its named exports must be handlers (functions) or objects.
 - Brief descriptions (decision D25, methodology v2.12): cotrack is tracking, not a knowledge base – a body holds what is needed
   to act (about five lines), details live in the linked `source`, progress is one replaced "Stand:" line. No hard limit: a note in
-  the MCP answer from `BODY_HINT_AT` (600) on (`bodyHint` in `src/mcp.js`), a counter in the edit dialog. `BODY_HINT_AT` exists
+  the MCP answer from `BODY_HINT_AT` (600) on (`bodyHint` in `src/mcp.js`), a counter in the edit dialog, whose description
+  field grows with its text up to half the screen (`fitBody`, D40). `BODY_HINT_AT` exists
   in `src/mcp.js` and `src/ui.html` – keep both in sync.
 - Items across projects (decision D26, methodology v2.13, migration 0010): an item has one home project; `also_in` (slugs)
   shows it in further projects under its qualified reference ("FIN:W3"). `waiting_on` stores plain refs for the same project
@@ -122,7 +123,8 @@
   `line` (one line; a title that does not fit gives way to its short label, `fitTitles` after layout and resize – A138) –
   rendered in `renderItem`; localStorage `cotrack.dense` = `wrap` | `1` (= line, as before).
   A prerequisite that is done shows as ✓ instead of ⏸: `stillOpen` (open in the list, or in `ext_open`) – `GET /api/items`
-  therefore annotates `ext_open`/`ext_next` like the project lists.
+  therefore annotates `ext_open`/`ext_next` like the project lists. Footer and text lists for the AI (`itemsAsText`) likewise
+  drop ⏸ for blockers that are done or dropped (`blockerOpen` in `src/worker.js`, I23).
 - Chain order and filter (D41, A143): Ketten reuses the board's sort button with a list of its own – `DEPS_SORTS`,
   `state.depsSort`, localStorage `cotrack.depsSort`; `sortSpec` in `src/ui.html` picks the list by mode. `depsCompare`
   orders the chains ("rank": cycle, unknown reference, free, most open items behind (`v.behind`, the same count as
@@ -159,7 +161,8 @@
   neither and are not affected. Reason: an old page's single-line source field merged two sources into one line (D36).
 - Tests: `npm test` (`test/run.mjs`) starts `wrangler dev` on a temporary D1 with test tokens and runs `test/*.test.mjs` with
   node:test – `api.test.mjs` (API + MCP), `ui.test.mjs` (Playwright, skipped without it). Add a test for every fix and check it
-  fails without the fix. Each test file uses a project of its own (`freshProject`). Tests run **locally only – never in GitHub
+  fails without the fix. Each test file uses a project of its own (`freshProject`). In `ui.test.mjs`, route handlers swallow
+  their errors and `open()`'s `ctx.close()` first calls `unrouteAll` – a poll in flight must not fail the file (A133). Tests run **locally only – never in GitHub
   Actions or any other CI** (the user's decision: Actions minutes cost real money); do not add workflows that run them.
 - All user text in the UI must be rendered via `textContent` (the `h()` helper) – never `innerHTML`.
 - Board layout (decision D30, landscape changed with A136): `layoutBoard` in `src/ui.html` picks one of three by the screen

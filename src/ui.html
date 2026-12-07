@@ -4562,9 +4562,23 @@ $("#search").addEventListener("keydown", (e) => {
 });
 // An empty field closes again once the focus leaves the search. Checked a moment later: moving the bar between the top
 // bar and its own row (placeBar) takes the focus away and gives it back.
+// While a mouse button or finger is down, closing waits until it is lifted and the click is done: closing moves the toggles
+// beside the search, and the click would land next to the one pressed (A107).
+let searchPress = false, searchClosePending = false;
+const closeEmptySearch = () => {
+  if (searchPress) { searchClosePending = true; return; }
+  if (!$("#searchBox").contains(document.activeElement) && !$("#search").value.trim()) setSearchOpen(false);
+};
+document.addEventListener("pointerdown", () => { searchPress = true; searchClosePending = false; }, true);
+for (const type of ["pointerup", "pointercancel"]) {
+  document.addEventListener(type, () => {
+    searchPress = false;
+    if (searchClosePending) { searchClosePending = false; setTimeout(closeEmptySearch); } // after the click that follows pointerup
+  }, true);
+}
 $("#searchBox").addEventListener("focusout", (e) => {
   if ($("#searchBox").contains(e.relatedTarget)) return;
-  setTimeout(() => { if (!$("#searchBox").contains(document.activeElement) && !$("#search").value.trim()) setSearchOpen(false); });
+  setTimeout(closeEmptySearch);
 });
 // "/" opens the search from anywhere (not while typing or in a dialog).
 document.addEventListener("keydown", (e) => {

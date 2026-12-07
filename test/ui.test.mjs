@@ -32,20 +32,27 @@ describe("web app", { skip }, () => {
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // The page polls: a request may still be in flight when the test closes the context ("Request context disposed", A133).
+    // So every route handler swallows its errors, and ctx.close() first removes the routes, ignoring the handlers still running.
     if (serve) {
       await page.route((url) => url.pathname === "/", async (route) => {
-        const res = await route.fetch().catch(() => null); // the page may be closed while a request is in flight
-        if (res) await route.fulfill({ response: res, body: serve(await res.text()) }).catch(() => {});
+        try {
+          const res = await route.fetch();
+          await route.fulfill({ response: res, body: serve(await res.text()) });
+        } catch {}
       });
     }
     if (apiHeader) {
       await page.route((url) => url.pathname.startsWith("/api/"), async (route) => {
-        const res = await route.fetch().catch(() => null); // the page may be closed while a request is in flight
-        if (!res) return;
-        const v = apiHeader();
-        await route.fulfill({ response: res, headers: { ...res.headers(), ...(v ? { "x-cotrack-ui": v } : {}) } }).catch(() => {});
+        try {
+          const res = await route.fetch();
+          const v = apiHeader();
+          await route.fulfill({ response: res, headers: { ...res.headers(), ...(v ? { "x-cotrack-ui": v } : {}) } });
+        } catch {}
       });
     }
+    const close = ctx.close.bind(ctx);
+    ctx.close = async (...a) => { await page.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {}); return close(...a); };
     await page.goto(`${BASE}/?t=${Math.random()}#${path}`);
     return { page, ctx, errors };
   }
@@ -261,6 +268,24 @@ describe("web app", { skip }, () => {
     // the next poll (every 4 s) notices it
     await page.waitForFunction(() => !window.__before && document.readyState === "complete", null, { timeout: 15000 });
     await ctx.close();
+  });
+
+  it("closing a page while its routed requests are in flight leaves no unhandled error (A133)", async () => {
+    const seen = [];
+    const note = (e) => seen.push(String(e?.message || e));
+    process.on("unhandledRejection", note);
+    try {
+      for (let i = 0; i < 6; i++) {
+        const { page, ctx } = await open(p, { apiHeader: () => null, serve: (html) => html });
+        await page.waitForSelector("li.item");
+        // many API requests and a reload of the page itself, then close at once – the handlers are still fetching
+        page.evaluate(() => { for (let k = 0; k < 20; k++) fetch("/api/projects").catch(() => {}); location.reload(); }).catch(() => {});
+        await page.waitForTimeout(i * 15);
+        await ctx.close();
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    } finally { process.off("unhandledRejection", note); }
+    assert.deepEqual(seen, []);
   });
 
   it("does not reload while quick add holds a title without the focus, and does once it is empty", async () => {
@@ -604,6 +629,23 @@ describe("web app", { skip }, () => {
       assert.deepEqual(errors, []);
       await ctx.close();
     }
+  });
+
+  it("an open, empty search does not swallow the first click on a category toggle (A107)", async () => {
+    const slug = await freshProject("ui-search");
+    await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", title: "Aufgabe offen" } });
+    await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "I", title: "Idee offen" } });
+    const { page, ctx, errors } = await open(slug);
+    await page.waitForSelector("#kindChips .tg");
+    await page.click("#searchBtn");
+    await page.waitForSelector("#searchBox.open");
+    // a real click with the time a hand needs: the search loses the focus on mousedown, closes and the toggles move
+    await page.locator('#kindChips .tg[data-kind="I"]').click({ delay: 80 });
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => document.querySelector('#kindChips .tg[data-kind="I"]').getAttribute("aria-pressed")), "true", "the first click sets the filter");
+    assert.equal(await page.evaluate(() => document.querySelector("#searchBox").classList.contains("open")), false, "the empty search closed");
+    assert.deepEqual(errors, []);
+    await ctx.close();
   });
 
   it("filters per project: view, Du/KI and category come back when the project is opened again", async () => {
