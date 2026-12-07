@@ -67,7 +67,7 @@ To make this reliable, three layers work together:
    (read `COTRACK.md`, otherwise `cotrack_projects` with `repo`, otherwise ask). Clients that pass it on (Claude Code does)
    need nothing else.
 2. **Custom prompt** ([PROMPT.en.md](PROMPT.en.md): part 1 base + part 2 cotrack addendum) – applies in every chat, also where
-   a client does not show the server's note (claude.ai, ChatGPT). Why it is needed next to the server and who controls what:
+   a client does not show the server's note (claude.ai, ChatGPT). Since v2.19 it only covers the entry point; the working rules come with the answer of `cotrack_status`. Why it is needed next to the server and who controls what:
    [PROMPT.en.md → Why a prompt?](PROMPT.en.md#why-a-prompt--who-controls-what)
 3. **A note in the repository** (optional) – one line in `CLAUDE.md` or `AGENTS.md`, e.g. "Open points: cotrack project, see COTRACK.md".
    Claude Code loads these files by itself; that way it also works without the prompt.

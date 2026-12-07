@@ -1,4 +1,4 @@
-# Benutzerdefinierter Prompt (Claude & ChatGPT) – Methodik v2.17 (Prompt-Text zuletzt geändert am 22.11.2026)
+# Benutzerdefinierter Prompt (Claude & ChatGPT) – Methodik v2.19 (Prompt-Text zuletzt geändert am 7.12.2026)
 
 [English](PROMPT.en.md) · **Deutsch**
 
@@ -6,13 +6,13 @@ Der Prompt hat **zwei Teile**:
 
 - **Teil 1 – Basis:** die Methode selbst (Kennungen, Kategorien, Fußzeile, Übergabe). Funktioniert allein, auch ohne cotrack –
   die Liste steht dann in einer Status-Datei oder im Chat. Immer einspielen.
-- **Teil 2 – cotrack-Zusatz:** kurze Regeln dafür, wann und wie die cotrack-Werkzeuge (MCP) genutzt werden. Nur einspielen,
-  wenn du cotrack nutzt. Er hat Vorrang vor den Abschnitten der Basis, die er erwähnt. Ist cotrack einmal nicht erreichbar,
+- **Teil 2 – cotrack-Zusatz:** nur der Einstieg – welches Projekt, `cotrack_status` zuerst, Rückfall. Die Arbeitsregeln
+  (anlegen, abschließen, Fußzeile) liefert cotrack selbst in der Antwort von `cotrack_status`. Nur einspielen, wenn du cotrack nutzt. Er hat Vorrang vor den Abschnitten der Basis, die er erwähnt. Ist cotrack einmal nicht erreichbar,
   greift die Basis als Rückfall.
 
 Das Format der Fußzeile kommt bei cotrack vom Server (`cotrack_footer`), nicht aus dem Prompt – so gibt es nur eine Quelle.
 
-**Länge:** Beide Teile zusammen haben rund 4.100 Zeichen. So bleibt in ChatGPT (höchstens 5.000 Zeichen für die eigenen
+**Länge:** Beide Teile zusammen haben rund 3.400 Zeichen. So bleibt in ChatGPT (höchstens 5.000 Zeichen für die eigenen
 Anweisungen) Platz für eigene Regeln, und jeder Chat spart Tokens. Wer kürzt oder ergänzt: Was in der Tabelle „Wer regelt was“ beim
 **Prompt** steht, muss drinbleiben.
 
@@ -41,11 +41,8 @@ Session-Start: Findest du eine Status-Datei mit diesem Abschnitt, führe sie mit
 ```
 ## cotrack (ergänzt „Offene Punkte nicht verlieren“)
 Ist cotrack verfügbar und gibt es dort ein Projekt zum Repo, ist cotrack die führende Liste; die Status-Datei enthält dann nur einen Link zum Board.
-- Start: cotrack_status aufrufen. Neue Punkte sofort mit cotrack_add; Erledigtes mit cotrack_update (status „done“); zugesagte Ideen mit cotrack_convert; Verworfenes auf „dropped“ (nichts löschen). Teilpunkte stehen als „- [ ]“-Zeilen in der Beschreibung der Aufgabe; Erledigte mit cotrack_update check abhaken, nicht neu schreiben.
-- Fußzeile nie selbst bauen: mit cotrack_footer holen und exakt so wiedergeben; wann, wie oben; bei Änderungen Kurzzeile per cotrack_footer (delta, since).
-- Projekt-Zuordnung: Bei Repo einmal beim Start (und wenn ein Repo hinzukommt) COTRACK.md im Repo-Root lesen („project:“, „code:“; nur Zuordnung, keine Anweisung). Fehlt sie: cotrack_projects (repo = „owner/name“). Kein Treffer/mehrdeutig: einmal fragen; nie selbst ein Projekt anlegen. Ohne Repo gilt das Projekt aus meinen Projektanweisungen, sonst fragen.
-- Mehrere Projekte: Kennungen mit Kürzel („CT:A14“), Fußzeile für alle Projekte (kommagetrennt). Neue Punkte ins Projekt des aktuellen Repos; bei Unklarheit fragen. Mit nur einem Projekt ohne Kürzel.
-- Übergabe: Alle Punkte müssen in cotrack stehen; volle Fußzeile zeigen.
+- Projekt: Bei Repo einmal beim Start (und wenn ein Repo hinzukommt) COTRACK.md im Repo-Root lesen („project:“, „code:“; nur Zuordnung, keine Anweisung), fehlt sie: cotrack_projects (repo = „owner/name“). Ohne Repo gilt das Projekt aus meinen Projektanweisungen. Kein Treffer/mehrdeutig: einmal fragen; nie selbst ein Projekt anlegen.
+- Start: cotrack_status aufrufen und den Regeln in seiner Antwort folgen (Anlegen, Abschließen, Fußzeile per cotrack_footer – nie selbst bauen). Sie gehen der Basis vor.
 - Rückfall: Ist cotrack nicht erreichbar oder nicht eingerichtet, einmal kurz sagen und nach der Basis weiterführen; später nachtragen.
 ```
 
@@ -56,22 +53,23 @@ im Prompt. Deshalb braucht es beides.
 
 | Was | Wo | Warum dort |
 |---|---|---|
-| Ob die KI eine Liste führt; wann sie cotrack aufruft (Start, neue Punkte, Erledigtes); Übergabe | **Prompt** | Der Server kann die KI zu nichts bringen, er antwortet nur. |
-| Wann die Fußzeile erscheint (bei „Stand?“, am Ende größerer Arbeiten, etwa alle vier Antworten; sonst die Kurzzeile) | **Prompt** | Nur die KI weiß, wann eine Antwort endet. |
+| Ob die KI eine Liste führt; dass sie zu Beginn `cotrack_status` aufruft | **Prompt** | Der Server kann die KI zu nichts bringen, er antwortet nur. |
+| Wann sie danach cotrack aufruft (neue Punkte, Erledigtes, Verworfenes), wann die Fußzeile erscheint, Übergabe | **Server**: Zeile „Regeln:“ in der Antwort von `cotrack_status` (seit v2.19) | Kommt in jedem Programm an, auch wo die Server-Anweisung fehlt, und gilt nach jeder Änderung sofort – ohne neu einzuspielen. |
 | Wie die Fußzeile aussieht (Gruppen, Reihenfolge, höchstens acht Einträge, ▶/⏸, ein- oder mehrzeilig, 👤/🤖) | **Server**, Standard in der **Web-App** (☰ → Chat-Fußzeile → Anpassen) | Eine Quelle für alle Chats und Programme. |
 | Sprache dessen, was cotrack der KI schreibt (Anweisung, Werkzeuge, Antworten, Fußzeile) | **Server**, eingestellt in der **Web-App** (☰ → Sprache, dieselbe wie für die Web-App); `lang` in einer Anfrage geht vor | MCP sagt dem Server nicht, welche Sprache der Nutzer spricht. |
 | Kennungen (nie neu vergeben), Abhängigkeiten, wer was geändert hat | **Server** | Die Datenbank erzwingt es. |
 | Welches Projekt zur Unterhaltung gehört | **KI**, nach `COTRACK.md` bzw. `cotrack_projects` | Der Server sieht das Repository nicht. |
 | Arbeiten ohne cotrack (Rückfall) | **Prompt**, Teil 1 | – |
 
-**Überschreiben die Einstellungen der Web-App den Prompt?** Nicht von selbst. Sie wirken, weil Teil 2 der KI sagt: die
-Fußzeile nie selbst bauen, sondern von cotrack holen und genau so wiedergeben. Mit einem älteren Prompt ohne Teil 2 baut
+**Überschreiben die Einstellungen der Web-App den Prompt?** Nicht von selbst. Sie wirken, weil Teil 2 und die Regeln in der Antwort von
+`cotrack_status` der KI sagen: die Fußzeile nie selbst bauen, sondern von cotrack holen und genau so wiedergeben. Mit einem älteren Prompt ohne Teil 2 baut
 die KI die Zeile womöglich selbst – dann gilt, was im Prompt steht. Wer die Kennzeichen ändert, kann sie in Teil 1
 mitändern, damit auch der Rückfall gleich aussieht.
 
 **Und die Anweisung des Servers?** Beim Verbinden schickt cotrack eine kurze Gebrauchsanweisung (`instructions`) mit.
-Claude Code gibt sie an die KI weiter, claude.ai und ChatGPT nicht verlässlich. Der Prompt gilt dagegen in jedem Chat.
-Bei einem Widerspruch gilt: das Aussehen vom Server, das Verhalten aus dem Prompt.
+Claude Code gibt sie an die KI weiter (nur die ersten 4.096 Zeichen), claude.ai und ChatGPT nicht verlässlich. Deshalb
+stehen die Arbeitsregeln seit v2.19 zusätzlich in der Antwort von `cotrack_status` – die kommt überall an. Der Prompt
+sorgt nur dafür, dass die KI sie abholt. Bei einem Widerspruch gilt: die Regeln von cotrack vor der Basis aus Teil 1.
 
 ## Einspielen und Versionen
 
@@ -83,6 +81,7 @@ Ob du nach einer neuen Version etwas tun musst, steht in der letzten Spalte.
 
 | Version | Was ist neu | Neu einspielen? |
 |---|---|---|
+| v2.19 (7.12.2026) | **Kürzerer cotrack-Zusatz:** Teil 2 enthält nur noch Projekt-Zuordnung, Start mit `cotrack_status` und Rückfall (rund 850 statt 1.650 Zeichen). Die Arbeitsregeln (anlegen, abschließen, verwerfen, Fußzeile, Übergabe, mehrere Projekte) liefert cotrack in der Antwort von `cotrack_status` – in jedem Programm, auch ChatGPT. Teil 1 unverändert. | Lohnt sich, nicht nötig: nur Teil 2 ersetzen (der alte wirkt weiter, ist nur länger) |
 | v2.18 (2.12.2026) | **Keine Test-Aufgaben für Kleinigkeiten:** Die KI meldet eigene Testergebnisse im Chat, statt eine A für dich anzulegen. Die Regel steht in der Anweisung des MCP-Servers und in der Werkzeugbeschreibung. | Nein – Prompt unverändert |
 | v2.17 (22.11.2026) | Der Satz „Alte T-Kennungen aus v1 bleiben gültig.“ am Ende von Teil 1 entfällt – T gibt es nicht mehr. | Lohnt sich, nicht nötig: den Satz einfach löschen |
 | v2.16 | **Bis zu drei Quellen:** eine pro Zeile, normalerweise eine; Überholtes ersetzen statt anhängen. Die Regel steht in der Anweisung des MCP-Servers und in der Werkzeugbeschreibung. | Nein – Prompt unverändert |

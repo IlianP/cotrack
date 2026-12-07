@@ -60,6 +60,10 @@
 - MCP instructions length (A146): Claude Code reads only the first 4,096 characters of `INSTRUCTIONS` – each language stays at
   most 4,000 (test in `test/api.test.mjs`), the core (how to work, session link) at the top; details go into tool/parameter
   descriptions or tool answers (`titleHint`, `bodyHint`, `sessionHint` in `src/mcp.js`).
+- Rules with the start (methodology v2.19, D43 step 1): `cotrack_status` answers with a "Regeln:"/"Rules:" line right after the
+  version (`rules` in `MSG`, `src/mcp.js`; at most 800 characters, test in `api.test.mjs`) – the working rules reach chat clients that
+  drop the instructions. The prompt's part 2 only covers the entry point (project, `cotrack_status`, fallback); a rule that changes
+  when the AI adds, closes or shows the footer goes into that line (both languages), not back into the prompt.
 - No test tasks for trifles (methodology v2.18): the AI does not add an A for the user to test/try out/review what it can test
   itself – the result goes into the chat. The rule lives in `INSTRUCTIONS` and the `owner` description of `cotrack_add`
   (`src/mcp.js`, test in `test/api.test.mjs`); first step of A89/A94/A95/D44.

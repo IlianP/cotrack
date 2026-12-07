@@ -252,6 +252,33 @@ describe("instructions fit Claude Code's limit (A146)", () => {
   });
 });
 
+describe("cotrack_status carries the working rules (D43, S2)", () => {
+  // Chat clients may not pass on the server's instructions; the session start's answer reaches every client.
+  let p;
+  before(async () => { p = await freshProject("rules"); });
+  it("names add, done, dropped, convert and the footer rules in both languages, kept short", async () => {
+    const before = (await api("/settings")).body;
+    try {
+      for (const language of ["de", "en"]) {
+        assert.equal((await api("/settings", { method: "PATCH", body: { language } })).status, 200);
+        const { text, error } = await mcp("cotrack_status", { project: p });
+        assert.equal(error, false, text);
+        const line = text.split("\n").find((l) => /^(Regeln|Rules):/.test(l));
+        assert.ok(line, `${language}: no rules line in\n${text}`);
+        for (const word of ["cotrack_add", "cotrack_update", "\"done\"", "\"dropped\"", "cotrack_convert", "cotrack_footer", "since"]) {
+          assert.ok(line.includes(word), `${language}: ${word} missing`);
+        }
+        assert.ok([...line].length <= 800, `${language}: ${[...line].length} characters`);
+        // right after the version number it refers to ("since = this version number")
+        const lines = text.split("\n");
+        assert.match(lines[lines.indexOf(line) - 1], /^(Stand|Version): \d+/);
+      }
+    } finally {
+      await api("/settings", { method: "PATCH", body: { language: before.settings?.language ?? before.language ?? null } });
+    }
+  });
+});
+
 describe("hint when a Claude Code item is changed without session (A146)", () => {
   let p;
   before(async () => { p = await freshProject("sesshint"); });

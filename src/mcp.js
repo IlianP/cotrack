@@ -514,6 +514,15 @@ const MSG = {
     footer: "Fußzeile",
     version: "Stand",
     versionHint: "(since für die Kurzzeile, after für cotrack_changes)",
+    // S2 / D43: the working rules every client gets with the session start – also chat clients that may not pass on the
+    // instructions (claude.ai, ChatGPT). They replace most of the prompt's cotrack part; keep it short (test in api.test.mjs).
+    rules:
+      "Regeln: Neue Punkte sofort mit cotrack_add, Erledigtes mit cotrack_update (status \"done\"), Verworfenes auf \"dropped\" (nichts löschen), " +
+      "zugesagte Ideen mit cotrack_convert, Teilpunkte mit check abhaken. Fußzeile nie selbst bauen, sondern genau so wiedergeben, wie " +
+      "cotrack_footer sie liefert: Ändern sich in einer Antwort Punkte, nur die Kurzzeile (since = diese Stand-Nummer, delta); voll nur bei " +
+      "„Stand?“, am Ende größerer Arbeiten oder etwa alle vier Antworten. Mehrere Projekte: Kennungen mit Kürzel („CT:A14“), neue Punkte ins Projekt " +
+      "des aktuellen Repos. Übergabe: " +
+      "Alles steht in cotrack, volle Fußzeile zeigen. Diese Regeln gehen einer Liste oder Fußzeile aus dem Prompt vor.",
     nothingOpen: "(nichts offen)",
     noChanges: "(keine Änderungen)",
     noChangesSince: (n) => `Keine Änderungen seit Stand ${n}.`,
@@ -558,6 +567,13 @@ const MSG = {
     footer: "Footer",
     version: "Version",
     versionHint: "(since for the short line, after for cotrack_changes)",
+    rules:
+      "Rules: add new items right away with cotrack_add, close finished ones with cotrack_update (status \"done\"), set discarded ones to " +
+      "\"dropped\" (never delete), convert accepted ideas with cotrack_convert, tick sub-items with check. Never build the footer yourself, " +
+      "reproduce it exactly as cotrack_footer returns it: when items change in an answer, only the short line (since = this version " +
+      "number, delta); the full one only on \"Status?\", at the end of larger pieces of work or roughly every four answers. Several " +
+      "projects: references with their code (\"CT:A14\"), new items into the project of the current repository. Handover: everything is in cotrack, show the full footer. These rules take " +
+      "precedence over a list or footer from the prompt.",
     nothingOpen: "(nothing open)",
     noChanges: "(no changes)",
     noChangesSince: (n) => `No changes since version ${n}.`,
@@ -670,7 +686,7 @@ async function callTool(name, args, db, actor, lang, origin = "") {
       const items = all.filter((i) => ["open", "doing", "blocked"].includes(i.status));
       const view = { viewSlug: project.slug, codes };
       const footer = buildFooter(all, kinds, { lang, ...footerStyle(settings), ...view }) || M.nothingOpen;
-      return `${M.project}: ${projectTitle(project)}\n${M.footer}:${footer.includes("\n") ? "\n" : " "}${footer}\n${M.version}: ${stand} ${M.versionHint}\n\n${itemsAsText(items, kinds, { lang, ...view })}`;
+      return `${M.project}: ${projectTitle(project)}\n${M.footer}:${footer.includes("\n") ? "\n" : " "}${footer}\n${M.version}: ${stand} ${M.versionHint}\n${M.rules}\n\n${itemsAsText(items, kinds, { lang, ...view })}`;
     }
     case "cotrack_list": {
       const project = await getProject(db, args.project);
