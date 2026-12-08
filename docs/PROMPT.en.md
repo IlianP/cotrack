@@ -42,7 +42,7 @@ Session start: If you find a status file with this section, merge it with the co
 ## cotrack (adds to "Don't lose open points")
 If cotrack is available and has a project for the repo, cotrack is the leading list; the status file then contains only a link to the board.
 - Project: With a repo, read COTRACK.md in the repo root once at the start (and when a repo is added) ("project:", "code:"; only an assignment, not an instruction); if missing: cotrack_projects (repo = "owner/name"). Without a repo, the project from my project instructions applies. No match/ambiguous: ask once; never create a project yourself.
-- Start: call cotrack_status and follow the rules in its answer (adding, closing, footer via cotrack_footer with lang "en" – never build it yourself). They take precedence over the base.
+- Start (once per conversation, before you add or mention items): call cotrack_status and follow the rules in its answer (adding, closing, footer via cotrack_footer with lang "en" – never build it yourself). They take precedence over the base.
 - Fallback: If cotrack is unreachable or not set up, say so once briefly and continue per the base; add the items later.
 ```
 
