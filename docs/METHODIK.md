@@ -127,9 +127,9 @@
     Session, wo daran gearbeitet wurde. Landet doch einer in der Quelle, antwortet der MCP-Server mit einem Hinweis.
   - Nur Claude Code kennt seine Session-Adresse. claude.ai-Chat und ChatGPT geben dem Modell ihre Adresse nicht – dort bleibt
     der Punkt ohne Session, die KI rät nie. Von Hand lässt sich keine eintragen: Das Feld füllt nur die KI.
-  - Im Bearbeiten-Dialog steht sie als kleine Link-Zeile direkt über dem Verlauf („Session: Claude Code ↗“, benannt nach dem
-    Ziel: „Claude Code ↗“, „claude.ai ↗“, „ChatGPT ↗“), dahinter die erste Session, wenn es eine andere war – ohne Session
-    keine Zeile; der Verlauf zeigt je Zeile ein ↗. Das Board zeigt ihn nicht.
+  - Im Bearbeiten-Dialog steht sie als kleine Link-Zeile direkt über dem Verlauf, benannt nach ihrer Rolle und dem Ziel
+    („Claude Code ↗“, „claude.ai ↗“, „ChatGPT ↗“): „Angelegt in Claude Code ↗ · zuletzt bearbeitet in Claude Code ↗“, bei nur
+    einer Session „Bearbeitet in Claude Code ↗“ (D46) – ohne Session keine Zeile; der Verlauf zeigt je Zeile ein ↗. Das Board zeigt ihn nicht.
   - Fußzeile und Prompt bleiben unverändert; die Regel steht in der Server-Anweisung und in den Werkzeugbeschreibungen.
 - **Regeln kommen mit dem Start (v2.19, Schritt 1 zu D43):** Die Arbeitsregeln – neue Punkte sofort anlegen, Erledigtes
   abschließen, Verworfenes auf „verworfen“, Ideen umwandeln, Teilpunkte abhaken, wann und wie die Fußzeile erscheint, Übergabe,

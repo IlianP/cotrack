@@ -1198,7 +1198,7 @@ const STRINGS = {
     sourcesMax: (n) => `Höchstens ${n} Quellen – eine überholte ersetzen statt anhängen`,
     fTitle: "Titel", fBody: "Beschreibung", fShort: "Kurzlabel", fStatus: "Status", fWaiting: "Wartet auf", fSource: "Quelle", fDue: "Fällig",
     fSession: "Session",
-    sessionFirst: "Erste Session:", sessionTitle: (l) => `Session öffnen (${l})`,
+    sessCreated: "Angelegt in", sessLast: "zuletzt bearbeitet in", sessOnly: "Bearbeitet in", sessionTitle: (l) => `Session öffnen (${l})`,
     history: (c, by, u, uby) => `Angelegt ${c} von ${by}` + (u ? ` · geändert ${u} von ${uby}` : ""),
     accept: "Zusagen →", asKind: (code, name) => `als ${code} (${name})`,
     menuNewProject: "＋ Neues Projekt", menuSetCode: "Kürzel für dieses Projekt festlegen",
@@ -1460,7 +1460,7 @@ const STRINGS = {
     sourcesMax: (n) => `At most ${n} sources – replace an outdated one instead of adding`,
     fTitle: "Title", fBody: "Description", fShort: "Short label", fStatus: "Status", fWaiting: "Waiting for", fSource: "Source", fDue: "Due",
     fSession: "Session",
-    sessionFirst: "First session:", sessionTitle: (l) => `Open the session (${l})`,
+    sessCreated: "Created in", sessLast: "last worked on in", sessOnly: "Worked on in", sessionTitle: (l) => `Open the session (${l})`,
     history: (c, by, u, uby) => `Created ${c} by ${by}` + (u ? ` · changed ${u} by ${uby}` : ""),
     accept: "Accept →", asKind: (code, name) => `as ${code} (${name})`,
     menuNewProject: "＋ New project", menuSetCode: "Set the code for this project",
@@ -5252,14 +5252,16 @@ function openEdit(it) {
   };
   f.source.addEventListener("input", syncSrc);
   syncSrc();
-  // Session links (D35): where the item was last (and first) worked on – sent by the AI, so a line of links, not a field
-  // (A152); just above the history, whose rows link each change's session. Hidden while none is known.
+  // Session links (D35): where the item was created and last worked on – sent by the AI, so a line of links, not a field
+  // (A152); just above the history, whose rows link each change's session. Named by role (D46): "Angelegt in … · zuletzt
+  // bearbeitet in …", one session only: "Bearbeitet in …" (the last one cleared: "Angelegt in …"). None known: no line.
   const lastSess = sessionLink(it.last_session);
   const firstSess = it.first_session !== it.last_session ? sessionLink(it.first_session) : null;
+  const sessPart = (label, l) => [label + " ", sessionAnchor(l, l.label + " ↗")];
   const sessLine = lastSess || firstSess ? h("p", { class: "small sess-line" },
-    lastSess ? [tr("fSession") + ": ", sessionAnchor(lastSess, lastSess.label + " ↗")] : null,
-    lastSess && firstSess ? " · " : null,
-    firstSess ? [tr("sessionFirst"), " ", sessionAnchor(firstSess, firstSess.label + " ↗")] : null) : null;
+    firstSess ? sessPart(tr("sessCreated"), firstSess) : null,
+    firstSess && lastSess ? " · " : null,
+    lastSess ? sessPart(tr(firstSess ? "sessLast" : "sessOnly"), lastSess) : null) : null;
   const ai = alsoInPicker(it);
   // Effort and benefit (actions and ideas): an untouched estimate stays an estimate unless "confirm" is ticked.
   const sizable = isSizable(it), est = isEstimate(it);

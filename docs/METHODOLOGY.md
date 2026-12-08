@@ -128,9 +128,9 @@
     session where the work happened. If one lands in the source anyway, the MCP server answers with a note.
   - Only Claude Code knows its session address. claude.ai chats and ChatGPT do not give the model their address – there the
     item stays without one, and the AI never guesses. You cannot enter one by hand: only the AI fills it.
-  - The edit dialog shows it as a small line of links just above the history ("Session: Claude Code ↗", named after where it
-    leads: "Claude Code ↗", "claude.ai ↗", "ChatGPT ↗"), followed by the first session when it was a different one – no
-    session, no line; the history shows a ↗ per row. The board does not show it.
+  - The edit dialog shows it as a small line of links just above the history, named by role and by where it leads
+    ("Claude Code ↗", "claude.ai ↗", "ChatGPT ↗"): "Created in Claude Code ↗ · last worked on in Claude Code ↗", with a single
+    session "Worked on in Claude Code ↗" (D46) – no session, no line; the history shows a ↗ per row. The board does not show it.
   - Footer and prompt stay unchanged; the rule lives in the server's instructions and in the tool descriptions.
 - **Rules come with the start (v2.19, step 1 of D43):** The working rules – add new items right away, close finished ones,
   set discarded ones to "dropped", convert ideas, tick sub-items, when and how the footer appears, handover, codes with several
