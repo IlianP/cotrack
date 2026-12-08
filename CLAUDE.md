@@ -117,7 +117,7 @@
   field change (`SESSION_COLS` are stripped from it). Without migration 0011 the columns are skipped (`sessionColumns`) and
   only the events keep it. MCP: `session` on add/update/convert, the rule in `INSTRUCTIONS`, `sourceHint` when a session link
   lands in `source`, `sessionHint` when update/convert without `session` touch an item last worked on in Claude Code. UI: `sessionLink`/`sessionAnchor`, in `openEdit` a line of links just above the history
-  (`sessLine`: "Session: Claude Code ↗ · Erste Session: …", only when known – no input, the AI fills it; A152), a ↗ column in `itemHistTable`; undo restores it via
+  (`sessLine`, named by role – D46: "Angelegt in … ↗ · zuletzt bearbeitet in … ↗", one session "Bearbeitet in … ↗"; only when known – no input, the AI fills it; A152), a ↗ column in `itemHistTable`; undo restores it via
   `last_session` in `UNDO_FIELDS`/`EXPECT_COLS`, sent back as `session`. Session links never go into `source`; search (`q`) covers `source` as well.
 - Empty fields in the edit dialog (I34): every optional field (sub-items, effort/benefit, short label, waiting on, source,
   due, also in) sits in a cell of its own (`optCell`, `.opt[data-field]` in `src/ui.html`); empty, the cell holds a

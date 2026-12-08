@@ -129,7 +129,7 @@ Everything cotrack does – from sub-items, due dates and undo to statistics and
 - **Sources as links** – up to three per item, one per line (normally one). With a GitHub repository on the project,
   "PR #7", "#12", commit hashes and file paths in an item's source open the matching page.
 - **Session links** – Claude Code sends the address of its session with every change; the edit dialog links the session an
-  item was last worked on (and the first one), the history every step. For a claude.ai chat or ChatGPT, paste the link yourself.
+  item was last worked on (and the first one), the history every step. Chats (claude.ai, ChatGPT) do not know their address, so those items carry none.
 - **Chat footer** – the summary above, one line per group or everything in one line – your choice in the web app
   (☰ → Chat footer → Customize), as are the markers 👤 / 🤖; a short "new / done" line for answers that change things; one block
   per project when several are in play. On the board it shows as a bar at the bottom only if you turn it on (☰ → Chat footer

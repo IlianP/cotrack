@@ -173,7 +173,17 @@ describe("web app", { skip }, () => {
       assert.equal(await a.page.$("dialog[open] .sess-line"), null, "no session line without a session");
       assert.deepEqual(await b.page.$eval("dialog[open] .sess-line", (l) => [l.textContent, l.querySelector("a").href,
         !!l.closest("dialog").querySelector('input[type="url"]'), l.nextElementSibling.classList.contains("ihist")]),
-        ["Session: Claude Code ↗", "https://claude.ai/code/session_01ABC", false, true]);
+        ["Bearbeitet in Claude Code ↗", "https://claude.ai/code/session_01ABC", false, true]);
+      // two sessions: named by role, the one it was created in first (D46)
+      if (viewport.width > 560) {
+        const two = (await api(`/projects/${p}/items`, { method: "POST", token: AI, body: { kind: "I", title: "Zwei", session: "https://claude.ai/code/session_01ONE" } })).body.item.ref;
+        await api(`/projects/${p}/items/${two}`, { method: "PATCH", token: AI, body: { title: "Zwei Sessions", session: "https://claude.ai/code/session_01TWO" } });
+        const c = await open(`${p}/${two}`, { viewport });
+        await c.page.waitForSelector("dialog[open] .sess-line");
+        assert.deepEqual(await c.page.$eval("dialog[open] .sess-line", (l) => [l.textContent, [...l.querySelectorAll("a")].map((x) => x.href)]),
+          ["Angelegt in Claude Code ↗ · zuletzt bearbeitet in Claude Code ↗", ["https://claude.ai/code/session_01ONE", "https://claude.ai/code/session_01TWO"]]);
+        await c.ctx.close();
+      }
       // a tap opens the field in its cell
       await a.page.click('dialog[open] .opt[data-field="due"] > .ai-add');
       assert.equal(await a.page.evaluate(() => {
