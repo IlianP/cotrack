@@ -7,7 +7,7 @@
 > the same as the web app's; without a choice German). It also sets the language of the server's instructions, tool descriptions and answers. The letters A/D/I/W and the references are language-independent.
 > The history sections below still show the earlier labels ("Du:", "KI:").
 
-## Current: Methodology v2.19 (as of 7 December 2026)
+## Current: Methodology v2.20 (as of 11 December 2026)
 
 | Letter | Meaning | Footer |
 |---|---|---|
@@ -132,6 +132,14 @@
     ("Claude Code ↗", "claude.ai ↗", "ChatGPT ↗"): "Created in Claude Code ↗ · last worked on in Claude Code ↗", with a single
     session "Worked on in Claude Code ↗" (D46) – no session, no line; the history shows a ↗ per row. The board does not show it.
   - Footer and prompt stay unchanged; the rule lives in the server's instructions and in the tool descriptions.
+- **Adding and asking (v2.20, decisions D28 and D44, A94/A95):** The board is a **list of commitments**, not a work
+  log: the AI adds only what outlasts the conversation. **Ideas (I)** only when you ask or accept its suggestion; from 15
+  open ideas on, `cotrack_add` answers with a note to review them first. **Questions** stay in the chat, at most one per
+  answer; a **D** only when the question outlasts the conversation. The AI decides easily reversible things itself. It
+  **always asks** when unsure how to file something, on sensitive topics (health, money, conflict) and when something
+  contradicts what you settled – then you decide, not the newer information.
+  The rule lives in the server's instructions, the "Rules:" line and `kind` of `cotrack_add`; the prompt is unchanged.
+  Further server notes (similar open item, limit for your open items) follow separately.
 - **Rules come with the start (v2.19, step 1 of D43):** The working rules – add new items right away, close finished ones,
   set discarded ones to "dropped", convert ideas, tick sub-items, when and how the footer appears, handover, codes with several
   projects – are a "Rules:" line in the answer of `cotrack_status`. Reason: claude.ai chat and ChatGPT do not reliably pass on
@@ -159,6 +167,7 @@
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
+  v2.20 does not change the prompt (the rules for adding and asking live in the server's instructions and the "Rules:" line).
   v2.19 shortens part 2 to the entry point (project, `cotrack_status`, fallback); the working rules come with the answer of `cotrack_status`.
   v2.18 does not change the prompt (the rule against test tasks lives in the server's instructions).
   v2.17 removes the sentence about old T references from v1 from the prompt (T no longer exists).

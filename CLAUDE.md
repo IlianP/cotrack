@@ -67,6 +67,10 @@
 - No test tasks for trifles (methodology v2.18): the AI does not add an A for the user to test/try out/review what it can test
   itself – the result goes into the chat. The rule lives in `INSTRUCTIONS` and the `owner` description of `cotrack_add`
   (`src/mcp.js`, test in `test/api.test.mjs`); first step of A89/A94/A95/D44.
+- Adding and asking (D28, D44, A94/A95, methodology v2.20): add only what outlasts the conversation; ideas only on request
+  (`ideaHint` in `src/mcp.js` from `IDEA_HINT_AT` = 15 open ideas); questions stay in the chat, a D only when it outlasts it;
+  always ask when unsure, on sensitive topics, on contradicting the user's settled choices. In `INSTRUCTIONS` (at the 4,000
+  limit – shorten elsewhere before adding), the `rules` line and `kind` of `cotrack_add`; test in `test/api.test.mjs`.
 - Short titles (decision D23, methodology v2.11): at most 80 characters (`TITLE_TARGET`), details in the body. No hard limit:
   the MCP answer of `cotrack_add`/`cotrack_update` carries a note from `TITLE_HINT_AT` (100) on (`titleHint` in `src/mcp.js`),
   the edit dialog counts from 80 on, and text lists mark items with a description with 📝 (`hasDetails` in `src/worker.js`).
