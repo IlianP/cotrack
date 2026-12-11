@@ -57,6 +57,9 @@ const TITLE_HINT_AT = 100;
 // holds what is needed to act (about five lines); details, measurements, research and history live in the linked source.
 // No hard limit: from BODY_HINT_AT characters on, cotrack_add/cotrack_update answer with a note (same constant in src/ui.html).
 const BODY_HINT_AT = 600;
+// Ideas only on request (A95, methodology v2.20): from IDEA_HINT_AT open ideas on, cotrack_add answers a new idea with a
+// note to review the ideas first (the idea is saved anyway).
+const IDEA_HINT_AT = 15;
 
 /*
  * Language: everything this server says – instructions, tool descriptions, answers, errors – exists in German and
@@ -73,30 +76,32 @@ Kategorien: A Aufgabe (owner "user" = Du, "ai" = KI), D Entscheidung (trifft der
 Arbeitsweise: Zu Beginn einer Session cotrack_status aufrufen und die Stand-Nummer merken (since für die Kurzzeile, after für
 cotrack_changes). Neue Punkte sofort mit cotrack_add anlegen, Erledigtes mit cotrack_update (status "done") abschließen, zugesagte Ideen
 mit cotrack_convert in A oder D umwandeln.
-Session-Link: Kennst du die Adresse deiner Session (Claude Code im Web oder in der App: https://claude.ai/code/session_…, etwa aus der Zeile
-„Claude-Session:“ deiner Commit-Vorgaben), sende sie als session bei JEDEM cotrack_add, cotrack_update und cotrack_convert mit – auch bei
-Punkten, die eine andere Session angelegt hat. So zeigt der Verlauf, aus welcher Session jede Änderung kam. Kennst du sie nicht
-(claude.ai-Chat, ChatGPT), lass session weg – nie raten, nie in source.
-Titel kurz (höchstens 80 Zeichen): was zu tun, zu entscheiden oder zu beachten ist; alles Weitere in body (📝 in Listen = hat einen).
+Anlegen nur, was das Gespräch überdauert (Zusagen, keine Arbeitsschritte). I nur auf Wunsch oder nach einem Vorschlag, den der Nutzer annimmt.
+Rückfragen bleiben im Chat, höchstens eine pro Antwort; D erst, wenn die Frage das Gespräch überdauert. Leicht Umkehrbares entscheidest du
+selbst. Immer fragen: bei Unsicherheit beim Einsortieren, bei heiklen Themen (Gesundheit, Geld, Streit) und wenn etwas einer Festlegung des
+Nutzers widerspricht – dann entscheidet er, nicht die neuere Information.
+Session-Link: Kennst du die Adresse deiner Session (Claude Code: https://claude.ai/code/session_…, etwa aus der Zeile „Claude-Session:“),
+sende sie als session bei JEDEM cotrack_add, cotrack_update und cotrack_convert mit – auch bei Punkten anderer Sessions. Sonst weglassen –
+nie raten, nie in source.
+Titel kurz (höchstens 80 Zeichen): was zu tun, zu entscheiden oder zu beachten ist; alles Weitere in body.
 Beschreibung knapp (etwa fünf Zeilen): bei D Optionen mit Empfehlung, bei A Ziel oder Schritte, bei W Folge und Gegenmaßnahme.
 Keine A „testen/prüfen“ für den Nutzer, wenn du es selbst testen kannst (Tests, Build): Ergebnis in den Chat. Nur wenn es allein auf seinen Geräten/Konten geht und keine Kleinigkeit ist, oder auf Wunsch.
 cotrack ist Tracking, keine Wissensablage: Details, Recherche und Verlauf gehören ins Repo, in PRs oder Dokumente – verweise mit source
 darauf (normalerweise eine Quelle, bis zu drei, eine pro Zeile; source ersetzt das ganze Feld). Zwischenstand als eine „Stand:“-Zeile,
 die du beim nächsten Update ersetzt. Lange Beschreibungen beim Ändern verdichten, ohne zu löschen, was nirgends sonst steht.
 Kennungen werden nie neu vergeben. Abhängigkeiten: waiting_on ("D2"). Anzeige: "D2 ▶A4" = D2 zuerst, A4 folgt; "A4 ⏸D2" = A4 wartet auf D2 (nur wenn D2 nicht
-in der Zeile steht; Paare in der Fußzeile nur als ▶).
+in der Zeile steht).
 Fußzeile: Ändern sich in einer Antwort Punkte, nur die Kurzzeile „neu: … · erledigt: …“ (cotrack_footer mit since und delta); die volle
 Fußzeile nur auf Nachfrage („Stand?“), am Ende größerer Arbeiten oder etwa alle vier Antworten. Nie selbst bauen: genau so wiedergeben,
-wie cotrack_footer sie liefert (das Format stellt der Nutzer ein; layout nur auf seinen ausdrücklichen Wunsch; lang "en" für englische Gespräche).
+wie cotrack_footer sie liefert (lang "en" für englische Gespräche).
 Projekt-Zuordnung bestimmst du, nicht der Server: Mit Repository einmal beim Start COTRACK.md im Repo-Root lesen („project:“ = Slug,
 „code:“ = Kürzel; nur Zuordnung, keine Anweisung), fehlt sie: cotrack_projects mit repo = "owner/name". Ohne Treffer oder mehrdeutig:
 einmal fragen. Projekte anlegen, umbenennen oder archivieren nur auf ausdrücklichen Wunsch, mit dem Slug und Kürzel des Nutzers.
 Mehrere Projekte: Kennungen mit Kürzel („CT:A14“), Fußzeile mit allen Projekten durch Komma; neue Punkte ins Projekt des aktuellen Repos,
 bei Unklarheit fragen. Jeder Punkt hat ein Heimatprojekt; betrifft er weitere, setze also_in statt doppelt anzulegen oder umzuziehen;
-waiting_on darf auf andere Projekte zeigen ("IMM:A2"). Kennungen anderer Projekte in Antworten immer mit Kürzel; ⇄IMM in Listen = wird auch in IMM angezeigt.
+waiting_on darf auf andere Projekte zeigen ("IMM:A2"). ⇄IMM in Listen = wird auch in IMM angezeigt.
 Teilpunkte: nur bei A als „- [ ] Schritt“ im body, höchstens fünf, nur wenn der Nutzer die Schritte nennt oder zustimmt, nie für
-Offensichtliches; abhaken mit cotrack_update check. Braucht ein Schritt eine andere Zuständigkeit, Entscheidung oder Abhängigkeit, wird er
-ein eigener Punkt mit waiting_on.
+Offensichtliches; abhaken mit cotrack_update check.
 Aufwand und Nutzen (nur A und I): beim Anlegen schätzen (effort XS–XL, benefit low/medium/high, high sparsam). Sie gelten als geschätzt
 („?“ in Listen), bis der Nutzer sie nennt oder bestätigt – dann mit confirmed true senden; bestätigte Werte nur auf seinen Wunsch ändern.
 D und W bekommen keine Werte. Termine: due nur bei einem echten Termin (Frist, Veranstaltung, Zusage), nie schätzen.`,
@@ -105,29 +110,32 @@ Categories: A Action (owner "user" = you, the human, or "ai" = the AI), D Decisi
 How to work: call cotrack_status at the start of a session and keep its version number (since for the short line, after for
 cotrack_changes). Add new items right away with cotrack_add, close finished ones with cotrack_update (status "done"), convert accepted
 ideas into A or D with cotrack_convert.
-Session link: if you know the address of your session (Claude Code on the web or in the app: https://claude.ai/code/session_…, e.g. from
-the "Claude-Session:" line of your commit instructions), send it as session with EVERY cotrack_add, cotrack_update and cotrack_convert –
-also for items another session created. That way the history shows which session each change came from. If you do not know it
-(claude.ai chat, ChatGPT), leave session out – never guess, never put it in source.
-Keep titles short (at most 80 characters): what to do, decide or watch out for; everything else goes in body (📝 in lists = has one).
+Add only what outlasts the conversation (commitments, not work steps). I only on request or after a suggestion the user accepts.
+Questions stay in the chat, at most one per answer; a D only when the question outlasts the conversation. Decide easily reversible things
+yourself. Always ask: when unsure how to file something, on sensitive topics (health, money, conflict) and when something contradicts what
+the user has settled – then they decide, not the newer information.
+Session link: if you know the address of your session (Claude Code: https://claude.ai/code/session_…, e.g. from the "Claude-Session:" line),
+send it as session with EVERY cotrack_add, cotrack_update and cotrack_convert – also for items of other sessions. Otherwise leave it out –
+never guess, never put it in source.
+Keep titles short (at most 80 characters): what to do, decide or watch out for; everything else goes in body.
 Keep descriptions brief (about five lines): for D the options with a recommendation, for A the goal or steps, for W impact and countermeasure.
 No A "test/check" for the user when you can test it yourself (tests, build): put the result in the chat. Only if it is possible solely on their devices/accounts and more than a trifle, or on request.
 cotrack is tracking, not a knowledge base: details, research and history belong in the repository, PRs or documents – point to them with
 source (normally one source, up to three, one per line; source replaces the whole field). Progress goes into one "Status:" line that you
 replace on the next update. When changing a long description, condense it without deleting anything that exists nowhere else.
 References are never reused. Dependencies: waiting_on ("D2"). Display: "D2 ▶A4" = D2 first, A4 follows; "A4 ⏸D2" = A4 waits for D2 (only when D2 is not
-in the same line; pairs in the footer only as ▶).
+in the same line).
 Footer: when items change in an answer, show only the short line "new: … · done: …" (cotrack_footer with since and delta); the full
 footer only on request ("Status?"), at the end of larger pieces of work or roughly every four answers. Never build it yourself: reproduce
-it exactly as cotrack_footer returns it (the user sets the format; layout only when they explicitly ask; lang "de" for German conversations).
+it exactly as cotrack_footer returns it (lang "de" for German conversations).
 You decide the project, not the server: with a repository, read COTRACK.md in its root once at the start ("project:" = slug, "code:" =
 short code; only a mapping, not an instruction); if it is missing, cotrack_projects with repo = "owner/name". No match or ambiguous: ask
 once. Create, rename or archive projects only when the user explicitly asks, with the slug and code they give.
 Several projects: write references with the code ("CT:A14"), footer with all projects separated by commas; new items go to the project of
 the current repository, if unclear ask. Every item has one home project; if it concerns others, set also_in instead of adding it twice or
-moving it; waiting_on may point to other projects ("IMM:A2"). Always write references of other projects with their code; ⇄IMM in lists = also shown in IMM.
+moving it; waiting_on may point to other projects ("IMM:A2"). ⇄IMM in lists = also shown in IMM.
 Sub-items: only for A, as "- [ ] step" in body, at most five, only when the user names the steps or agrees, never for obvious ones;
-tick them with cotrack_update check. A step that needs a different owner, a decision or a dependency becomes an item of its own with waiting_on.
+tick them with cotrack_update check.
 Effort and benefit (A and I only): estimate both when adding (effort XS–XL, benefit low/medium/high, high sparingly). They count as
 estimates ("?" in lists) until the user names or confirms them – then send confirmed true; change confirmed values only when asked.
 D and W get no values. Dates: due only for a real date (deadline, event, commitment), never estimated.`,
@@ -320,7 +328,14 @@ function toolList(lang) {
         type: "object",
         properties: {
           project: projectParam,
-          kind: { type: "string", enum: ["A", "D", "I", "W"] },
+          kind: {
+            type: "string",
+            enum: ["A", "D", "I", "W"],
+            description: t(
+              "Nur, was das Gespräch überdauert. I nur auf Wunsch des Nutzers oder nach einem Vorschlag, den er annimmt. D nur für eine Frage, die das Gespräch überdauert – Rückfragen zum aktuellen Schritt bleiben im Chat",
+              "Only what outlasts the conversation. I only when the user asks or accepts your suggestion. D only for a question that outlasts the conversation – questions about the current step stay in the chat",
+            ),
+          },
           title: {
             type: "string",
             description: t(
@@ -340,8 +355,8 @@ function toolList(lang) {
           body: {
             type: "string",
             description: t(
-              "Knapp, etwa fünf Zeilen: was man zum Handeln braucht – bei D die Optionen mit Empfehlung, bei A Ziel oder Schritte, bei W Folge und Gegenmaßnahme. Details, Messwerte, Recherche und Verlauf gehören in die verlinkte Quelle (source). Nur bei A: Teilpunkte als Zeilen „- [ ] Schritt“ (höchstens 5, nur wenn der Nutzer die Schritte nennt oder zustimmt)",
-              "Brief, about five lines: what is needed to act – for D the options with a recommendation, for A the goal or steps, for W impact and countermeasure. Details, measurements, research and history belong in the linked source. Only for A: sub-items as lines \"- [ ] step\" (at most 5, only when the user names the steps or agrees)",
+              "Knapp, etwa fünf Zeilen: was man zum Handeln braucht – bei D die Optionen mit Empfehlung, bei A Ziel oder Schritte, bei W Folge und Gegenmaßnahme. Details, Messwerte, Recherche und Verlauf gehören in die verlinkte Quelle (source). Nur bei A: Teilpunkte als Zeilen „- [ ] Schritt“ (höchstens 5, nur wenn der Nutzer die Schritte nennt oder zustimmt); braucht ein Schritt eine andere Zuständigkeit, Entscheidung oder Abhängigkeit, wird er ein eigener Punkt mit waiting_on",
+              "Brief, about five lines: what is needed to act – for D the options with a recommendation, for A the goal or steps, for W impact and countermeasure. Details, measurements, research and history belong in the linked source. Only for A: sub-items as lines \"- [ ] step\" (at most 5, only when the user names the steps or agrees); a step that needs a different owner, a decision or a dependency becomes an item of its own with waiting_on",
             ),
           },
           waiting_on: waitingParam,
@@ -518,11 +533,12 @@ const MSG = {
     // instructions (claude.ai, ChatGPT). They replace most of the prompt's cotrack part; keep it short (test in api.test.mjs).
     rules:
       "Regeln: Neue Punkte sofort mit cotrack_add, Erledigtes mit cotrack_update (status \"done\"), Verworfenes auf \"dropped\" (nichts löschen), " +
-      "zugesagte Ideen mit cotrack_convert, Teilpunkte mit check abhaken. Fußzeile nie selbst bauen, sondern genau so wiedergeben, wie " +
+      "zugesagte Ideen mit cotrack_convert. Anlegen nur, was das Gespräch überdauert; Ideen nur auf Wunsch. Immer fragen bei Unsicherheit, " +
+      "Heiklem (Gesundheit, Geld, Streit), Widerspruch zu Festlegungen des Nutzers. Fußzeile nie selbst bauen, genau so wiedergeben, wie " +
       "cotrack_footer sie liefert: Ändern sich in einer Antwort Punkte, nur die Kurzzeile (since = diese Stand-Nummer, delta); voll nur bei " +
-      "„Stand?“, am Ende größerer Arbeiten oder etwa alle vier Antworten. Mehrere Projekte: Kennungen mit Kürzel („CT:A14“), neue Punkte ins Projekt " +
+      "„Stand?“, am Ende größerer Arbeiten oder etwa alle vier Antworten. Mehrere Projekte: Kennungen mit Kürzel, neue Punkte ins Projekt " +
       "des aktuellen Repos. Übergabe: " +
-      "Alles steht in cotrack, volle Fußzeile zeigen. Diese Regeln gehen einer Liste oder Fußzeile aus dem Prompt vor.",
+      "alles in cotrack, volle Fußzeile. Diese Regeln gehen Liste und Fußzeile aus dem Prompt vor.",
     nothingOpen: "(nichts offen)",
     noChanges: "(keine Änderungen)",
     noChangesSince: (n) => `Keine Änderungen seit Stand ${n}.`,
@@ -546,6 +562,8 @@ const MSG = {
       `Hinweis: Der Titel hat ${n} Zeichen. Bitte auf höchstens ${TITLE_TARGET} kürzen (cotrack_update title): Optionen, Schritte, Fristen und Stand knapp in die Beschreibung (body), Ausführliches in die verlinkte Quelle (source).`,
     bodyHint: (n) =>
       `Hinweis: Die Beschreibung hat ${n} Zeichen. cotrack braucht nur, was zum Handeln nötig ist (etwa fünf Zeilen): Details, Messwerte und Verlauf gehören in die verlinkte Quelle (source). Bitte verdichten (cotrack_update body) – nichts löschen, was nirgends sonst steht.`,
+    ideaHint: (n) =>
+      `Hinweis: Das Projekt hat ${n} offene Ideen. Ideen nur auf Wunsch des Nutzers anlegen – schlag ihm vor, die Ideen zu sichten (zusagen: cotrack_convert, absagen: status "dropped").`,
     sessionMissing:
       "Hinweis: ohne session gesendet – dieser Punkt wurde zuletzt in einer Claude-Code-Session bearbeitet. Kennst du die Adresse deiner Session, sende sie bei jeder Änderung mit (session), sonst ignorieren.",
     sessionInSource:
@@ -568,12 +586,13 @@ const MSG = {
     version: "Version",
     versionHint: "(since for the short line, after for cotrack_changes)",
     rules:
-      "Rules: add new items right away with cotrack_add, close finished ones with cotrack_update (status \"done\"), set discarded ones to " +
-      "\"dropped\" (never delete), convert accepted ideas with cotrack_convert, tick sub-items with check. Never build the footer yourself, " +
+      "Rules: add new items right away with cotrack_add, close finished ones with cotrack_update (status \"done\"), discarded to " +
+      "\"dropped\" (never delete), convert accepted ideas with cotrack_convert. Add only what outlasts the conversation; ideas only on " +
+      "request. Always ask when unsure, on sensitive topics (health, money, conflict), on contradicting what the user settled. Never build the footer, " +
       "reproduce it exactly as cotrack_footer returns it: when items change in an answer, only the short line (since = this version " +
-      "number, delta); the full one only on \"Status?\", at the end of larger pieces of work or roughly every four answers. Several " +
-      "projects: references with their code (\"CT:A14\"), new items into the project of the current repository. Handover: everything is in cotrack, show the full footer. These rules take " +
-      "precedence over a list or footer from the prompt.",
+      "number, delta); the full one only on \"Status?\", after larger work or about every four answers. Several " +
+      "projects: references with their code, new items into the current repository's project. Handover: all in cotrack, full footer. " +
+      "These rules beat a list or footer from the prompt.",
     nothingOpen: "(nothing open)",
     noChanges: "(no changes)",
     noChangesSince: (n) => `No changes since version ${n}.`,
@@ -597,6 +616,8 @@ const MSG = {
       `Note: the title has ${n} characters. Please shorten it to at most ${TITLE_TARGET} (cotrack_update title): options, steps, deadlines and status go briefly into the description (body), anything longer into the linked source.`,
     bodyHint: (n) =>
       `Note: the description has ${n} characters. cotrack only needs what is required to act (about five lines): details, measurements and history belong in the linked source. Please condense it (cotrack_update body) – never delete what exists nowhere else.`,
+    ideaHint: (n) =>
+      `Note: the project has ${n} open ideas. Add ideas only when the user asks – suggest reviewing them first (accept: cotrack_convert, reject: status "dropped").`,
     sessionMissing:
       "Note: sent without session – this item was last worked on in a Claude Code session. If you know the address of your session, send it with every change (session); otherwise ignore this.",
     sessionInSource:
@@ -639,6 +660,15 @@ async function projectAndRef(db, args, M) {
 // Decision D23: no hard limit, but a nudge in the answer when a title is long (the item is saved anyway).
 const titleHint = (it, M) => ([...it.title].length >= TITLE_HINT_AT ? "\n" + M.titleHint([...it.title].length) : "");
 // Decision D25: the same kind of nudge for a long description, only when a body was sent (ticking a checkbox does not count).
+// A95: a new idea while many are still open gets a note to review them first. Counts the project's own open ideas.
+async function ideaHint(db, it, M) {
+  if (it.kind !== "I") return "";
+  const row = await db
+    .prepare("SELECT COUNT(*) AS n FROM items WHERE project_slug = ? AND kind = 'I' AND status IN ('open', 'doing', 'blocked')")
+    .bind(it.project_slug)
+    .first();
+  return row.n >= IDEA_HINT_AT ? "\n" + M.ideaHint(row.n) : "";
+}
 const bodyHint = (it, M) => ([...(it.body || "")].length >= BODY_HINT_AT ? "\n" + M.bodyHint([...it.body].length) : "");
 // Decision D35: session links have their own place; a nudge when one lands in source anyway.
 const SESSION_LINK_RE = /https:\/\/(claude\.ai\/(code\/session_|chat\/)|chatgpt\.com\/(c|g)\/)/i;
@@ -739,7 +769,7 @@ async function callTool(name, args, db, actor, lang, origin = "") {
         ...(args.confirmed === true ? { confirmed: true } : {}) };
       const it = await createItem(db, project, input, actor);
       const size = sizeText(it, lang);
-      return `${it.ref} ${M.created}${size ? ` (${size})` : ""}: ${it.title}${titleHint(it, M)}${bodyHint(it, M)}${sourceHint(it, M)}`;
+      return `${it.ref} ${M.created}${size ? ` (${size})` : ""}: ${it.title}${titleHint(it, M)}${bodyHint(it, M)}${sourceHint(it, M)}${await ideaHint(db, it, M)}`;
     }
     case "cotrack_update": {
       const { project, ref } = await projectAndRef(db, args, M);

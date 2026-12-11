@@ -252,6 +252,43 @@ describe("instructions fit Claude Code's limit (A146)", () => {
   });
 });
 
+describe("add and question rules (A94, A95, D44)", () => {
+  // Ideas only on request: from 15 open ideas on, a new one gets a note to review them first (saved anyway).
+  let p;
+  before(async () => { p = await freshProject("ideas"); });
+  it("notes many open ideas only from 15 on, and only for ideas", async () => {
+    for (let i = 1; i <= 14; i++) {
+      const r = await mcp("cotrack_add", { project: p, kind: "I", title: `Idea ${i}` });
+      assert.doesNotMatch(r.text, /offene Ideen|open ideas/, `idea ${i}`);
+    }
+    const r15 = await mcp("cotrack_add", { project: p, kind: "I", title: "Idea 15" });
+    assert.match(r15.text, /15 (offene Ideen|open ideas)/);
+    const a = await mcp("cotrack_add", { project: p, kind: "A", title: "Action" });
+    assert.doesNotMatch(a.text, /offene Ideen|open ideas/);
+    // dropped ideas no longer count
+    await mcp("cotrack_update", { project: p, ref: "I1", status: "dropped" });
+    await mcp("cotrack_update", { project: p, ref: "I2", status: "dropped" });
+    const r16 = await mcp("cotrack_add", { project: p, kind: "I", title: "Idea 16" });
+    assert.doesNotMatch(r16.text, /offene Ideen|open ideas/);
+  });
+  it("instructions and the rules line name when to ask, in both languages", async () => {
+    const before = (await api("/settings")).body;
+    try {
+      for (const language of ["de", "en"]) {
+        assert.equal((await api("/settings", { method: "PATCH", body: { language } })).status, 200);
+        const text = (await mcpRaw("initialize", { protocolVersion: "2025-06-18" })).instructions;
+        assert.match(text, language === "de" ? /Gesundheit, Geld, Streit/ : /health, money, conflict/);
+        assert.match(text, language === "de" ? /Anlegen nur, was das Gespräch überdauert/ : /Add only what outlasts the conversation/);
+        const { text: status } = await mcp("cotrack_status", { project: p });
+        const line = status.split("\n").find((l) => /^(Regeln|Rules):/.test(l));
+        assert.match(line, language === "de" ? /Gesundheit, Geld, Streit/ : /health, money, conflict/);
+      }
+    } finally {
+      await api("/settings", { method: "PATCH", body: { language: before.settings?.language ?? before.language ?? null } });
+    }
+  });
+});
+
 describe("cotrack_status carries the working rules (D43, S2)", () => {
   // Chat clients may not pass on the server's instructions; the session start's answer reaches every client.
   let p;

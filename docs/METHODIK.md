@@ -7,7 +7,7 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v2.19 (Stand 7. Dezember 2026)
+## Gültig: Methodik v2.20 (Stand 11. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
@@ -131,6 +131,14 @@
     („Claude Code ↗“, „claude.ai ↗“, „ChatGPT ↗“): „Angelegt in Claude Code ↗ · zuletzt bearbeitet in Claude Code ↗“, bei nur
     einer Session „Bearbeitet in Claude Code ↗“ (D46) – ohne Session keine Zeile; der Verlauf zeigt je Zeile ein ↗. Das Board zeigt ihn nicht.
   - Fußzeile und Prompt bleiben unverändert; die Regel steht in der Server-Anweisung und in den Werkzeugbeschreibungen.
+- **Anlegen und Fragen (v2.20, Entscheidungen D28 und D44, A94/A95):** Das Board ist eine **Zusagen-Liste**, kein
+  Arbeitsprotokoll: Die KI legt nur an, was das Gespräch überdauert. **Ideen (I)** nur auf deinen Wunsch oder nach einem
+  Vorschlag, den du annimmst; ab 15 offenen Ideen antwortet `cotrack_add` mit dem Hinweis, erst zu sichten. **Rückfragen**
+  bleiben im Chat, höchstens eine pro Antwort; eine **D** erst, wenn die Frage das Gespräch überdauert. Leicht Umkehrbares
+  entscheidet die KI selbst. **Immer fragen** muss sie: bei Unsicherheit beim Einsortieren, bei heiklen Themen (Gesundheit,
+  Geld, Streit) und wenn etwas deiner Festlegung widerspricht – dann entscheidest du, nicht die neuere Information.
+  Die Regel steht in der Server-Anweisung, der Zeile „Regeln:“ und bei `kind` von `cotrack_add`; Prompt unverändert.
+  Weitere Hinweise des Servers (ähnlicher offener Punkt, Limit für deine offenen Punkte) folgen getrennt.
 - **Regeln kommen mit dem Start (v2.19, Schritt 1 zu D43):** Die Arbeitsregeln – neue Punkte sofort anlegen, Erledigtes
   abschließen, Verworfenes auf „verworfen“, Ideen umwandeln, Teilpunkte abhaken, wann und wie die Fußzeile erscheint, Übergabe,
   Kürzel bei mehreren Projekten – stehen als Zeile „Regeln:“ in der Antwort von `cotrack_status`. Grund: claude.ai-Chat und
@@ -159,6 +167,7 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
+  v2.20 ändert den Prompt nicht (Anlege- und Fragen-Regeln stehen in der Server-Anweisung und der Zeile „Regeln:“).
   v2.19 kürzt Teil 2 auf den Einstieg (Projekt, `cotrack_status`, Rückfall); die Arbeitsregeln kommen mit der Antwort von `cotrack_status`.
   v2.18 ändert den Prompt nicht (die Regel gegen Test-Aufgaben steht in der Server-Anweisung).
   v2.17 streicht im Prompt den Satz zu alten T-Kennungen aus v1 (T gibt es nicht mehr).
