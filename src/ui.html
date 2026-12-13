@@ -959,7 +959,9 @@ button.hev { width: 100%; border: 0; background: none; text-align: left; font: i
 .ihist-tab td.t { white-space: nowrap; width: 1%; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ihist-tab td.w { width: 1%; text-align: center; }
 .ihist-tab td.a { overflow-wrap: anywhere; }
-.ihist-tab td.s { width: 1%; text-align: center; }
+.ihist-tab td.s { width: 1%; text-align: center; white-space: nowrap; }
+.ihist-tab td.s .via { color: var(--muted); font-size: 12px; }
+.ihist-tab td.s .via + a { margin-left: 4px; }
 .ihist-tab td.s a { color: var(--accent); text-decoration: none; }
 .ihist-from { margin: 8px 0 2px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12.5px; font-weight: 650; color: color-mix(in srgb, var(--kc), var(--text) 25%); }
 .ihist-note { margin: 6px 0 2px; }
@@ -1199,6 +1201,7 @@ const STRINGS = {
     fTitle: "Titel", fBody: "Beschreibung", fShort: "Kurzlabel", fStatus: "Status", fWaiting: "Wartet auf", fSource: "Quelle", fDue: "Fällig",
     fSession: "Session",
     sessCreated: "Angelegt in", sessLast: "zuletzt bearbeitet in", sessOnly: "Bearbeitet in", sessionTitle: (l) => `Session öffnen (${l})`,
+    via: (c) => `über ${c}`, viaTitle: (raw) => `Herkunft: ${raw}`,
     history: (c, by, u, uby) => `Angelegt ${c} von ${by}` + (u ? ` · geändert ${u} von ${uby}` : ""),
     accept: "Zusagen →", asKind: (code, name) => `als ${code} (${name})`,
     menuNewProject: "＋ Neues Projekt", menuSetCode: "Kürzel für dieses Projekt festlegen",
@@ -1461,6 +1464,7 @@ const STRINGS = {
     fTitle: "Title", fBody: "Description", fShort: "Short label", fStatus: "Status", fWaiting: "Waiting for", fSource: "Source", fDue: "Due",
     fSession: "Session",
     sessCreated: "Created in", sessLast: "last worked on in", sessOnly: "Worked on in", sessionTitle: (l) => `Open the session (${l})`,
+    via: (c) => `via ${c}`, viaTitle: (raw) => `Origin: ${raw}`,
     history: (c, by, u, uby) => `Created ${c} by ${by}` + (u ? ` · changed ${u} by ${uby}` : ""),
     accept: "Accept →", asKind: (code, name) => `as ${code} (${name})`,
     menuNewProject: "＋ New project", menuSetCode: "Set the code for this project",
@@ -2480,6 +2484,23 @@ function sessionLink(url) {
 const sessionAnchor = (l, text) =>
   h("a", { href: l.href, target: "_blank", rel: "noopener noreferrer", title: tr("sessionTitle", l.label), "aria-label": tr("sessionTitle", l.label) }, text);
 
+/* Where a change came from (D47): the MCP server notes the client in the event ("client": { name, version } from its
+   clientInfo, app = the name it registered with OAuth; "unknown" when it knows nothing – not shown). Read as a product where
+   the name is a known one, otherwise the client's own name as it sent it. */
+const CLIENT_NAMES = [[/^claude[-_ ]?code\b/i, "Claude Code"], [/^claude([-_ ]?ai\b|$)/i, "claude.ai"], [/chatgpt|^openai/i, "ChatGPT"]];
+function clientLabel(c) {
+  if (!c || typeof c !== "object") return null;
+  const raws = [c.name, c.app].filter((x) => typeof x === "string" && x.trim());
+  for (const raw of raws) for (const [re, label] of CLIENT_NAMES) if (re.test(raw.trim())) return label;
+  return raws[0]?.trim() || null;
+}
+function clientVia(c) {
+  const label = clientLabel(c);
+  if (!label) return null;
+  const raw = [[c.name, c.version].filter(Boolean).join(" "), c.app && c.app !== c.name ? `OAuth: ${c.app}` : ""].filter(Boolean).join(" · ");
+  return h("span", { class: "via", title: tr("viaTitle", raw) }, tr("via", label));
+}
+
 function renderItem(it, k, before) {
   const closed = it.status === "done" || it.status === "dropped";
   const meta = [];
@@ -2986,7 +3007,7 @@ function histDetails(e) {
   for (const t of c.unchecked || []) parts.push(`☐ ${t}`);
   if ("source" in c) parts.push(ev.sourceChanged);
   // otherwise only a note where it happened (undo: a note too)
-  if ("session" in c && Object.keys(c).filter((k) => k !== "undo").length === 1) parts.push(ev.sessionChanged);
+  if ("session" in c && Object.keys(c).filter((k) => k !== "undo" && k !== "client").length === 1) parts.push(ev.sessionChanged);
   return parts.length ? parts : [ev.updated];
 }
 function histEntry(e) {
@@ -3092,6 +3113,7 @@ function itemHistRows(events, body) {
     if (!g) groups.push(g = { newest: e.at, actor: e.actor, events: [] });
     g.at = e.at;
     if (!g.session && e.data?.session) g.session = e.data.session;
+    if (!g.client && clientLabel(e.data?.client)) g.client = e.data.client;
     g.events.push(e);
   }
   return groups.map((g) => itemHistRow(g, before, twins)).filter(Boolean);
@@ -3143,7 +3165,7 @@ function itemHistRow(g, before, twins) {
     if (!changed.length && (Object.keys(to).length || ticks.size || backAgain)) return null; // all of it undone
     parts.set("updated", ev.updated); // a change the list has no name for
   }
-  return { newest: g.newest, at: g.at, actor: g.actor, session: g.session,
+  return { newest: g.newest, at: g.at, actor: g.actor, session: g.session, client: g.client,
     text: ITEM_HIST_ORDER.filter((k) => parts.has(k)).map((k) => parts.get(k)).join(", ") };
 }
 function itemHistTable(rows) {
@@ -3152,7 +3174,7 @@ function itemHistTable(rows) {
       new Date(r.at).toLocaleString(LOCALE, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))),
     h("td", { class: "w", title: ownerLabel(r.actor), "aria-label": ownerLabel(r.actor) }, r.actor === "ai" ? "🤖" : "👤"),
     h("td", { class: "a" }, r.text),
-    h("td", { class: "s" }, sessionLink(r.session) ? sessionAnchor(sessionLink(r.session), "↗") : null)))));
+    h("td", { class: "s" }, clientVia(r.client), sessionLink(r.session) ? sessionAnchor(sessionLink(r.session), "↗") : null)))));
 }
 function itemHistory(it, summaryText) {
   const toggle = h("span", { class: "ihist-toggle" }, tr("itemHist"));

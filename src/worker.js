@@ -1177,7 +1177,9 @@ async function getKind(db, code) {
 
 // sizedBy, inherit: only for conversions, which keep who set the values (an estimate stays an estimate) and the sessions
 // the idea was worked on in.
-export async function createItem(db, project, input, actor, { sizedBy = null, inherit = null } = {}) {
+// client (D47): where the change came from, as the MCP server knows it (normClient) – a note on the event like session,
+// never taken from the request body. Left out (undefined) for the web app and the API, which name no client.
+export async function createItem(db, project, input, actor, { sizedBy = null, inherit = null, client } = {}) {
   const kind = await getKind(db, String(input.kind || "").toUpperCase());
   const t = now();
   const row = {
@@ -1262,7 +1264,7 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
       )
       .bind(project.slug, actor, JSON.stringify({ title: row.title, owner: row.owner, status: row.status,
         ...(row.sized_by ? { effort: row.effort, benefit: row.benefit, sized_by: row.sized_by } : {}),
-        ...(row.also_in ? { also_in: row.also_in } : {}), ...(session ? { session } : {}) }), t, row.id),
+        ...(row.also_in ? { also_in: row.also_in } : {}), ...(session ? { session } : {}), ...clientNote(client) }), t, row.id),
   );
   stmts.push(touchProject(db, project.slug, t));
   await batchSharing(db, stmts);
@@ -1286,7 +1288,7 @@ function expectPredicate(input, item) {
   return { sql: known.map((c) => ` AND ${c} IS ?`).join(""), args: known.map((c) => e[c]) };
 }
 
-export async function updateItem(db, project, item, input, actor) {
+export async function updateItem(db, project, item, input, actor, { client } = {}) {
   const expect = expectPredicate(input, item);
   // undo: true – the web app's undo (D33) puts back what one change set. Noted on the event, so the item's history can
   // leave out a change and its undo even where the log does not know the value before (see itemHistBefore in the UI).
@@ -1375,6 +1377,7 @@ export async function updateItem(db, project, item, input, actor) {
     // The session is a note on the event ("session"), not a field change – null when the link was removed.
     data = Object.fromEntries(Object.entries(data).filter(([c]) => !SESSION_COLS.includes(c)));
     if (session || "last_session" in changes) data.session = session ?? null;
+    Object.assign(data, clientNote(client)); // likewise where it came from (D47)
     if (input.undo) data.undo = true;
 
     // An undo's stamp only while the item is as undoStamp read it (same updated_at, compared in the UPDATE itself, which
@@ -1503,7 +1506,7 @@ export async function restoreItem(db, project, ref, actor) {
 }
 
 // Idea accepted -> becomes a task/to-do with a NEW ref; the idea is closed and points to it.
-export async function convertItem(db, project, item, input, actor) {
+export async function convertItem(db, project, item, input, actor, { client } = {}) {
   if (item.converted_to) throw new HttpError(409, "already_converted", item.converted_to);
   const session = normSession(input.session); // checked before the claim below, which a failure would leave behind
   // Claim the source item atomically so concurrent or double-clicked conversions cannot both succeed.
@@ -1514,7 +1517,7 @@ export async function convertItem(db, project, item, input, actor) {
   if (!claim.meta.changes) throw new HttpError(409, "already_converted");
   let target;
   try {
-    target = await createItem(db, project, conversionInput(item, input), actor, { sizedBy: item.sized_by, inherit: item });
+    target = await createItem(db, project, conversionInput(item, input), actor, { sizedBy: item.sized_by, inherit: item, client });
   } catch (err) {
     await db
       .prepare("UPDATE items SET converted_to = NULL WHERE id = ? AND converted_to = 'pending'")
@@ -1531,7 +1534,7 @@ export async function convertItem(db, project, item, input, actor) {
         `UPDATE items SET status = 'done', converted_to = ?, closed_at = ?, updated_at = ?, updated_by = ?${sessionSql} WHERE id = ?`,
       )
       .bind(target.ref, t, t, actor, ...(sessionSql ? [session, session] : []), item.id),
-    eventStmt(db, project.slug, item.ref, "converted", actor, { to: target.ref, ...(session ? { session } : {}) }, t),
+    eventStmt(db, project.slug, item.ref, "converted", actor, { to: target.ref, ...(session ? { session } : {}), ...clientNote(client) }, t),
   ]);
   return { from: await getItemByRef(db, project.slug, item.ref), to: target };
 }
@@ -2144,6 +2147,28 @@ function normSession(v) {
   if (!ok) throw new HttpError(400, "invalid_field", `session (an https address, max ${SESSION_MAX})`);
   return s;
 }
+
+// Where a change came from (decision D47): the MCP server passes what it knows about the client – { name, version } from
+// the clientInfo of its initialize request and/or app (the client_name it registered with OAuth), or an empty object when
+// it knows nothing (static tokens, a client that named nothing), stored as CLIENT_UNKNOWN. Kept in the event data as
+// "client", next to session: a note, never a field change. Only these keys, trimmed. The web app and the API pass nothing
+// (no note) – they are no client in this sense.
+const CLIENT_UNKNOWN = "unknown"; // not exported: the main module may export handlers and objects only
+const CLIENT_KEYS = { name: 100, version: 50, app: 100 };
+function normClient(client) {
+  if (client === undefined || client === null) return undefined;
+  if (typeof client !== "object" || Array.isArray(client)) return CLIENT_UNKNOWN;
+  const out = {};
+  for (const [k, max] of Object.entries(CLIENT_KEYS)) {
+    const v = typeof client[k] === "string" ? client[k].replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max) : "";
+    if (v) out[k] = v;
+  }
+  return out.name || out.app ? out : CLIENT_UNKNOWN;
+}
+const clientNote = (client) => {
+  const c = normClient(client);
+  return c === undefined ? {} : { client: c };
+};
 
 // The session columns need migration 0011. AIs send a session with nearly every change, so without the migration it is
 // left out of the item (the event still records it) instead of failing the write. Once there, remembered per isolate.
