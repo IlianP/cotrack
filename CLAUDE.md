@@ -119,6 +119,14 @@
   lands in `source`, `sessionHint` when update/convert without `session` touch an item last worked on in Claude Code. UI: `sessionLink`/`sessionAnchor`, in `openEdit` a line of links just above the history
   (`sessLine`, named by role – D46: "Angelegt in … ↗ · zuletzt bearbeitet in … ↗", one session "Bearbeitet in … ↗"; only when known – no input, the AI fills it; A152), a ↗ column in `itemHistTable`; undo restores it via
   `last_session` in `UNDO_FIELDS`/`EXPECT_COLS`, sent back as `session`. Session links never go into `source`; search (`q`) covers `source` as well.
+- Origin of changes (decision D47, migration 0013): every item write through MCP notes where it came from – `client` in the
+  event data, next to `session` and like it never a field change (`clientNote`/`normClient` in `src/worker.js`, passed as an
+  option to `createItem`/`updateItem`/`convertItem`, never read from a request body; the API and the web app note none). /mcp is
+  stateless and `clientInfo` arrives only with `initialize`, so `saveClientInfo` keeps it at the OAuth client
+  (`oauth_clients.client_info`) and `clientOrigin` reads it back with the registered `client_name` (`app`) through the token
+  (`oauthAuth`, `clientOf` in `src/mcp.js`, read once per request and only when a tool writes). Static tokens or nothing known →
+  `"unknown"`. Never guessed (no User-Agent); old events are not backfilled. UI: `clientLabel`/`clientVia` in `src/ui.html`
+  ("über claude.ai" next to the ↗ in the item history; `CLIENT_NAMES` maps known names, otherwise the raw name; unknown not shown).
 - Empty fields in the edit dialog (I34): every optional field (sub-items, effort/benefit, short label, waiting on, source,
   due, also in) sits in a cell of its own (`optCell`, `.opt[data-field]` in `src/ui.html`); empty, the cell holds a
   slim dashed "+ <label>" button that opens the field in place. Fixed order and pairs whatever is set – status and owner

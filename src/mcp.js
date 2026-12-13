@@ -43,7 +43,7 @@ import {
   refList,
   linkedScope,
 } from "./worker.js";
-import { oauthActor, wwwAuthenticate } from "./oauth.js";
+import { oauthAuth, wwwAuthenticate, saveClientInfo, clientOrigin } from "./oauth.js";
 
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -75,8 +75,8 @@ cotrack_changes). Neue Punkte sofort mit cotrack_add anlegen, Erledigtes mit cot
 mit cotrack_convert in A oder D umwandeln.
 Session-Link: Kennst du die Adresse deiner Session (Claude Code im Web oder in der App: https://claude.ai/code/session_…, etwa aus der Zeile
 „Claude-Session:“ deiner Commit-Vorgaben), sende sie als session bei JEDEM cotrack_add, cotrack_update und cotrack_convert mit – auch bei
-Punkten, die eine andere Session angelegt hat. So zeigt der Verlauf, aus welcher Session jede Änderung kam. Kennst du sie nicht
-(claude.ai-Chat, ChatGPT), lass session weg – nie raten, nie in source.
+Punkten, die eine andere Session angelegt hat. Kennst du sie nicht (claude.ai-Chat, ChatGPT), lass session weg – nie raten, nie in
+source. Die Herkunft (welcher Client) erfasst der Server selbst.
 Titel kurz (höchstens 80 Zeichen): was zu tun, zu entscheiden oder zu beachten ist; alles Weitere in body (📝 in Listen = hat einen).
 Beschreibung knapp (etwa fünf Zeilen): bei D Optionen mit Empfehlung, bei A Ziel oder Schritte, bei W Folge und Gegenmaßnahme.
 Keine A „testen/prüfen“ für den Nutzer, wenn du es selbst testen kannst (Tests, Build): Ergebnis in den Chat. Nur wenn es allein auf seinen Geräten/Konten geht und keine Kleinigkeit ist, oder auf Wunsch.
@@ -107,8 +107,8 @@ cotrack_changes). Add new items right away with cotrack_add, close finished ones
 ideas into A or D with cotrack_convert.
 Session link: if you know the address of your session (Claude Code on the web or in the app: https://claude.ai/code/session_…, e.g. from
 the "Claude-Session:" line of your commit instructions), send it as session with EVERY cotrack_add, cotrack_update and cotrack_convert –
-also for items another session created. That way the history shows which session each change came from. If you do not know it
-(claude.ai chat, ChatGPT), leave session out – never guess, never put it in source.
+also for items another session created. If you do not know it (claude.ai chat, ChatGPT), leave session out – never guess, never put
+it in source. The server records the origin (which client) itself.
 Keep titles short (at most 80 characters): what to do, decide or watch out for; everything else goes in body (📝 in lists = has one).
 Keep descriptions brief (about five lines): for D the options with a recommendation, for A the goal or steps, for W impact and countermeasure.
 No A "test/check" for the user when you can test it yourself (tests, build): put the result in the chat. Only if it is possible solely on their devices/accounts and more than a trifle, or on request.
@@ -160,8 +160,8 @@ function toolList(lang) {
   const sessionParam = {
     type: "string",
     description: t(
-      "Adresse dieser Session (https://claude.ai/code/session_…, in Claude Code etwa aus der Zeile „Claude-Session:“) – bei jedem Aufruf mitsenden, wenn du sie kennst, auch bei Punkten anderer Sessions; nie raten; gehört nicht in source",
-      "Address of this session (https://claude.ai/code/session_…, in Claude Code e.g. from the \"Claude-Session:\" line) – send it with every call when you know it, also for items of other sessions; never guess; does not belong in source",
+      "Adresse dieser Session (https://claude.ai/code/session_…, in Claude Code etwa aus der Zeile „Claude-Session:“) – bei jedem Aufruf mitsenden, wenn du sie kennst, auch bei Punkten anderer Sessions; nie raten; gehört nicht in source. Die Herkunft (welcher Client) erfasst der Server selbst, dafür nichts senden",
+      "Address of this session (https://claude.ai/code/session_…, in Claude Code e.g. from the \"Claude-Session:\" line) – send it with every call when you know it, also for items of other sessions; never guess; does not belong in source. The server records the origin (which client) itself – send nothing for it",
     ),
   };
   const dueParam = {
@@ -649,7 +649,8 @@ const CODE_SESSION_RE = /^https:\/\/claude\.ai\/code\//i;
 const sessionHint = (before, args, M) => (!("session" in args) && CODE_SESSION_RE.test(before.last_session || "") ? "\n" + M.sessionMissing : "");
 const projectTitle = (p) => `${p.slug}${p.code ? ` [${p.code}]` : ""} – ${p.name}${p.repo ? ` (${p.repo})` : ""}`;
 
-async function callTool(name, args, db, actor, lang, origin = "") {
+// client: () => the origin of this request's changes (D47, see clientOf) – only the tools that write ask for it.
+async function callTool(name, args, db, actor, lang, origin = "", client = async () => ({})) {
   const M = MSG[lang] || MSG.de;
   switch (name) {
     case "cotrack_projects": {
@@ -737,7 +738,7 @@ async function callTool(name, args, db, actor, lang, origin = "") {
       const project = await getProject(db, args.project);
       const input = { kind: args.kind, title: args.title, ...optional(args, ["short", "owner", "body", "waiting_on", "also_in", "source", "session", "due", "effort", "benefit"]),
         ...(args.confirmed === true ? { confirmed: true } : {}) };
-      const it = await createItem(db, project, input, actor);
+      const it = await createItem(db, project, input, actor, { client: await client() });
       const size = sizeText(it, lang);
       return `${it.ref} ${M.created}${size ? ` (${size})` : ""}: ${it.title}${titleHint(it, M)}${bodyHint(it, M)}${sourceHint(it, M)}`;
     }
@@ -746,7 +747,7 @@ async function callTool(name, args, db, actor, lang, origin = "") {
       const item = await getItemByRef(db, project.slug, ref);
       const fields = optional(args, ["status", "title", "short", "owner", "body", "waiting_on", "also_in", "source", "session", "due", "check", "uncheck", "effort", "benefit"]);
       if (args.confirmed === true) fields.confirmed = true;
-      const it = await updateItem(db, project, item, fields, actor);
+      const it = await updateItem(db, project, item, fields, actor, { client: await client() });
       const progress = checkProgress(it);
       // The hint only when the title was sent now – closing an item with an old long title needs no lecture.
       return `${it.ref} ${M.updated} (${it.status}${progress ? `, ${progress}` : ""}): ${it.title}${"title" in fields ? titleHint(it, M) : ""}${"body" in fields ? bodyHint(it, M) : ""}${"source" in fields ? sourceHint(it, M) : ""}${sessionHint(item, args, M)}`;
@@ -754,7 +755,7 @@ async function callTool(name, args, db, actor, lang, origin = "") {
     case "cotrack_convert": {
       const { project, ref } = await projectAndRef(db, args, M);
       const item = await getItemByRef(db, project.slug, ref);
-      const r = await convertItem(db, project, item, optional(args, ["kind", "owner", "session"]), actor);
+      const r = await convertItem(db, project, item, optional(args, ["kind", "owner", "session"]), actor, { client: await client() });
       return `${r.from.ref} → ${r.to.ref}: ${r.to.title}${sessionHint(item, args, M)}`;
     }
     case "cotrack_footer": {
@@ -804,7 +805,8 @@ function describeChange(e) {
 
 /* ---------------------------------------------------------- JSON-RPC */
 
-async function handleMessage(msg, db, actor, lang, origin = "") {
+// conn: { clientId (the OAuth client of the token, null for the static tokens), client (its origin, see clientOf) }.
+async function handleMessage(msg, db, actor, lang, origin = "", conn = { clientId: null, client: async () => ({}) }) {
   const { id, method, params = {} } = msg || {};
   const isNotification = id === undefined || id === null;
   const reply = (result) => ({ jsonrpc: "2.0", id, result });
@@ -815,6 +817,8 @@ async function handleMessage(msg, db, actor, lang, origin = "") {
 
   switch (method) {
     case "initialize": {
+      // The client names itself only here; /mcp keeps no session, so it is kept at the OAuth client for later calls (D47).
+      if (conn.clientId) await saveClientInfo(db, conn.clientId, params.clientInfo);
       const asked = params.protocolVersion;
       return reply({
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
@@ -829,7 +833,7 @@ async function handleMessage(msg, db, actor, lang, origin = "") {
       return reply({ tools: TOOLS[lang] });
     case "tools/call": {
       try {
-        const text = await callTool(params.name, params.arguments || {}, db, actor, lang, origin);
+        const text = await callTool(params.name, params.arguments || {}, db, actor, lang, origin, conn.client);
         return reply({ content: [{ type: "text", text }] });
       } catch (err) {
         // Tool errors go back to the AI as readable text so it can correct itself.
@@ -861,7 +865,9 @@ export async function handleMcp(request, env, url) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const header = (request.headers.get("authorization") || "").match(/^Bearer\s+(\S+)\s*$/i);
   const token = header ? header[1] : null;
-  const actor = token ? (await tokenActor(token, env)) || (await oauthActor(env.DB, token)) : null;
+  const staticActor = token ? await tokenActor(token, env) : null;
+  const oauth = token && !staticActor ? await oauthAuth(env.DB, token) : null;
+  const actor = staticActor || oauth?.actor || null;
   if (!actor) {
     return rpcResponse({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Unauthorized" } }, 401, {
       "www-authenticate": wwwAuthenticate(url.origin, Boolean(token)),
@@ -876,12 +882,21 @@ export async function handleMcp(request, env, url) {
     return rpcResponse({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400);
   }
   const lang = await serverLang(env.DB);
+  const conn = { clientId: oauth?.clientId ?? null, client: clientOf(env.DB, oauth?.clientId ?? null) };
   if (Array.isArray(body)) {
-    const answers = (await Promise.all(body.map((m) => handleMessage(m, env.DB, actor, lang, url.origin)))).filter(Boolean);
+    const answers = (await Promise.all(body.map((m) => handleMessage(m, env.DB, actor, lang, url.origin, conn)))).filter(Boolean);
     return answers.length ? rpcResponse(answers) : new Response(null, { status: 202, headers: CORS });
   }
-  const answer = await handleMessage(body, env.DB, actor, lang, url.origin);
+  const answer = await handleMessage(body, env.DB, actor, lang, url.origin, conn);
   return answer ? rpcResponse(answer) : new Response(null, { status: 202, headers: CORS });
+}
+
+// Where this request's changes come from (decision D47), read once and only when a tool writes: for an OAuth token what its
+// client said about itself (clientInfo from initialize, client_name from the registration); {} when nothing is known –
+// the static tokens, or a client that named nothing – which the event records as "unknown". Never guessed (no User-Agent).
+function clientOf(db, clientId) {
+  let found;
+  return () => (found ??= clientId ? clientOrigin(db, clientId).then((c) => c || {}) : Promise.resolve({}));
 }
 
 // The instance language (setting `language`); a failing read must not take the MCP server down, so German then.

@@ -124,19 +124,81 @@ export async function handleOAuth(request, env, url) {
   }
 }
 
-/** Actor for an OAuth access token on /mcp, or null. Never throws (e.g. before migration 0005 is applied). */
-export async function oauthActor(db, token) {
+/**
+ * An OAuth access token on /mcp: { actor, clientId } – the client it was issued to tells where a change came from (D47) –
+ * or null. Never throws (e.g. before migration 0005 is applied).
+ */
+export async function oauthAuth(db, token) {
   if (!token || !token.startsWith("cto_")) return null;
   try {
     const row = await db
-      .prepare("SELECT actor, expires_at FROM oauth_tokens WHERE hash = ? AND kind = 'access'")
+      .prepare("SELECT actor, client_id, expires_at FROM oauth_tokens WHERE hash = ? AND kind = 'access'")
       .bind(await sha256hex(token))
       .first();
-    return row && row.expires_at > nowSec() ? row.actor : null;
+    return row && row.expires_at > nowSec() ? { actor: row.actor, clientId: row.client_id } : null;
   } catch (err) {
     console.error(err);
     return null;
   }
+}
+
+/** Actor for an OAuth access token on /mcp, or null. */
+export async function oauthActor(db, token) {
+  return (await oauthAuth(db, token))?.actor ?? null;
+}
+
+/*
+ * Where a change came from (decision D47). MCP clients name themselves ("clientInfo": {name, version}) only in the initialize
+ * request; /mcp is stateless, so a later tools/call does not carry it. saveClientInfo keeps the latest one at the OAuth client
+ * the token belongs to (migration 0013), clientOrigin reads it back together with the client_name of the registration.
+ * Both are what the client said about itself – nothing is inferred (no User-Agent or the like). Neither ever throws: the
+ * origin is a note, a failure must not stop the request.
+ */
+const CLIENT_INFO_MAX = { name: 100, version: 50 };
+const cleanInfo = (v, max) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max) : "");
+
+/** The clientInfo of an initialize request, trimmed: { name, version? } or null when it names nothing. */
+export function normClientInfo(info) {
+  if (!info || typeof info !== "object" || Array.isArray(info)) return null;
+  const name = cleanInfo(info.name, CLIENT_INFO_MAX.name);
+  if (!name) return null;
+  const version = cleanInfo(info.version, CLIENT_INFO_MAX.version);
+  return { name, ...(version ? { version } : {}) };
+}
+
+/** Stores the clientInfo at the client (only when it changed, so repeated initialize requests do not write). */
+export async function saveClientInfo(db, clientId, info) {
+  const clean = normClientInfo(info);
+  if (!clientId || !clean) return;
+  const value = JSON.stringify(clean);
+  try {
+    await db.prepare("UPDATE oauth_clients SET client_info = ? WHERE client_id = ? AND client_info IS NOT ?").bind(value, clientId, value).run();
+  } catch (err) {
+    console.error(err); // e.g. before migration 0013 – then only client_name is known
+  }
+}
+
+/** { name?, version?, app? } of an OAuth client: name/version from its clientInfo, app = the client_name it registered. null when neither is known. */
+export async function clientOrigin(db, clientId) {
+  if (!clientId) return null;
+  let row = null;
+  try {
+    row = await db.prepare("SELECT client_name, client_info FROM oauth_clients WHERE client_id = ?").bind(clientId).first();
+  } catch {
+    try {
+      row = await db.prepare("SELECT client_name FROM oauth_clients WHERE client_id = ?").bind(clientId).first(); // before migration 0013
+    } catch (err) {
+      console.error(err);
+    }
+  }
+  if (!row) return null;
+  let info = null;
+  try {
+    info = row.client_info ? normClientInfo(JSON.parse(row.client_info)) : null;
+  } catch {}
+  const app = cleanInfo(row.client_name, CLIENT_INFO_MAX.name);
+  if (!info && !app) return null;
+  return { ...(info || {}), ...(app ? { app } : {}) };
 }
 
 /** WWW-Authenticate header for a 401 on /mcp: tells the client where to start the OAuth flow. */
