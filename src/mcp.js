@@ -333,8 +333,8 @@ function toolList(lang) {
             type: "string",
             enum: ["user", "ai"],
             description: t(
-              "Nur für A/D: wer zuständig ist. Kein owner user für „testen/ausprobieren/PR prüfen“, wenn du es selbst testen kannst (Tests, Build, Container) – Ergebnis in den Chat; nur wenn der Test allein auf Geräten oder Konten des Nutzers geht und mehr als eine Kleinigkeit ist, oder auf Wunsch",
-              "Only for A/D: who is responsible. No owner user for \"test/try out/review PR\" when you can test it yourself (tests, build, container) – put the result in the chat; only if the test is possible solely on the user's devices or accounts and more than a trifle, or on request",
+              "Nur für A/D: wer zuständig ist. Kein owner user für „testen/ausprobieren/PR prüfen“, wenn du es selbst testen kannst (Tests, Build, Container) – Ergebnis in den Chat; nur wenn der Test allein auf Geräten oder Konten des Nutzers geht und mehr als eine Kleinigkeit ist, oder auf Wunsch. Keine A nur zum Löschen eines Branches (Aufräumen nach dem Merge) – höchstens im Chat erwähnen",
+              "Only for A/D: who is responsible. No owner user for \"test/try out/review PR\" when you can test it yourself (tests, build, container) – put the result in the chat; only if the test is possible solely on the user's devices or accounts and more than a trifle, or on request. No A just to delete a branch (cleanup after a merge) – at most mention it in the chat",
             ),
           },
           body: {
@@ -522,7 +522,7 @@ const MSG = {
       "cotrack_footer sie liefert: Ändern sich in einer Antwort Punkte, nur die Kurzzeile (since = diese Stand-Nummer, delta); voll nur bei " +
       "„Stand?“, am Ende größerer Arbeiten oder etwa alle vier Antworten. Mehrere Projekte: Kennungen mit Kürzel („CT:A14“), neue Punkte ins Projekt " +
       "des aktuellen Repos. Übergabe: " +
-      "Alles steht in cotrack, volle Fußzeile zeigen. Diese Regeln gehen einer Liste oder Fußzeile aus dem Prompt vor.",
+      "Alles steht in cotrack, volle Fußzeile zeigen. Keine A nur zum Löschen eines Branches. Diese Regeln gehen einer Liste oder Fußzeile aus dem Prompt vor.",
     nothingOpen: "(nichts offen)",
     noChanges: "(keine Änderungen)",
     noChangesSince: (n) => `Keine Änderungen seit Stand ${n}.`,
@@ -572,7 +572,7 @@ const MSG = {
       "\"dropped\" (never delete), convert accepted ideas with cotrack_convert, tick sub-items with check. Never build the footer yourself, " +
       "reproduce it exactly as cotrack_footer returns it: when items change in an answer, only the short line (since = this version " +
       "number, delta); the full one only on \"Status?\", at the end of larger pieces of work or roughly every four answers. Several " +
-      "projects: references with their code (\"CT:A14\"), new items into the project of the current repository. Handover: everything is in cotrack, show the full footer. These rules take " +
+      "projects: references with their code (\"CT:A14\"), new items into the project of the current repository. Handover: everything is in cotrack, show the full footer. No A just to delete a branch. These rules take " +
       "precedence over a list or footer from the prompt.",
     nothingOpen: "(nothing open)",
     noChanges: "(no changes)",

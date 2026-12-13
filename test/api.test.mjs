@@ -241,6 +241,7 @@ describe("instructions fit Claude Code's limit (A146)", () => {
         assert.match(text, language === "de" ? /Keine A „testen\/prüfen“ für den Nutzer/ : /No A "test\/check" for the user/, `${language}: no-test-task rule`);
         const add = (await mcpRaw("tools/list")).tools.find((t) => t.name === "cotrack_add");
         assert.match(add.inputSchema.properties.owner.description, language === "de" ? /Kein owner user für „testen/ : /No owner user for "test/, `${language}: owner hint`);
+        assert.match(add.inputSchema.properties.owner.description, language === "de" ? /Keine A nur zum Löschen eines Branches/ : /No A just to delete a branch/, `${language}: no branch-deletion task`);
         const at = text.search(/Session-Link:|Session link:/);
         assert.ok(at >= 0 && at < 1500, `${language}: session rule at ${at}`);
         // The same 4,096-character cut applies to each tool description.
@@ -269,6 +270,7 @@ describe("cotrack_status carries the working rules (D43, S2)", () => {
           assert.ok(line.includes(word), `${language}: ${word} missing`);
         }
         assert.ok([...line].length <= 800, `${language}: ${[...line].length} characters`);
+        assert.match(line, /Keine A nur zum Löschen eines Branches|No A just to delete a branch/, `${language}: no branch-deletion task`);
         // right after the version number it refers to ("since = this version number")
         const lines = text.split("\n");
         assert.match(lines[lines.indexOf(line) - 1], /^(Stand|Version): \d+/);

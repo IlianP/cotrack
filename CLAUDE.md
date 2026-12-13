@@ -66,7 +66,8 @@
   when the AI adds, closes or shows the footer goes into that line (both languages), not back into the prompt.
 - No test tasks for trifles (methodology v2.18): the AI does not add an A for the user to test/try out/review what it can test
   itself – the result goes into the chat. The rule lives in `INSTRUCTIONS` and the `owner` description of `cotrack_add`
-  (`src/mcp.js`, test in `test/api.test.mjs`); first step of A89/A94/A95/D44.
+  (`src/mcp.js`, test in `test/api.test.mjs`); first step of A89/A94/A95/D44. Likewise no A that only deletes a branch
+  (the user's decision, CT:A165): stale branches do no harm here – the rule sits in the `owner` description and the rules line.
 - Short titles (decision D23, methodology v2.11): at most 80 characters (`TITLE_TARGET`), details in the body. No hard limit:
   the MCP answer of `cotrack_add`/`cotrack_update` carries a note from `TITLE_HINT_AT` (100) on (`titleHint` in `src/mcp.js`),
   the edit dialog counts from 80 on, and text lists mark items with a description with 📝 (`hasDetails` in `src/worker.js`).
