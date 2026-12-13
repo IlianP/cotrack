@@ -303,6 +303,32 @@ describe("web app", { skip }, () => {
     await ctx.close();
   });
 
+  it("history: changes from two clients within minutes stay two rows, each with its origin (D47)", async () => {
+    const ref = await byAi({ title: "Zwei Clients" });
+    await api(`/projects/${p}/items/${ref}`, { method: "PATCH", token: AI, body: { title: "Zwei Clients, geändert" } });
+    await api(`/projects/${p}/items/${ref}`, { method: "PATCH", token: AI, body: { status: "doing" } });
+    // newest first: status and title by ChatGPT, the creation by Claude Code – all by the AI within five minutes
+    const clients = [{ name: "openai-mcp", app: "ChatGPT" }, { name: "openai-mcp", app: "ChatGPT" }, { name: "claude-code", version: "2.1.0" }];
+    const { page, ctx, errors } = await open(p);
+    await page.route((url) => url.pathname.endsWith(`/items/${ref}/events`), async (route) => {
+      try {
+        const res = await route.fetch();
+        const body = await res.json();
+        body.events.forEach((e, i) => { if (clients[i]) e.data = { ...(e.data || {}), client: clients[i] }; });
+        await route.fulfill({ response: res, json: body });
+      } catch {}
+    });
+    await page.goto(`${BASE}/?t=${Math.random()}#${p}/${ref}`);
+    await page.waitForSelector("dialog[open] .ihist");
+    await page.click("dialog[open] .ihist summary");
+    await page.waitForSelector("dialog[open] .ihist-tab");
+    const rows = await page.$$eval("dialog[open] .ihist-tab tr", (trs) => trs.map((tr) =>
+      [tr.querySelector("td.a").textContent, tr.querySelector("td.s .via")?.textContent ?? null]));
+    assert.deepEqual(rows, [["Status: in Arbeit, Titel", "über ChatGPT"], ["angelegt", "über Claude Code"]]);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   it("reloads by itself when a newer version is live and nothing is open", async () => {
     let fake = null; // the API starts naming another version once the page is up
     const { page, ctx } = await open(p, { apiHeader: () => fake });

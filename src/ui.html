@@ -3099,7 +3099,8 @@ function itemHistBefore(events) {
   }
   return before;
 }
-// events newest first → rows { at (earliest of the group), newest, actor, session (the newest one named in the group), text }
+// events newest first → rows { at (earliest of the group), newest, actor, session (the newest one named in the group),
+// client (the origin, D47 – the same for the whole group), text }
 // body: the item's description now – a tick is logged by its step text only, so steps whose text occurs more than once
 // cannot be told apart and are counted as logged instead of netted.
 function itemHistRows(events, body) {
@@ -3109,11 +3110,12 @@ function itemHistRows(events, body) {
   const groups = [];
   for (const e of events) {
     const last = groups[groups.length - 1];
-    let g = last && last.actor === e.actor && Date.parse(last.newest) - Date.parse(e.at) <= ITEM_HIST_GROUP_MS ? last : null;
-    if (!g) groups.push(g = { newest: e.at, actor: e.actor, events: [] });
+    // Changes from different clients (D47) stay rows of their own, so each keeps its origin.
+    const via = clientLabel(e.data?.client);
+    let g = last && last.actor === e.actor && last.via === via && Date.parse(last.newest) - Date.parse(e.at) <= ITEM_HIST_GROUP_MS ? last : null;
+    if (!g) groups.push(g = { newest: e.at, actor: e.actor, via, client: via ? e.data.client : null, events: [] });
     g.at = e.at;
     if (!g.session && e.data?.session) g.session = e.data.session;
-    if (!g.client && clientLabel(e.data?.client)) g.client = e.data.client;
     g.events.push(e);
   }
   return groups.map((g) => itemHistRow(g, before, twins)).filter(Boolean);
