@@ -14,7 +14,10 @@ A separate cotrack instance with invented data, for showing the app without touc
   transaction; the guard below stops it on any other database): the demo projects from `demo/data.mjs` (same data as
   `demo/seed.mjs`), the copied projects from a snapshot – tables `demo_snap_projects|items|counters|events`, taken once
   before the first guest change or the first reset (`ensureSnapshot`). To take a new snapshot (e.g. after copying a project
-  in again), drop these four tables; the next guest change or reset takes it afresh. A reset turns the demo back in time,
+  in again), drop these four tables; the next guest change or reset takes it afresh. A column added by a later migration
+  is not in the snapshot, so the reset leaves it empty: to keep values (e.g. `labels`, migration 0014, A172), add the column
+  to `demo_snap_items` (`ALTER TABLE … ADD COLUMN`) and fill it there and in `items` – the reset copies every column both
+  tables share (`snapColumns`). A reset turns the demo back in time,
   so references created by guests are handed out again afterwards. Test it locally with
   `npx wrangler dev --env demo --test-scheduled` and `curl "http://localhost:8787/__scheduled?cron=41+2+*+*+*"`.
 - Content: four invented projects in German (`demo/data.mjs`) and the same four in English (`demo/data.en.mjs`, slugs
