@@ -914,6 +914,7 @@ describe("web app", { skip }, () => {
     await page.click("#labelBtn");
     await page.waitForSelector("#labelPop:not([hidden]) [role=menuitemcheckbox]");
     assert.deepEqual(await page.$$eval("#labelPop [role=menuitemcheckbox]", (els) => els.map((e) => e.textContent)), ["#megaminer2", "#starworlds2"]);
+    assert.equal(await page.$eval("#labelPop", (p) => [...p.childNodes].some((n) => n.nodeType === 3)), false, "no stray text (a null shown as \"null\")");
     await page.click('#labelPop [role=menuitemcheckbox]:has-text("#megaminer")');
     assert.deepEqual(await refsShown(page), [mm, both].sort(), "one label: only its items");
     assert.equal(await page.textContent("#labelBtn"), "#megaminer");
@@ -922,6 +923,11 @@ describe("web app", { skip }, () => {
     assert.equal(await page.textContent("#labelBtn"), "# 2");
     await page.click("#labelPop .lp-clear");
     assert.deepEqual(await refsShown(page), [mm, sw, both, plain].sort());
+    await page.click('#labelPop [role=menuitemcheckbox]:has-text("#megaminer")');
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(() => document.querySelector("#labelPop").hidden), true, "Escape closes the menu after a click in it");
+    await page.click("#labelBtn");
+    await page.click("#labelPop .lp-clear");
     await page.keyboard.press("Escape");
     // a label on a card: only that label
     await page.click(`li.item:has(.ref:text-is("${sw}")) .pill.lbl`);
@@ -947,6 +953,24 @@ describe("web app", { skip }, () => {
     await ctx.close();
   });
 
+  it("labels: Next shows only the filtered label's items, and counts the AI's open items of it alone", async () => {
+    const slug = await freshProject("ui-lblnext");
+    const add = (title, owner, labels) => api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", owner, title, labels } });
+    await add("Mein Spiel", "user", "spiel"); await add("Meine Grafik", "user", "grafik");
+    await add("KI Spiel", "ai", "spiel"); await add("KI Grafik eins", "ai", "grafik"); await add("KI Grafik zwei", "ai", "grafik");
+    const { page, ctx, errors } = await open(slug, { storage: { "cotrack.filters": JSON.stringify({ [slug]: { view: "open", owner: "", kind: "", labels: ["spiel"] } }) } });
+    await page.waitForSelector("li.item");
+    await page.click('[data-mode="next"]');
+    await page.waitForSelector("#next .nx-head");
+    const text = await page.textContent("#next");
+    assert.match(text, /Mein Spiel/);
+    assert.doesNotMatch(text, /Meine Grafik/, "the other label's item is not in the queue");
+    assert.match(text, /KI: 1 offen/, "the AI's count follows the filter");
+    assert.equal(await page.textContent("#next .nx-lbl"), "#spiel ×");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   it("labels in the edit dialog: part of a name suggests the label, a new one is created, saving keeps them", async () => {
     const slug = await freshProject("ui-lbledit");
     await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", title: "Schon da", labels: "megaminer, starworlds" } });
@@ -959,6 +983,7 @@ describe("web app", { skip }, () => {
     const options = () => page.$$eval("#lbList [role=option]", (els) => els.map((e) => e.querySelector(".psel-name").textContent));
     await page.fill(input, "Miner");
     assert.deepEqual(await options(), ["#megaminer", "Neues Label: #miner"], "part of the name finds the label; a new one is offered last");
+    assert.ok(await page.$$eval("#lbList .psel-name", (els) => els.every((e) => e.scrollWidth <= e.clientWidth)), "the suggestions are not cut in the half-wide field");
     await page.keyboard.press("Enter");
     await page.fill(input, "Grafik");
     assert.deepEqual(await options(), ["Neues Label: #grafik"]);

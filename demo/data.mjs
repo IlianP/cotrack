@@ -1,7 +1,7 @@
 /**
  * Demo data for a cotrack instance: four invented projects (German content) with a history of several weeks – changes by
  * you and the AI, dependencies (also across projects and one deliberate cycle), sub-items, effort and benefit (estimated
- * and confirmed), converted ideas, items shown in two projects, due dates, blocked and reopened items.
+ * and confirmed), converted ideas, items shown in two projects, due dates, labels (the concert), blocked and reopened items.
  *
  * Used by demo/seed.mjs (SQL file for wrangler, `node demo/seed.mjs > /tmp/demo-seed.sql`) and by the demo worker's nightly
  * reset (`resetDemo` in src/worker.js, decision for an open demo: A114). Pure module: no Node APIs, so the Worker can bundle it.
@@ -207,41 +207,41 @@ project("adventskonzert", { name: "Adventskonzert Musikverein", code: "AK", crea
   it("A1", "ai@26 20:07", { title: "Termin und Ablauf mit dem Pfarrbüro abstimmen", short: "Pfarrbüro", owner: "user", effort: "S",
     benefit: "high", waiting_on: "D1" },
     ["user@20 10:15", { status: "done", source: "E-Mail Pfarrbüro vom 31.10." }]),
-  it("A2", "ai@25 18:00", { title: "Probenplan bis zum Konzert erstellen", short: "Probenplan", owner: "ai", effort: "S", benefit: "high" },
+  it("A2", "ai@25 18:00", { labels: "musik", title: "Probenplan bis zum Konzert erstellen", short: "Probenplan", owner: "ai", effort: "S", benefit: "high" },
     ["ai@25 18:40", { status: "done", source: "Probenplan.pdf" }]),
-  it("A3", "ai@21 19:30", { title: "Programmentwurf: Stücke, Reihenfolge, Moderation", short: "Programmentwurf", owner: "ai",
+  it("A3", "ai@21 19:30", { labels: "musik", title: "Programmentwurf: Stücke, Reihenfolge, Moderation", short: "Programmentwurf", owner: "ai",
     effort: "M", benefit: "high" },
     ["ai@17 20:00", { status: "doing" }],
     ["ai@12 21:15", { status: "done", source: "Programm_v2.pdf" }]),
-  it("I2", "user@15 22:10", { title: "Konzert auf Instagram ankündigen", short: "Instagram" }),
+  it("I2", "user@15 22:10", { labels: "werbung", title: "Konzert auf Instagram ankündigen", short: "Instagram" }),
   it("I3", "ai@14 09:00", { title: "Livestream für Angehörige, die nicht kommen können", short: "Livestream", effort: "M", benefit: "low" }),
-  it("I1", "user@18 21:00", { title: "Kinderchor der Grundschule als Gast einladen", short: "Kinderchor" },
+  it("I1", "user@18 21:00", { labels: "musik", title: "Kinderchor der Grundschule als Gast einladen", short: "Kinderchor" },
     ["user@11 19:00", { status: "dropped", body: "Zu kurzfristig – fürs Frühjahrskonzert merken." }]),
-  it("W1", "ai@20 08:30", { title: "Kirche ist nur auf etwa 14 °C beheizt", short: "Kälte",
+  it("W1", "ai@20 08:30", { labels: "vor-ort", title: "Kirche ist nur auf etwa 14 °C beheizt", short: "Kälte",
     body: "Folge: Publikum friert, Instrumente verstimmen sich.\nGegenmaßnahme: Hinweis auf Plakat („warm anziehen“), Stimmpause einplanen." }),
-  it("W2", "ai@16 19:10", { title: "Zwei Hornisten sind im Dezember im Urlaub", short: "Hornisten",
+  it("W2", "ai@16 19:10", { labels: "musik", title: "Zwei Hornisten sind im Dezember im Urlaub", short: "Hornisten",
     body: "Folge: Stücke 3 und 7 ohne Hornsatz.\nGegenmaßnahme: Aushilfe aus dem Nachbarverein fragen." },
     ["user@6 21:00", { status: "done", body: "Aushilfe aus dem Musikverein Grünau hat zugesagt." }]),
-  it("D3", "ai@12 21:20", { title: "Programmfolge freigeben", short: "Programm freigeben", waiting_on: "A3", source: "Programm_v2.pdf",
+  it("D3", "ai@12 21:20", { labels: "musik", title: "Programmfolge freigeben", short: "Programm freigeben", waiting_on: "A3", source: "Programm_v2.pdf",
     body: "Entwurf: 9 Stücke, 75 Minuten, Pause nach Stück 5.\nOffen: Zugabe „Feliz Navidad“ oder „Stille Nacht“ mit Publikum?" }),
-  it("A4", "ai@12 21:25", { title: "Plakat und Flyer gestalten", short: "Plakat", owner: "ai", effort: "M", benefit: "high",
+  it("A4", "ai@12 21:25", { labels: "werbung", title: "Plakat und Flyer gestalten", short: "Plakat", owner: "ai", effort: "M", benefit: "high",
     waiting_on: "D3", due: due(1) }),
-  it("A5", "ai@12 21:30", { title: "Flyer (200) und Plakate (30) drucken lassen", short: "Druck", owner: "user", effort: "S",
+  it("A5", "ai@12 21:30", { labels: "werbung", title: "Flyer (200) und Plakate (30) drucken lassen", short: "Druck", owner: "user", effort: "S",
     benefit: "high", waiting_on: "A4", due: due(6) }),
-  it("A6", "ai@11 08:15", { title: "Pressemitteilung für die Lokalzeitung", short: "Pressemitteilung", owner: "ai", effort: "S",
+  it("A6", "ai@11 08:15", { labels: "werbung", title: "Pressemitteilung für die Lokalzeitung", short: "Pressemitteilung", owner: "ai", effort: "S",
     benefit: "medium", waiting_on: "D3", due: due(9) }),
-  it("A7", "ai@10 20:00", { title: "Helfer einteilen: Einlass, Garderobe, Glühwein, Abbau", short: "Helfer", owner: "user",
+  it("A7", "ai@10 20:00", { labels: "vor-ort", title: "Helfer einteilen: Einlass, Garderobe, Glühwein, Abbau", short: "Helfer", owner: "user",
     effort: "M", benefit: "high",
     body: "Liste im Vereinschat, je Station zwei Personen.\n- [ ] Einlass und Programmhefte\n- [ ] Garderobe\n- [ ] Glühweinstand\n- [ ] Spendenkörbe\n- [ ] Abbau" },
     ["user@9 19:30", { status: "doing" }],
     ["user@8 21:10", { check: [1] }],
     ["user@6 20:45", { check: [2] }],
     ["user@1 19:20", { check: [4] }]),
-  it("A8", "ai@9 18:00", { title: "Glühweinstand: Menge und Einkauf planen", short: "Glühwein", owner: "user", effort: "S",
+  it("A8", "ai@9 18:00", { labels: "vor-ort", title: "Glühweinstand: Menge und Einkauf planen", short: "Glühwein", owner: "user", effort: "S",
     benefit: "medium", waiting_on: "A9" }),
   it("A9", "ai@9 18:05", { title: "Budget aufstellen: Druck, Glühwein, Deko", short: "Budget", owner: "ai", effort: "S", benefit: "high",
     waiting_on: "A8" }),
-  it("A10", "ai@8 19:00", { title: "Notenständer und Licht von der Musikschule leihen", short: "Leihen", owner: "user", effort: "S",
+  it("A10", "ai@8 19:00", { labels: "vor-ort", title: "Notenständer und Licht von der Musikschule leihen", short: "Leihen", owner: "user", effort: "S",
     benefit: "medium", due: due(20) }),
   it("A11", "ai@8 19:05", { title: "Konzert bei der GEMA anmelden", short: "GEMA", owner: "user", effort: "S", benefit: "high",
     due: due(-2) },
@@ -252,8 +252,9 @@ project("adventskonzert", { name: "Adventskonzert Musikverein", code: "AK", crea
   later("A12",
     ["ai@2 10:00", { status: "done", body: "Stand: drei Beiträge mit Text und Bild im Ordner „Social Media“, Posting ab 29.11." }]),
   it("A13", "ai@4 21:00", { title: "Generalprobe in der Kirche organisieren", short: "Generalprobe", owner: "user", effort: "S",
-    benefit: "high", waiting_on: "A10,A1" }),
-  it("I4", "ai@3 19:40", { title: "Spendenbox mit QR-Code für Kartenzahlung", short: "QR-Spende", effort: "XS", benefit: "medium" }),
+    benefit: "high", waiting_on: "A10,A1" },
+    ["ai@4 21:02", { labels: "musik" }]),
+  it("I4", "ai@3 19:40", { labels: "vor-ort", title: "Spendenbox mit QR-Code für Kartenzahlung", short: "QR-Spende", effort: "XS", benefit: "medium" }),
 );
 
 project("workshop", { name: "Workshop „KI im Büro“", code: "WS", created: "user@18 10:00" },
@@ -323,18 +324,19 @@ function createItem(p, ref, f, actor, t, sizedBy = null) {
     owner: "owner" in f ? f.owner : (k.default_owner ?? (k.actionable ? actor : null)), status: "open",
     waiting_on: f.waiting_on ?? null, source: f.source ?? null, due: f.due ?? null, converted_to: null,
     created_by: actor, updated_by: actor, created_at: iso(t), updated_at: iso(t), closed_at: null,
-    effort: null, benefit: null, sized_by: null, also_in: null,
+    effort: null, benefit: null, sized_by: null, also_in: null, labels: null,
   };
   if (f.effort || f.benefit) {
     if (!SIZED.includes(kind)) throw new Error(`${p.slug}:${ref}: effort/benefit only for A and I`);
     Object.assign(row, { effort: f.effort ?? null, benefit: f.benefit ?? null, sized_by: sizedBy || (f.confirmed === true ? "user" : actor) });
   }
   if (f.also_in) row.also_in = f.also_in;
+  if (f.labels) row.labels = f.labels;
   if (kind === "A" && row.body && row.body.split("\n").filter((l) => CHECK_LINE_RE.test(l)).length > 8) throw new Error(`${ref}: too many checks`);
   items.set(key(p.slug, ref), row);
   event(p, ref, "created", actor, { title: row.title, owner: row.owner, status: row.status,
     ...(row.sized_by ? { effort: row.effort, benefit: row.benefit, sized_by: row.sized_by } : {}),
-    ...(row.also_in ? { also_in: row.also_in } : {}) }, t);
+    ...(row.also_in ? { also_in: row.also_in } : {}), ...(row.labels ? { labels: row.labels } : {}) }, t);
   return row;
 }
 
@@ -346,7 +348,7 @@ function updateItem(p, item, input, actor, t) {
     ticks = applyChecks(item, input.check);
     set("body", ticks.body);
   }
-  for (const col of ["title", "short", "body", "owner", "waiting_on", "also_in", "source", "due"]) if (col in input) set(col, input[col] || null);
+  for (const col of ["title", "short", "body", "owner", "waiting_on", "also_in", "labels", "source", "due"]) if (col in input) set(col, input[col] || null);
   if ("effort" in input || "benefit" in input) {
     const effort = "effort" in input ? input.effort || null : item.effort;
     const benefit = "benefit" in input ? input.benefit || null : item.benefit;
@@ -396,7 +398,7 @@ function convertItem(p, src, input, actor, t) {
   const { ref, kind, ...over } = input;
   const target = createItem(p, ref, {
     title: over.title ?? src.title, short: over.short ?? src.short, body: over.body ?? src.body, source: src.source,
-    waiting_on: src.waiting_on, also_in: src.also_in,
+    waiting_on: src.waiting_on, also_in: src.also_in, labels: src.labels,
     ...(SIZED.includes(kind) ? { effort: over.effort ?? src.effort, benefit: over.benefit ?? src.benefit } : {}),
     ...("owner" in over ? { owner: over.owner } : {}),
   }, actor, t, src.sized_by);

@@ -1,4 +1,4 @@
-# Benutzerdefinierter Prompt (Claude & ChatGPT) – Methodik v2.19 (Prompt-Text zuletzt geändert am 7.12.2026)
+# Benutzerdefinierter Prompt (Claude & ChatGPT) – Methodik v2.20 (Prompt-Text zuletzt geändert am 7.12.2026)
 
 [English](PROMPT.en.md) · **Deutsch**
 
@@ -81,6 +81,7 @@ Ob du nach einer neuen Version etwas tun musst, steht in der letzten Spalte.
 
 | Version | Was ist neu | Neu einspielen? |
 |---|---|---|
+| v2.20 (16.12.2026) | **Labels:** Punkte können Labels für Teilbereiche eines Projekts tragen (z. B. ein Spiel im Projekt „games“). Steht `label:` in der `COTRACK.md`, filtert die KI danach und setzt das Label an neuen Punkten. Die Regel steht in der Anweisung des MCP-Servers und in der Zeile „Regeln:“ von `cotrack_status`. | Nein – Prompt unverändert |
 | v2.19 (7.12.2026) | **Kürzerer cotrack-Zusatz:** Teil 2 enthält nur noch Projekt-Zuordnung, Start mit `cotrack_status` und Rückfall (rund 850 statt 1.650 Zeichen). Die Arbeitsregeln (anlegen, abschließen, verwerfen, Fußzeile, Übergabe, mehrere Projekte) liefert cotrack in der Antwort von `cotrack_status` – in jedem Programm, auch ChatGPT. Teil 1 unverändert. | Lohnt sich, nicht nötig: nur Teil 2 ersetzen (der alte wirkt weiter, ist nur länger) |
 | v2.18 (2.12.2026) | **Keine Test-Aufgaben für Kleinigkeiten:** Die KI meldet eigene Testergebnisse im Chat, statt eine A für dich anzulegen. Die Regel steht in der Anweisung des MCP-Servers und in der Werkzeugbeschreibung. | Nein – Prompt unverändert |
 | v2.17 (22.11.2026) | Der Satz „Alte T-Kennungen aus v1 bleiben gültig.“ am Ende von Teil 1 entfällt – T gibt es nicht mehr. | Lohnt sich, nicht nötig: den Satz einfach löschen |

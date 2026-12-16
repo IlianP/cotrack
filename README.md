@@ -100,11 +100,17 @@ Everything cotrack does – from sub-items, due dates and undo to statistics and
   `L` (≤ 1 day) · `XL`, benefit low · medium · high. The AI estimates both when it adds an item (shown dashed / with "?" until you
   confirm or change them with one tap); decisions inherit the benefit of what waits for them. Next sorts by them, and the
   statistics have a tab of their own.
-- **Projects** – one per GitHub repository (or anything else), plus a cross-project view. Each has a unique slug and an
-  optional 2–4 character **code** you choose (e.g. `CT`), used for qualified references like `CT:A14` when one
-  conversation spans several projects.
+- **Projects** – one per GitHub repository (or anything else; a project can also cover up to ten repositories), plus a
+  cross-project view. Each has a unique slug and an optional 2–4 character **code** you choose (e.g. `CT`), used for
+  qualified references like `CT:A14` when one conversation spans several projects.
 - **Repository link** – a `COTRACK.md` in the repo root tells AI assistants which project the repo belongs to
   ([details below](#linking-a-repository)).
+- **Labels** – free labels such as `#megaminer` on any item, for parts of a project (e.g. one game in a project "games");
+  at most five per item, lower case. A project's labels come from its items – there is no list to keep. The `#` filter next
+  to You/AI (shown only while the project has labels) picks one or several; board, Next, Chains and statistics follow it,
+  and a label on a card filters to it. The edit dialog suggests labels as you type (part of the name is enough); ✎ in the
+  filter menu renames, merges or removes a label on every item. Search and quick access find labels (`#mega` searches
+  labels only). The AI sets them with `labels` and takes a repository's label from its `COTRACK.md` (`label:`).
 - **MCP server** – works with Claude (claude.ai, Claude Code) and ChatGPT; answers are compact text to save tokens.
 - **Live** – the web app picks up changes made by you or an AI within a few seconds.
 - **A board for every screen** – the board fits on one screen and every category scrolls on its own, so the others stay in
@@ -127,7 +133,8 @@ Everything cotrack does – from sub-items, due dates and undo to statistics and
 - **Due dates** – a date on an item shows the weekday and how far away it is ("Thu, 19/11 · 2 days overdue"), amber from
   two days before, red after. The AI sets it only for real dates (`due`), never estimated.
 - **Sources as links** – up to three per item, one per line (normally one). With a GitHub repository on the project,
-  "PR #7", "#12", commit hashes and file paths in an item's source open the matching page.
+  "PR #7", "#12", commit hashes and file paths in an item's source open the matching page. With several repositories they
+  go to the first one; "name#7" or "name PR #7" opens the repository with that name.
 - **Session links** – Claude Code sends the address of its session with every change; the edit dialog links the session an
   item was last worked on (and the first one), the history every step. Chats (claude.ai, ChatGPT) do not know their address, so those items carry none.
 - **Chat footer** – the summary above, one line per group or everything in one line – your choice in the web app
@@ -226,7 +233,7 @@ from a local instance with the demo projects – after visible changes to the we
 `POST /mcp` speaks the Model Context Protocol
 (Streamable HTTP, stateless, implemented without a library in [`src/mcp.js`](src/mcp.js)). Tools: `cotrack_projects`, `cotrack_project_create`, `cotrack_project_update`,
 `cotrack_status`, `cotrack_list`, `cotrack_get`, `cotrack_add`, `cotrack_update`, `cotrack_convert`, `cotrack_footer`,
-`cotrack_changes`. There is deliberately no delete tool: the AI drops items (`status: "dropped"`), nothing is lost.
+`cotrack_labels`, `cotrack_changes`. There is deliberately no delete tool: the AI drops items (`status: "dropped"`), nothing is lost.
 
 Claude Code, for example (then `/mcp` → `cotrack` → authenticate):
 
@@ -265,7 +272,8 @@ change to cotrack.
 cd skills/en && zip -r prioflow.zip prioflow
 ```
 
-Arguments: `all` (all projects), `ideas` (straight to the idea round) or a project code. The German version is in
+Arguments: `all` (all projects), `ideas` (straight to the idea round) or a project, optionally with a label
+(`PrioFlow games megaminer`: only items with that label; with `label:` in `COTRACK.md` that one applies). The German version is in
 [`skills/de/prioflow`](skills/de/prioflow/SKILL.md). The skill needs no line in the prompt; it is not set up for ChatGPT.
 
 ## Linking a repository
@@ -283,9 +291,19 @@ instance: https://cotrack.example.workers.dev
 
 `project` (the slug) is required; `code` and `instance` are optional and informational, the server is authoritative.
 Other text is ignored and never treated as instructions. Without the file, assistants fall back to the project's `repo`
-field (`cotrack_projects` with `repo: "owner/name"`), otherwise they ask once. With several projects in one conversation,
-references are written qualified (`CT:A14`) and the footer gets one block per project.
-Details: [docs/MCP.en.md](docs/MCP.en.md), [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+field (`cotrack_projects` with `repo: "owner/name"`; a project may list several repositories), otherwise they ask once.
+With several projects in one conversation, references are written qualified (`CT:A14`) and the footer gets one block per
+project. Details: [docs/MCP.en.md](docs/MCP.en.md), [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+
+If several repositories share one project – e.g. one per game in a project `games` – each can name its part with an
+optional `label:` line. The AI then passes it as `label` to `cotrack_status`, `cotrack_list` and `cotrack_footer` (only
+items with that label) and sets it on new items:
+
+```markdown
+project: games
+code: GAM
+label: megaminer
+```
 
 ## API
 
@@ -299,21 +317,22 @@ The token decides the actor (`user` or `ai`) recorded on every change.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/projects` | list projects (with open counts) |
-| POST | `/api/projects` | create `{slug, name?, repo?, code?}` (without `code` one is suggested from the slug) |
+| POST | `/api/projects` | create `{slug, name?, repo?, code?}` (without `code` one is suggested from the slug; `repo` = one or up to 10 GitHub `owner/name`, separated by commas – the first is the main one, also on `PATCH`) |
 | PATCH | `/api/projects/:slug` | update `{name?, repo?, code?, archived?}`; `code` can be set once and never changed. `:slug` may also be the code |
 | GET | `/api/code-suggestion?slug=` | first free code for a slug (initials, then first 2–4 letters) |
-| GET | `/api/projects/:slug/items?status=open\|closed\|all&kind=&owner=&q=&format=text&lang=de\|en` | list items (`format=text`: one compact line per item, for AI assistants); includes items of other projects shown here (`also_in`, with `ext_open`/`ext_next` for links outside the list) unless `shared=0` |
-| POST | `/api/projects/:slug/items` | create `{kind, title, short?, body?, owner?, status?, waiting_on?, also_in?, source?, session?, due?, effort?, benefit?, seq?}` – `waiting_on` may name items of other projects (`"IMM:A2"`), `also_in` lists further projects that show the item (`"IMM"`); `source` = up to 3 sources, one per line; `session` = the https address of the chat or coding session the change comes from (kept as `first_session`/`last_session`, on `PATCH` and `convert` too; empty clears it); `effort` `XS\|S\|M\|L\|XL`, `benefit` `low\|medium\|high`, only for A and I; `sized_by` records who set them (`ai` = estimate); `confirmed: true` marks values the user named or confirmed in a chat |
+| GET | `/api/projects/:slug/items?status=open\|closed\|all&kind=&owner=&label=&q=&format=text&lang=de\|en` | list items (`format=text`: one compact line per item, for AI assistants); includes items of other projects shown here (`also_in`, with `ext_open`/`ext_next` for links outside the list) unless `shared=0`; `label=a,b`: only items with one of these labels; `q` searches labels too, `q=#mega` only labels |
+| POST | `/api/projects/:slug/items` | create `{kind, title, short?, body?, owner?, status?, waiting_on?, also_in?, labels?, source?, session?, due?, effort?, benefit?, seq?}` – `waiting_on` may name items of other projects (`"IMM:A2"`), `also_in` lists further projects that show the item (`"IMM"`); `labels` = up to 5 labels, a string (separated by comma, space or semicolon) or an array – stored lower case without "#", letters and digits first, then also `.` `_` `-`, at most 30 characters each; empty clears (on `PATCH` too); `source` = up to 3 sources, one per line; `session` = the https address of the chat or coding session the change comes from (kept as `first_session`/`last_session`, on `PATCH` and `convert` too; empty clears it); `effort` `XS\|S\|M\|L\|XL`, `benefit` `low\|medium\|high`, only for A and I; `sized_by` records who set them (`ai` = estimate); `confirmed: true` marks values the user named or confirmed in a chat |
 | GET / PATCH / DELETE | `/api/projects/:slug/items/:ref` | read / update / delete, e.g. `.../items/A3` or qualified `.../items/CT:A3`; `PATCH {check: 2}` / `{uncheck: "text"}` ticks a sub-item of an action (number, `"2,3"` or text) without rewriting the body; `PATCH {effort, benefit}` sets them – sending them again unchanged confirms an estimate (with the user token, `sized_by: "ai"` keeps them an estimate, used by undo); `expect: {status: "done", …}` writes only if the item still holds these values, otherwise 409 `conflict`; `undo: true` notes on the event that it puts back an earlier change (the web app's undo); when it puts back all of the item's latest change, the item's changed time and author (and a closing time) return to what they were before, noted on the event as `undo: {at, by}` |
 | POST | `/api/projects/:slug/items/:ref/restore` | bring a deleted item back under its own reference, from the snapshot in its last event (only while the deletion is its latest event) |
-| POST | `/api/projects/:slug/items/:ref/convert` | accept an idea: `{kind: "A"}` → new item, idea closed with link |
-| GET | `/api/projects/:slug/footer?format=text&since=1492&max=8&delta=1&layout=multi\|single&lang=de\|en` | chat footer (`since`: a version number, e.g. from `/version` or `cotrack_status` – or an ISO time; `layout=multi`: one line per group, `single`: one line – without `layout` the web app setting applies; `delta=1`: only `new: … · done: …`; `lang`: `new / done` or `neu / erledigt`) |
+| POST | `/api/projects/:slug/items/:ref/convert` | accept an idea: `{kind: "A"}` → new item (labels move along), idea closed with link |
+| GET / PATCH | `/api/projects/:slug/labels[/:label]` | the project's labels, taken from its items: `{labels: [{label, open, total}]}`; `PATCH …/labels/:label {to}` renames the label on every item – if `to` is already in use the two are merged, an empty `to` removes it everywhere |
+| GET | `/api/projects/:slug/footer?format=text&since=1492&max=8&delta=1&layout=multi\|single&lang=de\|en&label=` | chat footer (`since`: a version number, e.g. from `/version` or `cotrack_status` – or an ISO time; `layout=multi`: one line per group, `single`: one line – without `layout` the web app setting applies; `delta=1`: only `new: … · done: …`; `lang`: `new / done` or `neu / erledigt`; `label`: only items with that label) |
 | GET | `/api/footer?projects=CT,TEST&format=text&since=1492&delta=1&layout=` | footer for several projects, one block each (`CT ▸ …`) |
 | GET | `/api/projects/:slug/status.md?lang=de\|en` | "Open points" section for `docs/STATUS.md` |
 | GET | `/api/projects/:slug/events?after=&before=&limit=` | change log, newest first, with the item's current title (`before`: page back, `limit` ≤ 500, default 100) |
 | GET | `/api/events?after=&before=&limit=` | change log across all projects |
 | GET | `/api/projects/:slug/items/:ref/events` | one item's change log, newest first (≤ 500): `{ref, from, events}` – `from` = the items it was converted from (nearest first, `deleted: true` if removed since), whose events are included |
-| GET | `/api/stats?project=&tz=` | statistics for the web app (per day, open by category, lead times, streaks, records, ideas, waiting times, activity by weekday and hour, effort & benefit); without `project` across all projects; `tz` = the browser's `getTimezoneOffset()` |
+| GET | `/api/stats?project=&tz=&label=` | statistics for the web app (per day, open by category, lead times, streaks, records, ideas, waiting times, activity by weekday and hour, effort & benefit); without `project` across all projects; `tz` = the browser's `getTimezoneOffset()`; `label` = only items with one of these labels |
 | GET | `/api/items?owner=user&status=open&format=text` | items across all projects (as JSON with `ext_open`/`ext_next` like the project lists) |
 | GET / POST | `/api/kinds` | list / create-or-update categories |
 | GET / DELETE | `/api/oauth/connections[/:id]` | connected apps (OAuth, see [docs/MCP.en.md](docs/MCP.en.md)): `GET` lists `{connections: [{id, name, host, last_active, expires}]}`, `DELETE` ends one (`/:id`) or all; only with `TOKEN_USER` |

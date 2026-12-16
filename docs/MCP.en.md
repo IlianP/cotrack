@@ -22,16 +22,17 @@ The whole server is in [`src/mcp.js`](../src/mcp.js) (no library, easy to read).
 
 | Tool | Purpose | reads/writes |
 |---|---|---|
-| `cotrack_projects` | projects (slug, code, repository) with the number of open items; with `repo` only the project for that repository, with `archived` archived ones too | reads |
+| `cotrack_projects` | projects (slug, code, repositories) with the number of open items; with `repo` only the project for that repository (a project can have several), with `archived` archived ones too | reads |
 | `cotrack_project_create` | create a project, with your slug and code (only when you ask for it) | writes |
-| `cotrack_project_update` | rename a project, set its repository, add a code, archive or restore it (`archived`) | writes |
-| `cotrack_status` | session start: footer + open items + version number; 📝 = the item has a description; items of other projects shown here carry their code ("FIN:W3") | reads |
-| `cotrack_list` | filtered list (status, category, owner, search) | reads |
-| `cotrack_get` | one item with its description, due date, session link and the link that opens it in the web app | reads |
+| `cotrack_project_update` | rename a project, set its repositories (`repo`: up to 10 `owner/name`, comma separated, the first is the main one; replaces the whole list – also on `cotrack_project_create`), add a code, archive or restore it (`archived`) | writes |
+| `cotrack_status` | session start: footer + open items + version number; 📝 = the item has a description; `#name` = label; items of other projects shown here carry their code ("FIN:W3"); if the project has labels, a "Labels:" line names them with their number of open items; `label` = only items with that label | reads |
+| `cotrack_list` | filtered list (status, category, owner, `label`, search – `q` searches labels too, "#mega" labels only) | reads |
+| `cotrack_get` | one item with its description, labels, due date, session link and the link that opens it in the web app | reads |
 | `cotrack_add` | add a new item – short title (at most 80 characters), brief description (about five lines, details via a link in `source` – normally one source, up to 3, one per line); from 100 characters of title or 600 of description the server answers with a note; for A and I with estimated effort (`effort` XS–XL) and benefit (`benefit` low/medium/high); `due` = a real date (YYYY-MM-DD), never estimated; `session` = the address of its own session, with every change when the AI knows it (Claude Code), never guessed – also on `cotrack_update` and `cotrack_convert`; when the AI changes an item last worked on in Claude Code without `session`, the answer reminds it; the server records the origin itself (which client, e.g. "via claude.ai") – from the connection's `clientInfo` and the name of its OAuth registration, "unknown" for fixed tokens | writes |
-| `cotrack_update` | change, close (`done`), drop (`dropped`); `check`/`uncheck` ticks sub-items of an action; change `effort`/`benefit`; set or clear `due`; `also_in` = further projects where the item is shown as well (also on `cotrack_add`) | writes |
-| `cotrack_convert` | accept an idea → A or D (effort and benefit move along into an action) | writes |
-| `cotrack_footer` | only the footer; several projects (comma) = one block per project, `delta` = only "new/done" since `since` (the version number from `cotrack_status`, or an ISO time), `layout` = `multi` (one line per group) or `single`; without `layout` the web app setting applies (☰ → Chat footer → Customize); `lang` = `de` or `en` | reads |
+| `cotrack_update` | change, close (`done`), drop (`dropped`); `check`/`uncheck` ticks sub-items of an action; change `effort`/`benefit`; set or clear `due`; `also_in` = further projects where the item is shown as well; `labels` = the item's labels (replaces all, empty clears) – both also on `cotrack_add` | writes |
+| `cotrack_convert` | accept an idea → A or D (labels always move along, effort and benefit into an action) | writes |
+| `cotrack_footer` | only the footer; several projects (comma) = one block per project, `delta` = only "new/done" since `since` (the version number from `cotrack_status`, or an ISO time), `layout` = `multi` (one line per group) or `single`; without `layout` the web app setting applies (☰ → Chat footer → Customize); `lang` = `de` or `en`; `label` = only items with that label | reads |
+| `cotrack_labels` | a project's labels with the number of open items and of all items; with `from` and `to` renames a label on every item (if `to` is already in use, the two merge), with `from` and an empty `to` removes it everywhere – only when the user asks | reads; with `from` writes |
 | `cotrack_changes` | only the changes since a version number (saves tokens in follow-up sessions); including those of items shown here or linked across projects | reads |
 
 Deliberately **no deleting** by the AI – items are dropped with `status: "dropped"`, projects archived, so nothing is lost.
@@ -44,6 +45,13 @@ and `cotrack_convert` also take a **qualified reference** (`ref: "CT:A4"`); `pro
 projects as well – in `cotrack_status`, `cotrack_list` and the footer, there with its code ("FIN:W3"); in its own project
 `⇄IMM` shows that it is shared. `waiting_on` takes references of other projects (`"IMM:A2"`). While working in IMM, the AI may
 send `project: "IMM"` with `cotrack_update` for FIN:W3, as long as the item is shown there.
+
+**Labels (decision D48):** labels divide a project into parts, e.g. the games in a project "games". `labels` on
+`cotrack_add`/`cotrack_update` sets them (comma separated, at most 5, lower case, without "#"), `label` filters
+`cotrack_status`, `cotrack_list` and `cotrack_footer` (several separated by commas: items with any of them). If `COTRACK.md`
+has a `label:` line, the AI passes that label there and sets it on new items; otherwise it uses existing labels and creates
+a new one only when needed. If a label is new in the project and resembles an existing one ("mega-miner" next to
+"megaminer"), the answer says so; a brand-new label in a project that already has labels gets a note listing the existing ones.
 
 ## Language
 
@@ -73,7 +81,9 @@ To make this reliable, three layers work together:
    Claude Code loads these files by itself; that way it also works without the prompt.
 
 `COTRACK.md` in the repository root is the mapping (template in the [README](../README.md#linking-a-repository)). If it is
-missing, the project's `repo` field is the fallback.
+missing, the project's `repo` field is the fallback; it may name several repositories. If several repositories share one
+project, an optional `label:` line names the part the repository works on – the AI then sees and keeps the items with that
+label (see Labels above).
 
 ## Connecting
 

@@ -102,11 +102,18 @@ Alles, was cotrack kann – von Teilpunkten, Fälligkeiten und Rückgängig bis 
   `L` (≤ 1 Tag) · `XL`, Nutzen gering · mittel · hoch. Die KI schätzt beides beim Anlegen (gestrichelt bzw. mit „?“, bis du es mit
   einem Tipp bestätigst oder änderst); Entscheidungen erben den Nutzen der Punkte, die auf sie warten. Next sortiert danach,
   die Statistiken haben einen eigenen Reiter.
-- **Projekte** – eines pro GitHub-Repository (oder beliebig), dazu eine projektübergreifende Ansicht. Jedes hat einen
-  eindeutigen Slug und ein optionales, selbst gewähltes **Kürzel** aus 2–4 Zeichen (z. B. `CT`) für qualifizierte
-  Kennungen wie `CT:A14`, wenn eine Unterhaltung mehrere Projekte berührt.
+- **Projekte** – eines pro GitHub-Repository (oder beliebig; ein Projekt kann auch bis zu zehn Repositories umfassen), dazu
+  eine projektübergreifende Ansicht. Jedes hat einen eindeutigen Slug und ein optionales, selbst gewähltes **Kürzel** aus
+  2–4 Zeichen (z. B. `CT`) für qualifizierte Kennungen wie `CT:A14`, wenn eine Unterhaltung mehrere Projekte berührt.
 - **Repository-Zuordnung** – eine `COTRACK.md` im Repo-Root sagt KI-Assistenten, zu welchem Projekt das Repository
   gehört ([Details unten](#repository-zuordnung)).
+- **Labels** – freie Labels wie `#megaminer` an jedem Punkt, für Teilbereiche eines Projekts (z. B. ein Spiel im Projekt
+  „games“); höchstens fünf je Punkt, kleingeschrieben. Die Labels eines Projekts ergeben sich aus seinen Punkten – eine
+  Liste zu pflegen gibt es nicht. Der Filter `#` neben Du/KI (nur, solange das Projekt Labels hat) wählt eines oder
+  mehrere; Board, Next, Ketten und Statistiken folgen ihm, und ein Label auf einer Karte filtert danach. Der
+  Bearbeiten-Dialog schlägt beim Tippen Labels vor (ein Teil des Namens reicht); ✎ im Filter-Menü benennt ein Label bei
+  allen Punkten um, legt es zusammen oder entfernt es. Suche und Schnellzugriff finden Labels (`#mega` sucht nur in
+  Labels). Die KI setzt sie mit `labels` und nimmt das Label eines Repositorys aus seiner `COTRACK.md` (`label:`).
 - **MCP-Server** – funktioniert mit Claude (claude.ai, Claude Code) und ChatGPT; die Antworten sind kompakter Text, um
   Tokens zu sparen.
 - **Live** – die Web-App übernimmt Änderungen von dir oder einer KI innerhalb weniger Sekunden.
@@ -132,7 +139,8 @@ Alles, was cotrack kann – von Teilpunkten, Fälligkeiten und Rückgängig bis 
 - **Fälligkeiten** – ein Termin am Punkt zeigt Wochentag und Abstand („Do., 19.11. · 2 Tage überfällig“), gelb ab zwei
   Tagen vorher, rot danach. Die KI setzt ihn nur bei echten Terminen (`due`), nie geschätzt.
 - **Quellen als Links** – bis zu drei je Punkt, eine pro Zeile (normalerweise eine). Hat das Projekt ein GitHub-Repository,
-  öffnen „PR #7“, „#12“, Commit-Kennungen und Dateipfade in der Quelle eines Punkts die passende Seite.
+  öffnen „PR #7“, „#12“, Commit-Kennungen und Dateipfade in der Quelle eines Punkts die passende Seite. Bei mehreren
+  Repositories gilt das erste; „Name#7“ oder „Name PR #7“ öffnet das Repository mit diesem Namen.
 - **Session-Links** – Claude Code schickt bei jeder Änderung die Adresse seiner Session mit; der Bearbeiten-Dialog verlinkt die
   Session, in der zuletzt an einem Punkt gearbeitet wurde (und die erste), der Verlauf jeden Schritt. Chats (claude.ai,
   ChatGPT) kennen ihre Adresse nicht, dort bleibt der Punkt ohne Session.
@@ -237,7 +245,7 @@ aus einer lokalen Instanz mit den Demo-Projekten – nach sichtbaren Änderungen
 `POST /mcp` spricht das Model Context Protocol
 (Streamable HTTP, zustandslos, ohne Bibliothek in [`src/mcp.js`](src/mcp.js) umgesetzt). Tools: `cotrack_projects`,
 `cotrack_project_create`, `cotrack_project_update`, `cotrack_status`, `cotrack_list`, `cotrack_get`, `cotrack_add`,
-`cotrack_update`, `cotrack_convert`, `cotrack_footer`, `cotrack_changes`. Ein Lösch-Tool gibt es bewusst nicht: Die KI
+`cotrack_update`, `cotrack_convert`, `cotrack_footer`, `cotrack_labels`, `cotrack_changes`. Ein Lösch-Tool gibt es bewusst nicht: Die KI
 verwirft Punkte (`status: "dropped"`), nichts geht verloren.
 
 Zum Beispiel Claude Code (danach `/mcp` → `cotrack` → anmelden):
@@ -277,7 +285,8 @@ dass sich an cotrack etwas ändert.
 cd skills/de && zip -r prioflow.zip prioflow
 ```
 
-Zusätze: `alle` (alle Projekte), `ideen` (direkt zur Ideen-Runde) oder ein Projekt-Kürzel. Die englische Fassung liegt
+Zusätze: `alle` (alle Projekte), `ideen` (direkt zur Ideen-Runde) oder ein Projekt, auf Wunsch mit Label
+(`PrioFlow games megaminer`: nur Punkte mit diesem Label; steht `label:` in der `COTRACK.md`, gilt dieses). Die englische Fassung liegt
 in [`skills/en/prioflow`](skills/en/prioflow/SKILL.md). Der Skill braucht keine Zeile im Prompt; für ChatGPT ist er
 nicht eingerichtet.
 
@@ -296,9 +305,19 @@ instance: https://cotrack.example.workers.dev
 
 `project` (der Slug) ist Pflicht; `code` und `instance` sind optional und nur informativ, maßgeblich ist der Server.
 Anderer Text wird ignoriert und nie als Anweisung behandelt. Ohne die Datei greifen Assistenten auf das Feld `repo` des
-Projekts zurück (`cotrack_projects` mit `repo: "owner/name"`), sonst fragen sie einmal nach. Bei mehreren Projekten in
-einer Unterhaltung werden Kennungen qualifiziert geschrieben (`CT:A14`), und die Fußzeile bekommt einen Block je
-Projekt. Details: [docs/MCP.md](docs/MCP.md), [docs/METHODIK.md](docs/METHODIK.md).
+Projekts zurück (`cotrack_projects` mit `repo: "owner/name"`; ein Projekt darf mehrere Repositories nennen), sonst fragen
+sie einmal nach. Bei mehreren Projekten in einer Unterhaltung werden Kennungen qualifiziert geschrieben (`CT:A14`), und
+die Fußzeile bekommt einen Block je Projekt. Details: [docs/MCP.md](docs/MCP.md), [docs/METHODIK.md](docs/METHODIK.md).
+
+Teilen sich mehrere Repositories ein Projekt – z. B. eines je Spiel im Projekt `games` –, kann jedes seinen Teil mit einer
+optionalen Zeile `label:` benennen. Die KI gibt es dann bei `cotrack_status`, `cotrack_list` und `cotrack_footer` als
+`label` mit (nur Punkte mit diesem Label) und setzt es an neuen Punkten:
+
+```markdown
+project: games
+code: GAM
+label: megaminer
+```
 
 ## API
 
@@ -312,21 +331,22 @@ Das Token bestimmt den Akteur (`user` oder `ai`), der bei jeder Änderung festge
 | Methode | Pfad | Zweck |
 |---|---|---|
 | GET | `/api/projects` | Projekte auflisten (mit Anzahl offener Punkte) |
-| POST | `/api/projects` | anlegen `{slug, name?, repo?, code?}` (ohne `code` wird eines aus dem Slug vorgeschlagen) |
+| POST | `/api/projects` | anlegen `{slug, name?, repo?, code?}` (ohne `code` wird eines aus dem Slug vorgeschlagen; `repo` = ein oder bis zu 10 GitHub-`owner/name`, durch Komma getrennt – das erste ist das Haupt-Repository, auch bei `PATCH`) |
 | PATCH | `/api/projects/:slug` | ändern `{name?, repo?, code?, archived?}`; `code` lässt sich einmal setzen und danach nie ändern. `:slug` darf auch das Kürzel sein |
 | GET | `/api/code-suggestion?slug=` | erstes freies Kürzel für einen Slug (Initialen, dann die ersten 2–4 Buchstaben) |
-| GET | `/api/projects/:slug/items?status=open\|closed\|all&kind=&owner=&q=&format=text&lang=de\|en` | Punkte auflisten (`format=text`: eine kompakte Zeile je Punkt, für KI-Assistenten); mit den Punkten anderer Projekte, die hier mit angezeigt werden (`also_in`, dazu `ext_open`/`ext_next` für Verknüpfungen außerhalb der Liste), außer mit `shared=0` |
-| POST | `/api/projects/:slug/items` | anlegen `{kind, title, short?, body?, owner?, status?, waiting_on?, also_in?, source?, session?, due?, effort?, benefit?, seq?}` – `waiting_on` darf Punkte anderer Projekte nennen (`"IMM:A2"`), `also_in` nennt weitere Projekte, die den Punkt mit anzeigen (`"IMM"`); `source` = bis zu 3 Quellen, eine pro Zeile; `session` = https-Adresse des Chats oder der Coding-Session, aus der die Änderung kommt (gespeichert als `first_session`/`last_session`, auch bei `PATCH` und `convert`; leer löscht sie); `effort` `XS\|S\|M\|L\|XL`, `benefit` `low\|medium\|high`, nur für A und I; `sized_by` hält fest, wer sie gesetzt hat (`ai` = Schätzung); `confirmed: true` markiert Werte, die der Nutzer im Chat genannt oder bestätigt hat |
+| GET | `/api/projects/:slug/items?status=open\|closed\|all&kind=&owner=&label=&q=&format=text&lang=de\|en` | Punkte auflisten (`format=text`: eine kompakte Zeile je Punkt, für KI-Assistenten); mit den Punkten anderer Projekte, die hier mit angezeigt werden (`also_in`, dazu `ext_open`/`ext_next` für Verknüpfungen außerhalb der Liste), außer mit `shared=0`; `label=a,b`: nur Punkte mit einem dieser Labels; `q` sucht auch in Labels, `q=#mega` nur in Labels |
+| POST | `/api/projects/:slug/items` | anlegen `{kind, title, short?, body?, owner?, status?, waiting_on?, also_in?, labels?, source?, session?, due?, effort?, benefit?, seq?}` – `waiting_on` darf Punkte anderer Projekte nennen (`"IMM:A2"`), `also_in` nennt weitere Projekte, die den Punkt mit anzeigen (`"IMM"`); `labels` = bis zu 5 Labels, als Text (durch Komma, Leerzeichen oder Semikolon getrennt) oder Liste – gespeichert klein und ohne „#“, vorn Buchstaben und Ziffern, danach auch `.` `_` `-`, je höchstens 30 Zeichen; leer löscht (auch bei `PATCH`); `source` = bis zu 3 Quellen, eine pro Zeile; `session` = https-Adresse des Chats oder der Coding-Session, aus der die Änderung kommt (gespeichert als `first_session`/`last_session`, auch bei `PATCH` und `convert`; leer löscht sie); `effort` `XS\|S\|M\|L\|XL`, `benefit` `low\|medium\|high`, nur für A und I; `sized_by` hält fest, wer sie gesetzt hat (`ai` = Schätzung); `confirmed: true` markiert Werte, die der Nutzer im Chat genannt oder bestätigt hat |
 | GET / PATCH / DELETE | `/api/projects/:slug/items/:ref` | lesen / ändern / löschen, z. B. `.../items/A3` oder qualifiziert `.../items/CT:A3`; `PATCH {check: 2}` / `{uncheck: "Text"}` hakt einen Teilpunkt einer Aufgabe ab (Nummer, `"2,3"` oder Text), ohne die Beschreibung neu zu schreiben; `PATCH {effort, benefit}` setzt sie – unverändert erneut gesendet, bestätigt das eine Schätzung (mit dem Nutzer-Token hält `sized_by: "ai"` sie als Schätzung, für Rückgängig); `expect: {status: "done", …}` schreibt nur, wenn der Punkt diese Werte noch hat, sonst 409 `conflict`; `undo: true` vermerkt am Ereignis, dass es eine frühere Änderung zurücknimmt (Rückgängig der Web-App); nimmt es die letzte Änderung des Punkts ganz zurück, gehen Änderungszeitpunkt und -autor (und ein Erledigt-Zeitpunkt) auf den Stand davor, am Ereignis vermerkt als `undo: {at, by}` |
 | POST | `/api/projects/:slug/items/:ref/restore` | einen gelöschten Punkt unter seiner eigenen Kennung zurückholen, aus dem Schnappschuss in seinem letzten Ereignis (nur solange das Löschen sein jüngstes Ereignis ist) |
-| POST | `/api/projects/:slug/items/:ref/convert` | eine Idee annehmen: `{kind: "A"}` → neuer Punkt, Idee mit Verweis geschlossen |
-| GET | `/api/projects/:slug/footer?format=text&since=1492&max=8&delta=1&layout=multi\|single&lang=de\|en` | Chat-Fußzeile (`since`: Stand-Nummer, z. B. aus `/version` oder `cotrack_status` – oder eine ISO-Zeit; `layout=multi`: eine Zeile je Gruppe, `single`: eine Zeile – ohne `layout` gilt die Einstellung der Web-App; `delta=1`: nur `neu: … · erledigt: …`; `lang`: `neu / erledigt` oder `new / done`) |
+| POST | `/api/projects/:slug/items/:ref/convert` | eine Idee annehmen: `{kind: "A"}` → neuer Punkt (die Labels wandern mit), Idee mit Verweis geschlossen |
+| GET / PATCH | `/api/projects/:slug/labels[/:label]` | die Labels des Projekts, abgeleitet aus seinen Punkten: `{labels: [{label, open, total}]}`; `PATCH …/labels/:label {to}` benennt das Label bei allen Punkten um – ist `to` schon vergeben, werden beide zusammengelegt, ein leeres `to` entfernt es überall |
+| GET | `/api/projects/:slug/footer?format=text&since=1492&max=8&delta=1&layout=multi\|single&lang=de\|en&label=` | Chat-Fußzeile (`since`: Stand-Nummer, z. B. aus `/version` oder `cotrack_status` – oder eine ISO-Zeit; `layout=multi`: eine Zeile je Gruppe, `single`: eine Zeile – ohne `layout` gilt die Einstellung der Web-App; `delta=1`: nur `neu: … · erledigt: …`; `lang`: `neu / erledigt` oder `new / done`; `label`: nur Punkte mit diesem Label) |
 | GET | `/api/footer?projects=CT,TEST&format=text&since=1492&delta=1&layout=` | Fußzeile für mehrere Projekte, je ein Block (`CT ▸ …`) |
 | GET | `/api/projects/:slug/status.md?lang=de\|en` | Abschnitt „Offene Punkte“ für `docs/STATUS.md` |
 | GET | `/api/projects/:slug/events?after=&before=&limit=` | Änderungsprotokoll, neueste zuerst, mit dem aktuellen Titel des Punkts (`before`: weiter zurückblättern, `limit` ≤ 500, Standard 100) |
 | GET | `/api/events?after=&before=&limit=` | Änderungsprotokoll über alle Projekte |
 | GET | `/api/projects/:slug/items/:ref/events` | Änderungsprotokoll eines Punkts, neueste zuerst (≤ 500): `{ref, from, events}` – `from` = die Punkte, aus denen er umgewandelt wurde (nächster zuerst, `deleted: true`, wenn inzwischen gelöscht), deren Einträge mitkommen |
-| GET | `/api/stats?project=&tz=` | Statistiken für die Web-App (pro Tag, offen nach Kategorie, Durchlaufzeiten, Serien, Rekorde, Ideen, Wartezeiten, Aktivität nach Wochentag und Uhrzeit, Aufwand & Nutzen); ohne `project` über alle Projekte; `tz` = `getTimezoneOffset()` des Browsers |
+| GET | `/api/stats?project=&tz=&label=` | Statistiken für die Web-App (pro Tag, offen nach Kategorie, Durchlaufzeiten, Serien, Rekorde, Ideen, Wartezeiten, Aktivität nach Wochentag und Uhrzeit, Aufwand & Nutzen); ohne `project` über alle Projekte; `tz` = `getTimezoneOffset()` des Browsers; `label` = nur Punkte mit einem dieser Labels |
 | GET | `/api/items?owner=user&status=open&format=text` | Punkte über alle Projekte hinweg (als JSON mit `ext_open`/`ext_next` wie in den Projektlisten) |
 | GET / POST | `/api/kinds` | Kategorien auflisten / anlegen oder ändern |
 | GET / DELETE | `/api/oauth/connections[/:id]` | verbundene Apps (OAuth, siehe [docs/MCP.md](docs/MCP.md)): `GET` listet `{connections: [{id, name, host, last_active, expires}]}`, `DELETE` beendet eine (`/:id`) oder alle; nur mit `TOKEN_USER` |

@@ -22,16 +22,17 @@ Der ganze Server steht in [`src/mcp.js`](../src/mcp.js) (ohne Bibliothek, gut le
 
 | Werkzeug | Zweck | liest/schreibt |
 |---|---|---|
-| `cotrack_projects` | Projekte (Slug, Kürzel, Repository) mit Anzahl offener Punkte; mit `repo` nur das Projekt zu diesem Repository, mit `archived` auch archivierte | liest |
+| `cotrack_projects` | Projekte (Slug, Kürzel, Repositories) mit Anzahl offener Punkte; mit `repo` nur das Projekt zu diesem Repository (ein Projekt kann mehrere haben), mit `archived` auch archivierte | liest |
 | `cotrack_project_create` | Projekt anlegen, mit deinem Slug und Kürzel (nur auf deinen Wunsch) | schreibt |
-| `cotrack_project_update` | Projekt umbenennen, Repository setzen, Kürzel nachtragen, archivieren oder zurückholen (`archived`) | schreibt |
-| `cotrack_status` | Session-Start: Fußzeile + offene Punkte + Stand-Nummer; 📝 = Punkt hat eine Beschreibung; Punkte anderer Projekte, die hier mit angezeigt werden, stehen mit Kürzel da („FIN:W3“) | liest |
-| `cotrack_list` | gefilterte Liste (Status, Kategorie, Zuständigkeit, Suche) | liest |
-| `cotrack_get` | ein Punkt mit Beschreibung, Fälligkeit, Session-Link und dem Link, der ihn in der Web-App öffnet | liest |
+| `cotrack_project_update` | Projekt umbenennen, Repositories setzen (`repo`: bis zu 10 `owner/name`, durch Komma, das erste ist das Haupt-Repository; ersetzt die ganze Liste – auch bei `cotrack_project_create`), Kürzel nachtragen, archivieren oder zurückholen (`archived`) | schreibt |
+| `cotrack_status` | Session-Start: Fußzeile + offene Punkte + Stand-Nummer; 📝 = Punkt hat eine Beschreibung; `#name` = Label; Punkte anderer Projekte, die hier mit angezeigt werden, stehen mit Kürzel da („FIN:W3“); hat das Projekt Labels, nennt eine Zeile „Labels:“ sie mit der Zahl offener Punkte; `label` = nur Punkte mit diesem Label | liest |
+| `cotrack_list` | gefilterte Liste (Status, Kategorie, Zuständigkeit, `label`, Suche – `q` sucht auch in Labels, „#mega“ nur in Labels) | liest |
+| `cotrack_get` | ein Punkt mit Beschreibung, Labels, Fälligkeit, Session-Link und dem Link, der ihn in der Web-App öffnet | liest |
 | `cotrack_add` | neuen Punkt anlegen – kurzer Titel (höchstens 80 Zeichen), knappe Beschreibung (etwa fünf Zeilen, Details per Link in `source` – normalerweise eine Quelle, bis zu 3, eine pro Zeile); ab 100 Zeichen Titel bzw. 600 Zeichen Beschreibung antwortet der Server mit einem Hinweis; bei A und I mit geschätztem Aufwand (`effort` XS–XL) und Nutzen (`benefit` low/medium/high); `due` = echter Termin (JJJJ-MM-TT), nie geschätzt; `session` = Adresse der eigenen Session, bei jeder Änderung, wenn die KI sie kennt (Claude Code), nie geraten – auch bei `cotrack_update` und `cotrack_convert`; ändert die KI ohne `session` einen Punkt, der zuletzt in Claude Code bearbeitet wurde, erinnert die Antwort daran; die Herkunft (welcher Client, z. B. „über claude.ai“) erfasst der Server selbst – aus dem `clientInfo` der Verbindung und dem Namen der OAuth-Registrierung, bei festen Tokens „unbekannt“ | schreibt |
-| `cotrack_update` | ändern, abschließen (`done`), verwerfen (`dropped`); `check`/`uncheck` hakt Teilpunkte einer Aufgabe ab; `effort`/`benefit` ändern; `due` setzen oder löschen; `also_in` = weitere Projekte, in denen der Punkt mit angezeigt wird (auch bei `cotrack_add`) | schreibt |
-| `cotrack_convert` | Idee zusagen → A oder D (Aufwand und Nutzen wandern in eine Aufgabe mit) | schreibt |
-| `cotrack_footer` | nur die Fußzeile; mehrere Projekte (Komma) = ein Block je Projekt, `delta` = nur „neu/erledigt“ seit `since` (Stand-Nummer aus `cotrack_status`, oder eine ISO-Zeit), `layout` = `multi` (je Gruppe eine Zeile) oder `single`; ohne `layout` gilt die Einstellung in der Web-App (☰ → Chat-Fußzeile → Anpassen); `lang` = `de` oder `en` | liest |
+| `cotrack_update` | ändern, abschließen (`done`), verwerfen (`dropped`); `check`/`uncheck` hakt Teilpunkte einer Aufgabe ab; `effort`/`benefit` ändern; `due` setzen oder löschen; `also_in` = weitere Projekte, in denen der Punkt mit angezeigt wird; `labels` = Labels des Punkts (ersetzt alle, leer löscht) – beides auch bei `cotrack_add` | schreibt |
+| `cotrack_convert` | Idee zusagen → A oder D (Labels wandern immer mit, Aufwand und Nutzen in eine Aufgabe) | schreibt |
+| `cotrack_footer` | nur die Fußzeile; mehrere Projekte (Komma) = ein Block je Projekt, `delta` = nur „neu/erledigt“ seit `since` (Stand-Nummer aus `cotrack_status`, oder eine ISO-Zeit), `layout` = `multi` (je Gruppe eine Zeile) oder `single`; ohne `layout` gilt die Einstellung in der Web-App (☰ → Chat-Fußzeile → Anpassen); `lang` = `de` oder `en`; `label` = nur Punkte mit diesem Label | liest |
+| `cotrack_labels` | die Labels eines Projekts mit Zahl offener und aller Punkte; mit `from` und `to` ein Label bei allen Punkten umbenennen (ist `to` schon vergeben, werden beide zusammengelegt), mit `from` und leerem `to` überall entfernen – nur auf Wunsch des Nutzers | liest; mit `from` schreibt |
 | `cotrack_changes` | nur Änderungen seit einer Stand-Nummer (spart Tokens in Folge-Sessions); mit denen der Punkte, die hier mit angezeigt werden oder über Projekte hinweg verknüpft sind | liest |
 
 Bewusst **kein Löschen** per KI – Punkte werden mit `status: "dropped"` verworfen, Projekte archiviert, damit nichts verloren geht.
@@ -44,6 +45,13 @@ und `cotrack_convert` nehmen auch eine **qualifizierte Kennung** (`ref: "CT:A4"`
 zusätzlich in weiteren Projekten – in `cotrack_status`, `cotrack_list` und der Fußzeile, dort mit Kürzel („FIN:W3“); in
 seinem eigenen Projekt zeigt `⇄IMM` die Mitanzeige. `waiting_on` nimmt Kennungen anderer Projekte (`"IMM:A2"`). Arbeitet
 die KI gerade in IMM, darf sie bei `cotrack_update` für FIN:W3 `project: "IMM"` mitschicken, solange der Punkt dort angezeigt wird.
+
+**Labels (Entscheidung D48):** Labels gliedern ein Projekt in Teilbereiche, z. B. die Spiele im Projekt „games“. `labels`
+bei `cotrack_add`/`cotrack_update` setzt sie (durch Komma, höchstens 5, klein, ohne „#“), `label` filtert `cotrack_status`,
+`cotrack_list` und `cotrack_footer` (mehrere durch Komma: Punkte mit einem davon). Steht in der `COTRACK.md` eine Zeile
+`label:`, gibt die KI dieses Label dort mit und setzt es an neuen Punkten; sonst nutzt sie vorhandene Labels und legt ein
+neues nur bei Bedarf an. Ist ein Label neu im Projekt und ähnelt einem vorhandenen („mega-miner“ neben „megaminer“), sagt
+die Antwort das; ein ganz neues Label in einem Projekt, das schon Labels hat, bekommt einen Hinweis mit den vorhandenen.
 
 ## Sprache
 
@@ -73,7 +81,9 @@ Damit das zuverlässig klappt, greifen drei Ebenen ineinander:
    Claude Code lädt diese Dateien von selbst; so klappt es auch ohne Prompt.
 
 `COTRACK.md` im Repo-Root ist die Zuordnung (Vorlage im [README](../README.de.md#repository-zuordnung)). Fehlt sie, ist das Feld `repo`
-des Projekts die Rückfalllösung.
+des Projekts die Rückfalllösung; es darf mehrere Repositories nennen. Teilen sich mehrere Repositories ein Projekt, nennt
+eine optionale Zeile `label:` den Teil, an dem das Repository arbeitet – die KI sieht und pflegt dann die Punkte mit diesem
+Label (siehe Labels oben).
 
 ## Verbinden
 

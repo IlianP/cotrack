@@ -912,6 +912,9 @@ dialog.pal[open] { display: flex; flex-direction: column; }
 .ai-list { position: absolute; left: 0; right: 0; z-index: 5; border: 1px solid var(--line); border-radius: 8px;
   padding: 4px; max-height: 232px; background: var(--surface); color: var(--text); font-size: 15px; box-shadow: 0 8px 28px rgb(0 0 0 / .16); }
 .ai-list.up { box-shadow: 0 -8px 28px rgb(0 0 0 / .16); }
+/* labels (D48): the field takes half a row, so its list may grow to the right over the neighbour; name, then open count */
+.ai-list.lb-list { right: auto; width: max(100%, 17em); max-width: calc(100vw - 48px); }
+.lb-list li[role="option"] { grid-template-columns: minmax(0, 1fr) auto; }
 .btn.ai-add { justify-self: start; height: 32px; font-size: 13px; color: var(--muted); }
 /* Empty fields in the edit dialog (I34): the field's own cell holds a slim "+ Feld" button instead – same order and column
    whether set or not, so nothing changes place; the field opens right there (optCell). Pushed to the bottom of its cell,
@@ -2794,13 +2797,12 @@ function nextQueue(items = state.items, plain = false) {
   for (const i of open) for (const w of i.ext_next || []) waiters.set(itemKey(i), [...(waiters.get(itemKey(i)) || []), w]);
   // a prerequisite is still open: in the list, or outside it according to the server (ext_open)
   const blocks = (i, k) => openKeys.has(k) || (i.ext_open || []).includes(k);
-  const mine = [], waiting = [];
-  let others = 0;
+  const mine = [], waiting = [], theirs = [];
   for (const i of open) {
     const k = kindBy(i.kind);
     if (!k?.actionable) continue;
     const owner = i.owner || k.default_owner || "";
-    if (owner !== me) { if (owner) others++; continue; }
+    if (owner !== me) { if (owner) theirs.push(i); continue; }
     const blocked = i.status === "blocked" || waitKeys(i).some((k) => blocks(i, k));
     (blocked ? waiting : mine).push(i);
   }
@@ -2835,11 +2837,12 @@ function nextQueue(items = state.items, plain = false) {
     for (let n = 0; n < x.length; n++) if (x[n] !== y[n]) return x[n] < y[n] ? -1 : 1;
     return 0;
   });
+  const others = theirs.length;
   if (plain) return { queue: mine, waiting, others };
   state.nextLater = state.nextLater.filter((k) => mine.some((i) => itemKey(i) === k));
   const limit = Number(state.nextTime) || 0;
   const minutes = (i) => (i.kind === "D" ? EFFORT_MIN.S : isSizable(i) && i.effort ? EFFORT_MIN[i.effort] : null);
-  const unsized = limit ? mine.filter((i) => minutes(i) == null).length : 0;
+  const unsized = limit ? mine.filter((i) => minutes(i) == null && labelOk(i)).length : 0;
   const fits = (i) => !limit || (minutes(i) != null && minutes(i) <= limit);
   const queue = [...mine.filter((i) => fits(i) && !state.nextLater.includes(itemKey(i))),
     ...state.nextLater.map((k) => mine.find((i) => itemKey(i) === k)).filter(fits)];
@@ -2862,14 +2865,14 @@ function nextQueue(items = state.items, plain = false) {
     if (!parts.length) parts.push(tr("nextAge", daysAgo(i.created_at)));
     return parts.join(" · ");
   };
-  return { queue, waiting, others, why, unsized, limit, inherits: (i) => chainBenefit(i)[2] };
+  return { queue, waiting, others, theirs, why, unsized, limit, inherits: (i) => chainBenefit(i)[2] };
 }
 
 function renderNext() {
   // The label filter (D48) holds here too: the order is worked out on all items (chains across labels), then filtered.
   const nq = nextQueue();
-  const { others, why, unsized, limit, inherits } = nq;
-  const queue = nq.queue.filter(labelOk), waiting = nq.waiting.filter(labelOk);
+  const { why, unsized, limit, inherits } = nq;
+  const queue = nq.queue.filter(labelOk), waiting = nq.waiting.filter(labelOk), others = nq.theirs.filter(labelOk).length;
   const box = $("#next");
   const scope = state.project === ALL ? tr("allProjects") : currentProject()?.name || "";
   const cur = queue.find((i) => itemKey(i) === state.nextPick) || queue[0];
@@ -4788,6 +4791,7 @@ function setLabelOpen(open) {
 }
 function renderLabelPop() {
   const pop = $("#labelPop"), all = labelsHere(), by = new Map(all.map((e) => [e.label, e]));
+  const had = focusedLabel(); // read before the old list leaves the page
   const shown = labelMatches(labelMenu.q, all.map((e) => e.label));
   const search = h("input", { type: "search", value: labelMenu.q, placeholder: tr("labelSearchPh"), "aria-label": tr("labelSearchPh"),
     autocomplete: "off", autocapitalize: "off", spellcheck: "false",
@@ -4800,17 +4804,19 @@ function renderLabelPop() {
   const list = h("div", { class: "lp-list" });
   pop.replaceChildren(
     h("div", { class: "lp-head" }, h("span", null, tr("labelsHead")), h("span", { class: "spacer" }),
-      state.labels.length ? h("button", { type: "button", class: "lp-clear", onclick: () => setLabels([]) }, tr("labelClear")) : null),
-    all.length > 6 ? search : null,
+      state.labels.length ? h("button", { type: "button", class: "lp-clear", onclick: () => { setLabels([]); $("#labelPop [role=menuitemcheckbox]")?.focus(); } }, tr("labelClear")) : null),
+    ...(all.length > 6 ? [search] : []), // replaceChildren would show a null as the text "null"
     list);
-  renderLabelList(list, shown, by);
+  renderLabelList(list, shown, by, had);
 }
-function renderLabelList(list, shown, by = new Map(labelsHere().map((e) => [e.label, e]))) {
+const focusedLabel = () => (document.activeElement?.closest?.("#labelPop") ? document.activeElement.dataset.label ?? null : null);
+// had: the row that had the focus keeps it after the list is drawn again (Escape and the arrows go on working)
+function renderLabelList(list, shown, by = new Map(labelsHere().map((e) => [e.label, e])), had = focusedLabel()) {
   list.replaceChildren(...shown.map((l) => {
     const e = by.get(l), on = state.labels.includes(l);
     if (labelMenu.renaming === l) return labelRenameRow(l, e);
     return h("div", { class: "lp-row" },
-      h("button", { type: "button", role: "menuitemcheckbox", "aria-checked": String(on), tabindex: "-1",
+      h("button", { type: "button", role: "menuitemcheckbox", "aria-checked": String(on), tabindex: "-1", "data-label": l,
         onclick: () => setLabels(on ? state.labels.filter((x) => x !== l) : [...state.labels, l]) },
         h("span", { class: "lp-box", "aria-hidden": "true" }, on ? "✓" : ""), h("span", { class: "lp-name" }, "#" + l),
         h("span", { class: "lp-n", title: tr("labelOpenN", e?.open ?? 0) }, String(e?.open ?? 0))),
@@ -4818,6 +4824,7 @@ function renderLabelList(list, shown, by = new Map(labelsHere().map((e) => [e.la
         onclick: () => { labelMenu.renaming = l; renderLabelPop(); $("#labelPop .lp-ren input")?.focus(); } }, "✎") : null);
   }));
   if (!shown.length) list.append(h("p", { class: "lp-empty" }, tr("labelNoMatch")));
+  if (had) [...list.querySelectorAll("[data-label]")].find((b) => b.dataset.label === had)?.focus();
 }
 // ✎: a new name for the label on every item that carries it – an existing one merges the two, an empty one removes it.
 function labelRenameRow(l, e) {
@@ -5361,7 +5368,7 @@ function chipPicker(o) {
   const chosen = initial.slice();
   const value = h("input", { type: "hidden", value: chosen.join(",") });
   const chips = h("div", { class: "ai-chips", style: "display:contents" });
-  const list = h("ul", { id: o.id + "List", class: "psel-list ai-list", role: "listbox", "aria-label": o.listLabel, hidden: true });
+  const list = h("ul", { id: o.id + "List", class: "psel-list ai-list" + (o.listClass ? " " + o.listClass : ""), role: "listbox", "aria-label": o.listLabel, hidden: true });
   const input = h("input", { type: "search", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": o.id + "List",
     "aria-label": o.label, autocomplete: "off", autocapitalize: "off", spellcheck: "false", enterkeyhint: "done" });
   const st = { active: 0, options: [], nav: false };
@@ -5505,12 +5512,12 @@ function labelPicker(it, known) {
     return l;
   };
   return chipPicker({
-    id: "lb", label: tr("fLabels"), listLabel: tr("fLabels"), initial: labelList(it.labels), max: MAX_LABELS,
+    id: "lb", label: tr("fLabels"), listLabel: tr("fLabels"), initial: labelList(it.labels), max: MAX_LABELS, listClass: "lb-list",
     chip: (l) => h("span", { class: "ai-chip-code" }, "#" + l), chipTitle: (l) => "#" + l, removeText: (l) => tr("labelRemove", l),
     fullText: tr("labelsFull", MAX_LABELS), placeholder: tr("labelSearchPh"),
     options: (text, chosen) => {
       const hits = labelMatches(text, names.filter((l) => !chosen.includes(l))).map((l) => ({ key: l, el: [
-        h("span", { class: "psel-name" }, "#" + l), h("span", { class: "psel-code" }, String(counts.get(l)?.open ?? ""))] }));
+        h("span", { class: "psel-name" }, "#" + l), h("span", { class: "psel-count", title: tr("labelOpenN", counts.get(l)?.open ?? 0) }, String(counts.get(l)?.open ?? ""))] }));
       const typed = normLabel(text);
       if (typed && !names.includes(typed) && !chosen.includes(typed)) hits.push({ key: typed, el: [h("span", { class: "psel-name" }, tr("labelNew", typed))] });
       return hits;

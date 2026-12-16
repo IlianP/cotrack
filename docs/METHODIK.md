@@ -7,7 +7,7 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v2.19 (Stand 7. Dezember 2026)
+## Gültig: Methodik v2.20 (Stand 16. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
@@ -105,8 +105,9 @@
   Es wird nur einmal festgelegt und nie geändert. Damit gibt es die **qualifizierte Kennung `CT:A14`**; `A14` allein bleibt gültig,
   solange nur ein Projekt im Gespräch ist.
 - **Zuordnung Unterhaltung → Projekt (v2.4):** Die KI bestimmt sie, nicht der Server. Reihenfolge: (1) `COTRACK.md` im Repo-Root
-  (`project:`/`code:`), einmal beim Start und wenn ein Repository hinzukommt; (2) `cotrack_projects` mit dem Repository
-  (`owner/name`); (3) ohne Repository das Projekt aus den Projektanweisungen; (4) sonst einmal nachfragen. Nie selbst ein Projekt anlegen.
+  (`project:`/`code:`, seit v2.20 optional `label:`), einmal beim Start und wenn ein Repository hinzukommt; (2) `cotrack_projects`
+  mit dem Repository (`owner/name`; ein Projekt kann mehrere Repositories haben); (3) ohne Repository das Projekt aus den
+  Projektanweisungen; (4) sonst einmal nachfragen. Nie selbst ein Projekt anlegen.
 - **Mehrere Projekte in einem Gespräch (v2.4):** Kennungen im Text mit Kürzel (`CT:A14`); die Fußzeile bekommt je Projekt einen Block:
   einzeilig `CT ▸ 👤 … · 🤖 …`, mehrzeilig eine Zeile `CT ▸` und darunter die Gruppenzeilen. Bei Änderungen nur Projekte mit Änderungen. Neue Punkte gehören zum Projekt des Repos,
   an dem gerade gearbeitet wird; bei Unklarheit fragen. Abhängigkeiten über Projektgrenzen gibt es vorerst nicht.
@@ -151,14 +152,31 @@
     mehrzeiliges Feld; die kompakte Ansicht zeigt weiter keine.
   - Anlass: Kam eine neue Quelle dazu (Konzept → PR), überschrieb die KI die alte, und der erste Verweis war weg.
   - Fußzeile und Prompt bleiben unverändert; die Regel steht in der Server-Anweisung und in der Werkzeugbeschreibung.
+- **Labels (v2.20, Entscheidung D48):** Ein Punkt jeder Kategorie kann **Labels** tragen – freie Schlagworte wie `#megaminer`
+  für Teilbereiche eines Projekts, z. B. ein Spiel im Projekt „games“. **Höchstens fünf** je Punkt, klein geschrieben und
+  ohne „#“ (vorn Buchstaben und Ziffern, danach auch `.` `_` `-`; je höchstens 30 Zeichen). Eine eigene Liste gibt es nicht:
+  Die Labels eines Projekts ergeben sich aus seinen Punkten. Wann ein Label, ein eigenes Projekt oder „Auch angezeigt in“
+  passt, ist noch offen (D50).
+  - Steht in der `COTRACK.md` des Repositorys eine Zeile **`label:`**, gibt die KI dieses Label bei `cotrack_status`,
+    `cotrack_list` und `cotrack_footer` als Filter mit und setzt es an neuen Punkten. Sonst nutzt sie vorhandene Labels
+    (`cotrack_status` nennt sie) und legt ein neues nur an, wenn keins passt. Ähnelt ein neues Label einem vorhandenen
+    („mega-miner“ neben „megaminer“), antwortet der MCP-Server mit einem Hinweis.
+  - Die Web-App zeigt Labels als kleines „#name“ auf der Karte. Der Filter `#` neben Du/KI erscheint nur, wenn das Projekt
+    Labels hat (eines oder mehrere; Board, Next, Ketten und Statistiken folgen ihm, gespeichert je Projekt und Gerät).
+    Umbenennen, Zusammenlegen und Entfernen gehen im Filter-Menü (✎) für alle Punkte auf einmal. Bei `/convert` wandern
+    die Labels mit.
+  - Der Prompt bleibt unverändert; die Regel steht in der Server-Anweisung, in der Zeile „Regeln:“ von `cotrack_status`
+    und in den Werkzeugbeschreibungen.
 - **PrioFlow (optional, Skill):** Statt selbst aus der Liste auszuwählen, rufst du den Skill `prioflow` auf. Das Modell
   bewertet die offenen Punkte (macht andere frei, schnell erledigt, Frist und Alter, Wirkung aufs Projektziel; Warnungen
   als Gewicht), schlägt die drei nächsten vor und führt dich der Reihe nach durch, bis du „Stopp“ sagst. Die Bewertung
-  macht das Modell, nicht der Server – so lassen sich Modell und Denkaufwand frei wählen. Kein Teil des Prompts:
+  macht das Modell, nicht der Server – so lassen sich Modell und Denkaufwand frei wählen. Mit einem Label („PrioFlow games
+  megaminer“ oder `label:` in der `COTRACK.md`) bewertet es nur die Punkte mit diesem Label (seit v2.20). Kein Teil des Prompts:
   [skills/de/prioflow/SKILL.md](../skills/de/prioflow/SKILL.md).
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
+  v2.20 ändert den Prompt nicht (die Regel für Labels steht in der Server-Anweisung und in der Zeile „Regeln:“ von `cotrack_status`).
   v2.19 kürzt Teil 2 auf den Einstieg (Projekt, `cotrack_status`, Rückfall); die Arbeitsregeln kommen mit der Antwort von `cotrack_status`.
   v2.18 ändert den Prompt nicht (die Regel gegen Test-Aufgaben steht in der Server-Anweisung).
   v2.17 streicht im Prompt den Satz zu alten T-Kennungen aus v1 (T gibt es nicht mehr).
