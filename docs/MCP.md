@@ -24,7 +24,7 @@ Der ganze Server steht in [`src/mcp.js`](../src/mcp.js) (ohne Bibliothek, gut le
 |---|---|---|
 | `cotrack_projects` | Projekte (Slug, Kürzel, Repositories) mit Anzahl offener Punkte; mit `repo` nur das Projekt zu diesem Repository (ein Projekt kann mehrere haben), mit `archived` auch archivierte | liest |
 | `cotrack_project_create` | Projekt anlegen, mit deinem Slug und Kürzel (nur auf deinen Wunsch) | schreibt |
-| `cotrack_project_update` | Projekt umbenennen, Repositories setzen (`repo`: bis zu 10 `owner/name`, durch Komma, das erste ist das Haupt-Repository; ersetzt die ganze Liste – auch bei `cotrack_project_create`), Kürzel nachtragen, archivieren oder zurückholen (`archived`) | schreibt |
+| `cotrack_project_update` | Projekt umbenennen, Repositories setzen (`repo`: ein oder mehrere `owner/name`, durch Komma, das erste ist das Haupt-Repository; ersetzt die ganze Liste – auch bei `cotrack_project_create`), Kürzel nachtragen, archivieren oder zurückholen (`archived`) | schreibt |
 | `cotrack_status` | Session-Start: Fußzeile + offene Punkte + Stand-Nummer; 📝 = Punkt hat eine Beschreibung; `#name` = Label; Punkte anderer Projekte, die hier mit angezeigt werden, stehen mit Kürzel da („FIN:W3“); hat das Projekt Labels, nennt eine Zeile „Labels:“ sie mit der Zahl offener Punkte; `label` = nur Punkte mit diesem Label | liest |
 | `cotrack_list` | gefilterte Liste (Status, Kategorie, Zuständigkeit, `label`, Suche – `q` sucht auch in Labels, „#mega“ nur in Labels) | liest |
 | `cotrack_get` | ein Punkt mit Beschreibung, Labels, Fälligkeit, Session-Link und dem Link, der ihn in der Web-App öffnet | liest |

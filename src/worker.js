@@ -23,7 +23,6 @@ const CODE_RE = /^[A-Z]{2}[A-Z0-9]{0,2}$/;
 const QREF_RE = /^([A-Za-z0-9][A-Za-z0-9-]{0,62}):([A-Za-z]{1,4}\d{1,6})$/;
 const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 // Several repositories per project (A168): `repo` holds "owner/a, owner/b" (normRepos); the first is the main one.
-const MAX_REPOS = 10;
 // Labels (decision D48, migration 0014): free tags on items, lower case without "#", a letter or digit first, then also . _ -
 // (normLabels). MAX_LABELS and LABEL_MAX exist in src/ui.html too – keep them in sync.
 const MAX_LABELS = 5;
@@ -2235,14 +2234,14 @@ const likeEscape = (s) => s.replace(/[\\%_]/g, (c) => "\\" + c);
 // Repositories of a project (A168): one or several GitHub "owner/name", separated by commas, spaces or lines; stored as
 // "owner/a, owner/b" – the first is the main one (links like "PR #7" go there). Empty -> null.
 function normRepos(v) {
-  const s = text(v, "repo", 1000);
+  // As many as needed (A168: a project such as "Games" keeps growing); only the length of the field is bounded, as for other texts.
+  const s = text(v, "repo", 20000);
   if (!s) return null;
   const out = [];
   for (const r of s.split(/[\s,;]+/).filter(Boolean)) {
     if (!REPO_RE.test(r)) throw new HttpError(400, "invalid_field", `repo (${r}: owner/name)`);
     if (!out.some((x) => x.toLowerCase() === r.toLowerCase())) out.push(r);
   }
-  if (out.length > MAX_REPOS) throw new HttpError(400, "invalid_field", `repo (at most ${MAX_REPOS})`);
   return out.join(", ");
 }
 export const repoList = (s) => String(s || "").split(/[\s,;]+/).filter(Boolean);

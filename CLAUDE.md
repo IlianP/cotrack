@@ -167,7 +167,7 @@
 - Sources as links (D34): `sourceLink` in `src/ui.html` turns "PR #7", "#12", a commit hash or a repository path into a
   GitHub link when the project has a `repo` (the first of several, A168; "Name#7" / "Name PR #7" link into the repository of
   that name); full addresses get a readable label.
-- Several repositories per project (A168): `repo` holds up to `MAX_REPOS` (10) `owner/name`, stored as "a/b, c/d"
+- Several repositories per project (A168): `repo` holds any number of `owner/name` (no fixed limit, the user's decision; only the field length), stored as "a/b, c/d"
   (`normRepos`, `repoList` in `src/worker.js`; `repoList` in `src/ui.html`); `cotrack_projects` with `repo` matches any of them.
 - Labels (decision D48, methodology v2.20, migration 0014): free labels on items of every kind, column `labels` = comma list,
   lower case, no "#", at most `MAX_LABELS` (5) of at most `LABEL_MAX` (30) characters matching `LABEL_RE` – all three in

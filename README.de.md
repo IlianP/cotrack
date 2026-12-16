@@ -102,7 +102,7 @@ Alles, was cotrack kann – von Teilpunkten, Fälligkeiten und Rückgängig bis 
   `L` (≤ 1 Tag) · `XL`, Nutzen gering · mittel · hoch. Die KI schätzt beides beim Anlegen (gestrichelt bzw. mit „?“, bis du es mit
   einem Tipp bestätigst oder änderst); Entscheidungen erben den Nutzen der Punkte, die auf sie warten. Next sortiert danach,
   die Statistiken haben einen eigenen Reiter.
-- **Projekte** – eines pro GitHub-Repository (oder beliebig; ein Projekt kann auch bis zu zehn Repositories umfassen), dazu
+- **Projekte** – eines pro GitHub-Repository (oder beliebig; ein Projekt kann auch mehrere Repositories umfassen), dazu
   eine projektübergreifende Ansicht. Jedes hat einen eindeutigen Slug und ein optionales, selbst gewähltes **Kürzel** aus
   2–4 Zeichen (z. B. `CT`) für qualifizierte Kennungen wie `CT:A14`, wenn eine Unterhaltung mehrere Projekte berührt.
 - **Repository-Zuordnung** – eine `COTRACK.md` im Repo-Root sagt KI-Assistenten, zu welchem Projekt das Repository
@@ -331,7 +331,7 @@ Das Token bestimmt den Akteur (`user` oder `ai`), der bei jeder Änderung festge
 | Methode | Pfad | Zweck |
 |---|---|---|
 | GET | `/api/projects` | Projekte auflisten (mit Anzahl offener Punkte) |
-| POST | `/api/projects` | anlegen `{slug, name?, repo?, code?}` (ohne `code` wird eines aus dem Slug vorgeschlagen; `repo` = ein oder bis zu 10 GitHub-`owner/name`, durch Komma getrennt – das erste ist das Haupt-Repository, auch bei `PATCH`) |
+| POST | `/api/projects` | anlegen `{slug, name?, repo?, code?}` (ohne `code` wird eines aus dem Slug vorgeschlagen; `repo` = ein oder mehrere GitHub-`owner/name`, durch Komma getrennt – das erste ist das Haupt-Repository, auch bei `PATCH`) |
 | PATCH | `/api/projects/:slug` | ändern `{name?, repo?, code?, archived?}`; `code` lässt sich einmal setzen und danach nie ändern. `:slug` darf auch das Kürzel sein |
 | GET | `/api/code-suggestion?slug=` | erstes freies Kürzel für einen Slug (Initialen, dann die ersten 2–4 Buchstaben) |
 | GET | `/api/projects/:slug/items?status=open\|closed\|all&kind=&owner=&label=&q=&format=text&lang=de\|en` | Punkte auflisten (`format=text`: eine kompakte Zeile je Punkt, für KI-Assistenten); mit den Punkten anderer Projekte, die hier mit angezeigt werden (`also_in`, dazu `ext_open`/`ext_next` für Verknüpfungen außerhalb der Liste), außer mit `shared=0`; `label=a,b`: nur Punkte mit einem dieser Labels; `q` sucht auch in Labels, `q=#mega` nur in Labels |

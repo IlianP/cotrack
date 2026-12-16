@@ -100,7 +100,7 @@ Everything cotrack does – from sub-items, due dates and undo to statistics and
   `L` (≤ 1 day) · `XL`, benefit low · medium · high. The AI estimates both when it adds an item (shown dashed / with "?" until you
   confirm or change them with one tap); decisions inherit the benefit of what waits for them. Next sorts by them, and the
   statistics have a tab of their own.
-- **Projects** – one per GitHub repository (or anything else; a project can also cover up to ten repositories), plus a
+- **Projects** – one per GitHub repository (or anything else; a project can also cover several repositories), plus a
   cross-project view. Each has a unique slug and an optional 2–4 character **code** you choose (e.g. `CT`), used for
   qualified references like `CT:A14` when one conversation spans several projects.
 - **Repository link** – a `COTRACK.md` in the repo root tells AI assistants which project the repo belongs to
@@ -317,7 +317,7 @@ The token decides the actor (`user` or `ai`) recorded on every change.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/projects` | list projects (with open counts) |
-| POST | `/api/projects` | create `{slug, name?, repo?, code?}` (without `code` one is suggested from the slug; `repo` = one or up to 10 GitHub `owner/name`, separated by commas – the first is the main one, also on `PATCH`) |
+| POST | `/api/projects` | create `{slug, name?, repo?, code?}` (without `code` one is suggested from the slug; `repo` = one or more GitHub `owner/name`, separated by commas – the first is the main one, also on `PATCH`) |
 | PATCH | `/api/projects/:slug` | update `{name?, repo?, code?, archived?}`; `code` can be set once and never changed. `:slug` may also be the code |
 | GET | `/api/code-suggestion?slug=` | first free code for a slug (initials, then first 2–4 letters) |
 | GET | `/api/projects/:slug/items?status=open\|closed\|all&kind=&owner=&label=&q=&format=text&lang=de\|en` | list items (`format=text`: one compact line per item, for AI assistants); includes items of other projects shown here (`also_in`, with `ext_open`/`ext_next` for links outside the list) unless `shared=0`; `label=a,b`: only items with one of these labels; `q` searches labels too, `q=#mega` only labels |

@@ -24,7 +24,7 @@ The whole server is in [`src/mcp.js`](../src/mcp.js) (no library, easy to read).
 |---|---|---|
 | `cotrack_projects` | projects (slug, code, repositories) with the number of open items; with `repo` only the project for that repository (a project can have several), with `archived` archived ones too | reads |
 | `cotrack_project_create` | create a project, with your slug and code (only when you ask for it) | writes |
-| `cotrack_project_update` | rename a project, set its repositories (`repo`: up to 10 `owner/name`, comma separated, the first is the main one; replaces the whole list – also on `cotrack_project_create`), add a code, archive or restore it (`archived`) | writes |
+| `cotrack_project_update` | rename a project, set its repositories (`repo`: one or more `owner/name`, comma separated, the first is the main one; replaces the whole list – also on `cotrack_project_create`), add a code, archive or restore it (`archived`) | writes |
 | `cotrack_status` | session start: footer + open items + version number; 📝 = the item has a description; `#name` = label; items of other projects shown here carry their code ("FIN:W3"); if the project has labels, a "Labels:" line names them with their number of open items; `label` = only items with that label | reads |
 | `cotrack_list` | filtered list (status, category, owner, `label`, search – `q` searches labels too, "#mega" labels only) | reads |
 | `cotrack_get` | one item with its description, labels, due date, session link and the link that opens it in the web app | reads |

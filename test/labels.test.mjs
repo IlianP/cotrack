@@ -160,6 +160,11 @@ describe("several repositories per project (A168)", () => {
       assert.match(r.text, new RegExp(`^${p} `), `${repo}: ${r.text}`);
     }
     assert.equal((await api(`/projects/${p}`, { method: "PATCH", body: { repo: "kein repo" } })).status, 400);
+    // no fixed number: a collection such as "Games" keeps growing
+    const many = Array.from({ length: 30 }, (_, i) => `IlianP/Game${i + 1}`);
+    const big = await api(`/projects/${p}`, { method: "PATCH", body: { repo: many.join(", ") } });
+    assert.equal(big.status, 200);
+    assert.equal(big.body.project.repo, many.join(", "));
     const up = await api(`/projects/${p}`, { method: "PATCH", body: { repo: "IlianP/SumFuse" } });
     assert.equal(up.body.project.repo, "IlianP/SumFuse");
   });
