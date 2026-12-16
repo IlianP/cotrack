@@ -19,7 +19,7 @@ Reply in the language of the conversation and set `lang` for `cotrack_footer` to
 | … `all` | all projects; references then carry the code (`CT:D9`) |
 | … `ideas` | straight to the idea review (step 4) |
 | … `<slug or code>` | that project |
-| … `<slug or code> <label>` | that project, only items with that label (e.g. `PrioFlow games megaminer`) |
+| … `<slug or code> <label>` | that project, only items with that label (e.g. `PrioFlow games puzzle`) |
 
 ## 1. Project and data
 

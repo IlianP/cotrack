@@ -26,7 +26,7 @@ The whole server is in [`src/mcp.js`](../src/mcp.js) (no library, easy to read).
 | `cotrack_project_create` | create a project, with your slug and code (only when you ask for it) | writes |
 | `cotrack_project_update` | rename a project, set its repositories (`repo`: one or more `owner/name`, comma separated, the first is the main one; replaces the whole list – also on `cotrack_project_create`), add a code, archive or restore it (`archived`) | writes |
 | `cotrack_status` | session start: footer + open items + version number; 📝 = the item has a description; `#name` = label; items of other projects shown here carry their code ("FIN:W3"); if the project has labels, a "Labels:" line names them with their number of open items; `label` = only items with that label | reads |
-| `cotrack_list` | filtered list (status, category, owner, `label`, search – `q` searches labels too, "#mega" labels only) | reads |
+| `cotrack_list` | filtered list (status, category, owner, `label`, search – `q` searches labels too, "#puz" labels only) | reads |
 | `cotrack_get` | one item with its description, labels, due date, session link and the link that opens it in the web app | reads |
 | `cotrack_add` | add a new item – short title (at most 80 characters), brief description (about five lines, details via a link in `source` – normally one source, up to 3, one per line); from 100 characters of title or 600 of description the server answers with a note; for A and I with estimated effort (`effort` XS–XL) and benefit (`benefit` low/medium/high); `due` = a real date (YYYY-MM-DD), never estimated; `session` = the address of its own session, with every change when the AI knows it (Claude Code), never guessed – also on `cotrack_update` and `cotrack_convert`; when the AI changes an item last worked on in Claude Code without `session`, the answer reminds it; the server records the origin itself (which client, e.g. "via claude.ai") – from the connection's `clientInfo` and the name of its OAuth registration, "unknown" for fixed tokens | writes |
 | `cotrack_update` | change, close (`done`), drop (`dropped`); `check`/`uncheck` ticks sub-items of an action; change `effort`/`benefit`; set or clear `due`; `also_in` = further projects where the item is shown as well; `labels` = the item's labels (replaces all, empty clears) – both also on `cotrack_add` | writes |
@@ -50,8 +50,8 @@ send `project: "IMM"` with `cotrack_update` for FIN:W3, as long as the item is s
 `cotrack_add`/`cotrack_update` sets them (comma separated, at most 5, lower case, without "#"), `label` filters
 `cotrack_status`, `cotrack_list` and `cotrack_footer` (several separated by commas: items with any of them). If `COTRACK.md`
 has a `label:` line, the AI passes that label there and sets it on new items; otherwise it uses existing labels and creates
-a new one only when needed. If a label is new in the project and resembles an existing one ("mega-miner" next to
-"megaminer"), the answer says so; a brand-new label in a project that already has labels gets a note listing the existing ones.
+a new one only when needed. If a label is new in the project and resembles an existing one ("puzzles" next to
+"puzzle"), the answer says so; a brand-new label in a project that already has labels gets a note listing the existing ones.
 
 ## Language
 

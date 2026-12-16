@@ -19,7 +19,7 @@ Antworte in der Sprache der Unterhaltung und setze `lang` bei `cotrack_footer` p
 | … `alle` | alle Projekte; Kennungen dann mit Kürzel (`CT:D9`) |
 | … `ideen` | direkt zur Ideen-Sichtung (Schritt 4) |
 | … `<Slug oder Kürzel>` | dieses Projekt |
-| … `<Slug oder Kürzel> <Label>` | dieses Projekt, nur Punkte mit diesem Label (z. B. `PrioFlow games megaminer`) |
+| … `<Slug oder Kürzel> <Label>` | dieses Projekt, nur Punkte mit diesem Label (z. B. `PrioFlow games puzzle`) |
 
 ## 1. Projekt und Daten
 

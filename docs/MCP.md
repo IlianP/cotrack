@@ -26,7 +26,7 @@ Der ganze Server steht in [`src/mcp.js`](../src/mcp.js) (ohne Bibliothek, gut le
 | `cotrack_project_create` | Projekt anlegen, mit deinem Slug und Kürzel (nur auf deinen Wunsch) | schreibt |
 | `cotrack_project_update` | Projekt umbenennen, Repositories setzen (`repo`: ein oder mehrere `owner/name`, durch Komma, das erste ist das Haupt-Repository; ersetzt die ganze Liste – auch bei `cotrack_project_create`), Kürzel nachtragen, archivieren oder zurückholen (`archived`) | schreibt |
 | `cotrack_status` | Session-Start: Fußzeile + offene Punkte + Stand-Nummer; 📝 = Punkt hat eine Beschreibung; `#name` = Label; Punkte anderer Projekte, die hier mit angezeigt werden, stehen mit Kürzel da („FIN:W3“); hat das Projekt Labels, nennt eine Zeile „Labels:“ sie mit der Zahl offener Punkte; `label` = nur Punkte mit diesem Label | liest |
-| `cotrack_list` | gefilterte Liste (Status, Kategorie, Zuständigkeit, `label`, Suche – `q` sucht auch in Labels, „#mega“ nur in Labels) | liest |
+| `cotrack_list` | gefilterte Liste (Status, Kategorie, Zuständigkeit, `label`, Suche – `q` sucht auch in Labels, „#puz“ nur in Labels) | liest |
 | `cotrack_get` | ein Punkt mit Beschreibung, Labels, Fälligkeit, Session-Link und dem Link, der ihn in der Web-App öffnet | liest |
 | `cotrack_add` | neuen Punkt anlegen – kurzer Titel (höchstens 80 Zeichen), knappe Beschreibung (etwa fünf Zeilen, Details per Link in `source` – normalerweise eine Quelle, bis zu 3, eine pro Zeile); ab 100 Zeichen Titel bzw. 600 Zeichen Beschreibung antwortet der Server mit einem Hinweis; bei A und I mit geschätztem Aufwand (`effort` XS–XL) und Nutzen (`benefit` low/medium/high); `due` = echter Termin (JJJJ-MM-TT), nie geschätzt; `session` = Adresse der eigenen Session, bei jeder Änderung, wenn die KI sie kennt (Claude Code), nie geraten – auch bei `cotrack_update` und `cotrack_convert`; ändert die KI ohne `session` einen Punkt, der zuletzt in Claude Code bearbeitet wurde, erinnert die Antwort daran; die Herkunft (welcher Client, z. B. „über claude.ai“) erfasst der Server selbst – aus dem `clientInfo` der Verbindung und dem Namen der OAuth-Registrierung, bei festen Tokens „unbekannt“ | schreibt |
 | `cotrack_update` | ändern, abschließen (`done`), verwerfen (`dropped`); `check`/`uncheck` hakt Teilpunkte einer Aufgabe ab; `effort`/`benefit` ändern; `due` setzen oder löschen; `also_in` = weitere Projekte, in denen der Punkt mit angezeigt wird; `labels` = Labels des Punkts (ersetzt alle, leer löscht) – beides auch bei `cotrack_add` | schreibt |
@@ -50,7 +50,7 @@ die KI gerade in IMM, darf sie bei `cotrack_update` für FIN:W3 `project: "IMM"`
 bei `cotrack_add`/`cotrack_update` setzt sie (durch Komma, höchstens 5, klein, ohne „#“), `label` filtert `cotrack_status`,
 `cotrack_list` und `cotrack_footer` (mehrere durch Komma: Punkte mit einem davon). Steht in der `COTRACK.md` eine Zeile
 `label:`, gibt die KI dieses Label dort mit und setzt es an neuen Punkten; sonst nutzt sie vorhandene Labels und legt ein
-neues nur bei Bedarf an. Ist ein Label neu im Projekt und ähnelt einem vorhandenen („mega-miner“ neben „megaminer“), sagt
+neues nur bei Bedarf an. Ist ein Label neu im Projekt und ähnelt einem vorhandenen („puzzles“ neben „puzzle“), sagt
 die Antwort das; ein ganz neues Label in einem Projekt, das schon Labels hat, bekommt einen Hinweis mit den vorhandenen.
 
 ## Sprache

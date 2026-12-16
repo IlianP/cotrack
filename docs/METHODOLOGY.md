@@ -152,14 +152,14 @@
     field for them; the compact view still shows none.
   - Reason: when a new source came along (concept → PR), the AI overwrote the old one, and the first reference was lost.
   - Footer and prompt stay unchanged; the rule lives in the server's instructions and in the tool description.
-- **Labels (v2.20, decision D48):** An item of any category can carry **labels** – free keywords such as `#megaminer` for
+- **Labels (v2.20, decision D48):** An item of any category can carry **labels** – free keywords such as `#puzzle` for
   parts of a project, e.g. one game in a project "games". **At most five** per item, lower case and without "#" (letters
   and digits first, then also `.` `_` `-`; at most 30 characters each). There is no list of its own: a project's labels
   come from its items. When a label, a project of its own or "Also shown in" fits best is still open (D50).
   - If the repository's `COTRACK.md` has a **`label:`** line, the AI passes that label as a filter to `cotrack_status`,
     `cotrack_list` and `cotrack_footer` and sets it on new items. Otherwise it uses existing labels (`cotrack_status` names
-    them) and creates a new one only when none fits. If a new label resembles an existing one ("mega-miner" next to
-    "megaminer"), the MCP server answers with a note.
+    them) and creates a new one only when none fits. If a new label resembles an existing one ("puzzles" next to
+    "puzzle"), the MCP server answers with a note.
   - The web app shows labels as a small "#name" on the card. The `#` filter next to You/AI appears only when the project
     has labels (one or several; board, Next, Chains and statistics follow it, remembered per project and device).
     Renaming, merging and removing work in the filter menu (✎), for all items at once. With `/convert` the labels move
@@ -169,7 +169,7 @@
 - **PrioFlow (optional, skill):** Instead of picking from the list yourself, you call the `prioflow` skill. The model rates
   the open items (unblocks others, quick to do, deadline and age, impact on the project goal; warnings as weight), proposes
   the next three and guides you through them one by one until you say "stop". The model does the rating, not the server –
-  so you can choose the model and the reasoning effort freely. With a label ("PrioFlow games megaminer" or `label:` in
+  so you can choose the model and the reasoning effort freely. With a label ("PrioFlow games puzzle" or `label:` in
   `COTRACK.md`) it rates only the items with that label (since v2.20). Not part of the prompt:
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.

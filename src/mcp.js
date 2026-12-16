@@ -713,7 +713,7 @@ const CODE_SESSION_RE = /^https:\/\/claude\.ai\/code\//i;
 const sessionHint = (before, args, M) => (!("session" in args) && CODE_SESSION_RE.test(before.last_session || "") ? "\n" + M.sessionMissing : "");
 const projectTitle = (p) => `${p.slug}${p.code ? ` [${p.code}]` : ""} – ${p.name}${p.repo ? ` (${p.repo})` : ""}`;
 
-// D48: a label the project does not use yet is often a variant of one it does ("mega-miner" next to "megaminer").
+// D48: a label the project does not use yet is often a variant of one it does ("puzzles" next to "puzzle").
 const squash = (l) => l.replace(/[._-]/g, "");
 function editDistance(a, b) {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);

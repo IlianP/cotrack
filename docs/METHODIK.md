@@ -152,7 +152,7 @@
     mehrzeiliges Feld; die kompakte Ansicht zeigt weiter keine.
   - Anlass: Kam eine neue Quelle dazu (Konzept → PR), überschrieb die KI die alte, und der erste Verweis war weg.
   - Fußzeile und Prompt bleiben unverändert; die Regel steht in der Server-Anweisung und in der Werkzeugbeschreibung.
-- **Labels (v2.20, Entscheidung D48):** Ein Punkt jeder Kategorie kann **Labels** tragen – freie Schlagworte wie `#megaminer`
+- **Labels (v2.20, Entscheidung D48):** Ein Punkt jeder Kategorie kann **Labels** tragen – freie Schlagworte wie `#puzzle`
   für Teilbereiche eines Projekts, z. B. ein Spiel im Projekt „games“. **Höchstens fünf** je Punkt, klein geschrieben und
   ohne „#“ (vorn Buchstaben und Ziffern, danach auch `.` `_` `-`; je höchstens 30 Zeichen). Eine eigene Liste gibt es nicht:
   Die Labels eines Projekts ergeben sich aus seinen Punkten. Wann ein Label, ein eigenes Projekt oder „Auch angezeigt in“
@@ -160,7 +160,7 @@
   - Steht in der `COTRACK.md` des Repositorys eine Zeile **`label:`**, gibt die KI dieses Label bei `cotrack_status`,
     `cotrack_list` und `cotrack_footer` als Filter mit und setzt es an neuen Punkten. Sonst nutzt sie vorhandene Labels
     (`cotrack_status` nennt sie) und legt ein neues nur an, wenn keins passt. Ähnelt ein neues Label einem vorhandenen
-    („mega-miner“ neben „megaminer“), antwortet der MCP-Server mit einem Hinweis.
+    („puzzles“ neben „puzzle“), antwortet der MCP-Server mit einem Hinweis.
   - Die Web-App zeigt Labels als kleines „#name“ auf der Karte. Der Filter `#` neben Du/KI erscheint nur, wenn das Projekt
     Labels hat (eines oder mehrere; Board, Next, Ketten und Statistiken folgen ihm, gespeichert je Projekt und Gerät).
     Umbenennen, Zusammenlegen und Entfernen gehen im Filter-Menü (✎) für alle Punkte auf einmal. Bei `/convert` wandern
@@ -171,7 +171,7 @@
   bewertet die offenen Punkte (macht andere frei, schnell erledigt, Frist und Alter, Wirkung aufs Projektziel; Warnungen
   als Gewicht), schlägt die drei nächsten vor und führt dich der Reihe nach durch, bis du „Stopp“ sagst. Die Bewertung
   macht das Modell, nicht der Server – so lassen sich Modell und Denkaufwand frei wählen. Mit einem Label („PrioFlow games
-  megaminer“ oder `label:` in der `COTRACK.md`) bewertet es nur die Punkte mit diesem Label (seit v2.20). Kein Teil des Prompts:
+  puzzle“ oder `label:` in der `COTRACK.md`) bewertet es nur die Punkte mit diesem Label (seit v2.20). Kein Teil des Prompts:
   [skills/de/prioflow/SKILL.md](../skills/de/prioflow/SKILL.md).
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen

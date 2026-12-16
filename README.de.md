@@ -107,12 +107,12 @@ Alles, was cotrack kann – von Teilpunkten, Fälligkeiten und Rückgängig bis 
   2–4 Zeichen (z. B. `CT`) für qualifizierte Kennungen wie `CT:A14`, wenn eine Unterhaltung mehrere Projekte berührt.
 - **Repository-Zuordnung** – eine `COTRACK.md` im Repo-Root sagt KI-Assistenten, zu welchem Projekt das Repository
   gehört ([Details unten](#repository-zuordnung)).
-- **Labels** – freie Labels wie `#megaminer` an jedem Punkt, für Teilbereiche eines Projekts (z. B. ein Spiel im Projekt
+- **Labels** – freie Labels wie `#puzzle` an jedem Punkt, für Teilbereiche eines Projekts (z. B. ein Spiel im Projekt
   „games“); höchstens fünf je Punkt, kleingeschrieben. Die Labels eines Projekts ergeben sich aus seinen Punkten – eine
   Liste zu pflegen gibt es nicht. Der Filter `#` neben Du/KI (nur, solange das Projekt Labels hat) wählt eines oder
   mehrere; Board, Next, Ketten und Statistiken folgen ihm, und ein Label auf einer Karte filtert danach. Der
   Bearbeiten-Dialog schlägt beim Tippen Labels vor (ein Teil des Namens reicht); ✎ im Filter-Menü benennt ein Label bei
-  allen Punkten um, legt es zusammen oder entfernt es. Suche und Schnellzugriff finden Labels (`#mega` sucht nur in
+  allen Punkten um, legt es zusammen oder entfernt es. Suche und Schnellzugriff finden Labels (`#puz` sucht nur in
   Labels). Die KI setzt sie mit `labels` und nimmt das Label eines Repositorys aus seiner `COTRACK.md` (`label:`).
 - **MCP-Server** – funktioniert mit Claude (claude.ai, Claude Code) und ChatGPT; die Antworten sind kompakter Text, um
   Tokens zu sparen.
@@ -286,7 +286,7 @@ cd skills/de && zip -r prioflow.zip prioflow
 ```
 
 Zusätze: `alle` (alle Projekte), `ideen` (direkt zur Ideen-Runde) oder ein Projekt, auf Wunsch mit Label
-(`PrioFlow games megaminer`: nur Punkte mit diesem Label; steht `label:` in der `COTRACK.md`, gilt dieses). Die englische Fassung liegt
+(`PrioFlow games puzzle`: nur Punkte mit diesem Label; steht `label:` in der `COTRACK.md`, gilt dieses). Die englische Fassung liegt
 in [`skills/en/prioflow`](skills/en/prioflow/SKILL.md). Der Skill braucht keine Zeile im Prompt; für ChatGPT ist er
 nicht eingerichtet.
 
@@ -316,7 +316,7 @@ optionalen Zeile `label:` benennen. Die KI gibt es dann bei `cotrack_status`, `c
 ```markdown
 project: games
 code: GAM
-label: megaminer
+label: puzzle
 ```
 
 ## API
@@ -334,7 +334,7 @@ Das Token bestimmt den Akteur (`user` oder `ai`), der bei jeder Änderung festge
 | POST | `/api/projects` | anlegen `{slug, name?, repo?, code?}` (ohne `code` wird eines aus dem Slug vorgeschlagen; `repo` = ein oder mehrere GitHub-`owner/name`, durch Komma getrennt – das erste ist das Haupt-Repository, auch bei `PATCH`) |
 | PATCH | `/api/projects/:slug` | ändern `{name?, repo?, code?, archived?}`; `code` lässt sich einmal setzen und danach nie ändern. `:slug` darf auch das Kürzel sein |
 | GET | `/api/code-suggestion?slug=` | erstes freies Kürzel für einen Slug (Initialen, dann die ersten 2–4 Buchstaben) |
-| GET | `/api/projects/:slug/items?status=open\|closed\|all&kind=&owner=&label=&q=&format=text&lang=de\|en` | Punkte auflisten (`format=text`: eine kompakte Zeile je Punkt, für KI-Assistenten); mit den Punkten anderer Projekte, die hier mit angezeigt werden (`also_in`, dazu `ext_open`/`ext_next` für Verknüpfungen außerhalb der Liste), außer mit `shared=0`; `label=a,b`: nur Punkte mit einem dieser Labels; `q` sucht auch in Labels, `q=#mega` nur in Labels |
+| GET | `/api/projects/:slug/items?status=open\|closed\|all&kind=&owner=&label=&q=&format=text&lang=de\|en` | Punkte auflisten (`format=text`: eine kompakte Zeile je Punkt, für KI-Assistenten); mit den Punkten anderer Projekte, die hier mit angezeigt werden (`also_in`, dazu `ext_open`/`ext_next` für Verknüpfungen außerhalb der Liste), außer mit `shared=0`; `label=a,b`: nur Punkte mit einem dieser Labels; `q` sucht auch in Labels, `q=#puz` nur in Labels |
 | POST | `/api/projects/:slug/items` | anlegen `{kind, title, short?, body?, owner?, status?, waiting_on?, also_in?, labels?, source?, session?, due?, effort?, benefit?, seq?}` – `waiting_on` darf Punkte anderer Projekte nennen (`"IMM:A2"`), `also_in` nennt weitere Projekte, die den Punkt mit anzeigen (`"IMM"`); `labels` = bis zu 5 Labels, als Text (durch Komma, Leerzeichen oder Semikolon getrennt) oder Liste – gespeichert klein und ohne „#“, vorn Buchstaben und Ziffern, danach auch `.` `_` `-`, je höchstens 30 Zeichen; leer löscht (auch bei `PATCH`); `source` = bis zu 3 Quellen, eine pro Zeile; `session` = https-Adresse des Chats oder der Coding-Session, aus der die Änderung kommt (gespeichert als `first_session`/`last_session`, auch bei `PATCH` und `convert`; leer löscht sie); `effort` `XS\|S\|M\|L\|XL`, `benefit` `low\|medium\|high`, nur für A und I; `sized_by` hält fest, wer sie gesetzt hat (`ai` = Schätzung); `confirmed: true` markiert Werte, die der Nutzer im Chat genannt oder bestätigt hat |
 | GET / PATCH / DELETE | `/api/projects/:slug/items/:ref` | lesen / ändern / löschen, z. B. `.../items/A3` oder qualifiziert `.../items/CT:A3`; `PATCH {check: 2}` / `{uncheck: "Text"}` hakt einen Teilpunkt einer Aufgabe ab (Nummer, `"2,3"` oder Text), ohne die Beschreibung neu zu schreiben; `PATCH {effort, benefit}` setzt sie – unverändert erneut gesendet, bestätigt das eine Schätzung (mit dem Nutzer-Token hält `sized_by: "ai"` sie als Schätzung, für Rückgängig); `expect: {status: "done", …}` schreibt nur, wenn der Punkt diese Werte noch hat, sonst 409 `conflict`; `undo: true` vermerkt am Ereignis, dass es eine frühere Änderung zurücknimmt (Rückgängig der Web-App); nimmt es die letzte Änderung des Punkts ganz zurück, gehen Änderungszeitpunkt und -autor (und ein Erledigt-Zeitpunkt) auf den Stand davor, am Ereignis vermerkt als `undo: {at, by}` |
 | POST | `/api/projects/:slug/items/:ref/restore` | einen gelöschten Punkt unter seiner eigenen Kennung zurückholen, aus dem Schnappschuss in seinem letzten Ereignis (nur solange das Löschen sein jüngstes Ereignis ist) |

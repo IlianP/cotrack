@@ -105,11 +105,11 @@ Everything cotrack does – from sub-items, due dates and undo to statistics and
   qualified references like `CT:A14` when one conversation spans several projects.
 - **Repository link** – a `COTRACK.md` in the repo root tells AI assistants which project the repo belongs to
   ([details below](#linking-a-repository)).
-- **Labels** – free labels such as `#megaminer` on any item, for parts of a project (e.g. one game in a project "games");
+- **Labels** – free labels such as `#puzzle` on any item, for parts of a project (e.g. one game in a project "games");
   at most five per item, lower case. A project's labels come from its items – there is no list to keep. The `#` filter next
   to You/AI (shown only while the project has labels) picks one or several; board, Next, Chains and statistics follow it,
   and a label on a card filters to it. The edit dialog suggests labels as you type (part of the name is enough); ✎ in the
-  filter menu renames, merges or removes a label on every item. Search and quick access find labels (`#mega` searches
+  filter menu renames, merges or removes a label on every item. Search and quick access find labels (`#puz` searches
   labels only). The AI sets them with `labels` and takes a repository's label from its `COTRACK.md` (`label:`).
 - **MCP server** – works with Claude (claude.ai, Claude Code) and ChatGPT; answers are compact text to save tokens.
 - **Live** – the web app picks up changes made by you or an AI within a few seconds.
@@ -273,7 +273,7 @@ cd skills/en && zip -r prioflow.zip prioflow
 ```
 
 Arguments: `all` (all projects), `ideas` (straight to the idea round) or a project, optionally with a label
-(`PrioFlow games megaminer`: only items with that label; with `label:` in `COTRACK.md` that one applies). The German version is in
+(`PrioFlow games puzzle`: only items with that label; with `label:` in `COTRACK.md` that one applies). The German version is in
 [`skills/de/prioflow`](skills/de/prioflow/SKILL.md). The skill needs no line in the prompt; it is not set up for ChatGPT.
 
 ## Linking a repository
@@ -302,7 +302,7 @@ items with that label) and sets it on new items:
 ```markdown
 project: games
 code: GAM
-label: megaminer
+label: puzzle
 ```
 
 ## API
@@ -320,7 +320,7 @@ The token decides the actor (`user` or `ai`) recorded on every change.
 | POST | `/api/projects` | create `{slug, name?, repo?, code?}` (without `code` one is suggested from the slug; `repo` = one or more GitHub `owner/name`, separated by commas – the first is the main one, also on `PATCH`) |
 | PATCH | `/api/projects/:slug` | update `{name?, repo?, code?, archived?}`; `code` can be set once and never changed. `:slug` may also be the code |
 | GET | `/api/code-suggestion?slug=` | first free code for a slug (initials, then first 2–4 letters) |
-| GET | `/api/projects/:slug/items?status=open\|closed\|all&kind=&owner=&label=&q=&format=text&lang=de\|en` | list items (`format=text`: one compact line per item, for AI assistants); includes items of other projects shown here (`also_in`, with `ext_open`/`ext_next` for links outside the list) unless `shared=0`; `label=a,b`: only items with one of these labels; `q` searches labels too, `q=#mega` only labels |
+| GET | `/api/projects/:slug/items?status=open\|closed\|all&kind=&owner=&label=&q=&format=text&lang=de\|en` | list items (`format=text`: one compact line per item, for AI assistants); includes items of other projects shown here (`also_in`, with `ext_open`/`ext_next` for links outside the list) unless `shared=0`; `label=a,b`: only items with one of these labels; `q` searches labels too, `q=#puz` only labels |
 | POST | `/api/projects/:slug/items` | create `{kind, title, short?, body?, owner?, status?, waiting_on?, also_in?, labels?, source?, session?, due?, effort?, benefit?, seq?}` – `waiting_on` may name items of other projects (`"IMM:A2"`), `also_in` lists further projects that show the item (`"IMM"`); `labels` = up to 5 labels, a string (separated by comma, space or semicolon) or an array – stored lower case without "#", letters and digits first, then also `.` `_` `-`, at most 30 characters each; empty clears (on `PATCH` too); `source` = up to 3 sources, one per line; `session` = the https address of the chat or coding session the change comes from (kept as `first_session`/`last_session`, on `PATCH` and `convert` too; empty clears it); `effort` `XS\|S\|M\|L\|XL`, `benefit` `low\|medium\|high`, only for A and I; `sized_by` records who set them (`ai` = estimate); `confirmed: true` marks values the user named or confirmed in a chat |
 | GET / PATCH / DELETE | `/api/projects/:slug/items/:ref` | read / update / delete, e.g. `.../items/A3` or qualified `.../items/CT:A3`; `PATCH {check: 2}` / `{uncheck: "text"}` ticks a sub-item of an action (number, `"2,3"` or text) without rewriting the body; `PATCH {effort, benefit}` sets them – sending them again unchanged confirms an estimate (with the user token, `sized_by: "ai"` keeps them an estimate, used by undo); `expect: {status: "done", …}` writes only if the item still holds these values, otherwise 409 `conflict`; `undo: true` notes on the event that it puts back an earlier change (the web app's undo); when it puts back all of the item's latest change, the item's changed time and author (and a closing time) return to what they were before, noted on the event as `undo: {at, by}` |
 | POST | `/api/projects/:slug/items/:ref/restore` | bring a deleted item back under its own reference, from the snapshot in its last event (only while the deletion is its latest event) |
