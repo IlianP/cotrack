@@ -22,6 +22,13 @@ const CODE_RE = /^[A-Z]{2}[A-Z0-9]{0,2}$/;
 // Qualified reference: "<code or slug>:<ref>", e.g. "CT:A14".
 const QREF_RE = /^([A-Za-z0-9][A-Za-z0-9-]{0,62}):([A-Za-z]{1,4}\d{1,6})$/;
 const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
+// Several repositories per project (A168): `repo` holds "owner/a, owner/b" (normRepos); the first is the main one.
+const MAX_REPOS = 10;
+// Labels (decision D48, migration 0014): free tags on items, lower case without "#", a letter or digit first, then also . _ -
+// (normLabels). MAX_LABELS and LABEL_MAX exist in src/ui.html too – keep them in sync.
+const MAX_LABELS = 5;
+const LABEL_MAX = 30;
+const LABEL_RE = /^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Texts the server writes itself (text lists, STATUS.md section), per language. The language comes from the request
 // (`lang=de|en`) or else from the instance setting `language` (web app ☰ → Sprache, which also sets the web app's own
@@ -190,7 +197,7 @@ async function guestAllowed(request, env) {
 // Items of the demo projects, and of the projects in the snapshot (copied ones such as Patchwerk), which the reset restores.
 async function guestGuard(db, seg, method, project) {
   if (method === "GET" || method === "HEAD") return;
-  if (seg[0] === "projects" && seg[2] === "items" && project) {
+  if (seg[0] === "projects" && (seg[2] === "items" || seg[2] === "labels") && project) {
     if (DEMO_SLUGS.includes(project.slug)) return;
     await ensureSnapshot(db);
     if (await db.prepare("SELECT 1 FROM demo_snap_projects WHERE slug = ?").bind(project.slug).first()) return;
@@ -272,7 +279,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
   const method = req.method;
   const q = url.searchParams;
   // Guests write only items of demo projects: everything else that writes stops here; items are checked once the project is known.
-  if (guest && !(seg[0] === "projects" && seg[2] === "items")) await guestGuard(db, seg, method, null);
+  if (guest && !(seg[0] === "projects" && (seg[2] === "items" || seg[2] === "labels"))) await guestGuard(db, seg, method, null);
 
   if (seg.length === 1 && seg[0] === "me" && method === "GET") return json({ actor, ...(guest ? { guest: true } : {}) });
 
@@ -308,7 +315,8 @@ async function route(req, db, url, actor, { guest = false } = {}) {
     const project = q.get("project") ? (await getProject(db, q.get("project"))).slug : null;
     // projects=a,b: only these (the web app sends the projects a demo guest sees)
     const projects = q.get("projects") ? q.get("projects").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 200) : null;
-    return json(await buildStats(db, { project, projects, tz: clampInt(q.get("tz"), -840, 840, 0) }));
+    // label=a,b: only items with one of these labels (D48)
+    return json(await buildStats(db, { project, projects, tz: clampInt(q.get("tz"), -840, 840, 0), label: q.get("label") || null }));
   }
 
   // Suggested project code for a slug, e.g. GET /api/code-suggestion?slug=festival-workshop-planner
@@ -328,6 +336,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
       max: clampInt(q.get("max"), 1, 30, 8),
       layout: normLayout(q.get("layout")),
       lang: optLang(q.get("lang")),
+      label: q.get("label") || null,
     });
     if (q.get("format") === "text") return plain(textLine);
     return json({ footer: textLine });
@@ -371,7 +380,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
           if (q.get("format") === "text") {
             if (q.get("shared") === "0") await annotateLinks(db, items); // ext_open: which blockers outside the list are still open
             const [kinds, lang, codes] = await Promise.all([listKinds(db, true), langFor(db, q), projectCodes(db)]);
-            return plain(itemsAsText(items, kinds, { lang, viewSlug: project.slug, codes }));
+            return plain(itemsAsText(items, kinds, { lang, viewSlug: project.slug, codes, label: q.get("label") }));
           }
           return json({ items });
         }
@@ -393,6 +402,12 @@ async function route(req, db, url, actor, { guest = false } = {}) {
         return json(await convertItem(db, project, item, await readJson(req), actor), 201);
       }
     }
+    // Labels of the project (D48): GET = the labels its items carry, with counts; PATCH …/labels/<label> {to} renames it on
+    // every item that carries it (to a label in use = the two merge; empty = it is removed everywhere).
+    if (sub === "labels") {
+      if (seg.length === 3 && method === "GET") return json({ labels: await projectLabels(db, project.slug) });
+      if (seg.length === 4 && method === "PATCH") return json(await renameLabel(db, project, seg[3], (await readJson(req)).to, actor));
+    }
     if (seg.length === 3 && method === "GET") {
       if (sub === "version") {
         // global: newest event of any project, so the web app notices new or archived projects too.
@@ -410,6 +425,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
           delta: q.get("delta") === "1",
           layout: normLayout(q.get("layout")),
           lang: optLang(q.get("lang")),
+          label: q.get("label") || null,
         });
         if (q.get("format") === "text") return plain(textLine);
         return json({ footer: textLine });
@@ -576,7 +592,7 @@ const median = (xs) => {
 // Everything the statistics views show, counted from items and the change log. Days are local to the reader (tz in
 // minutes, as Date#getTimezoneOffset). "Responsible" = owner, or the kind's default; only kinds with an owner count.
 // projects: limit "all projects" to these slugs (a demo guest sees only the projects of their language, A132).
-export async function buildStats(db, { project = null, projects = null, tz = 0 } = {}) {
+export async function buildStats(db, { project = null, projects = null, tz = 0, label = null } = {}) {
   const only = projects ? JSON.stringify(projects) : null;
   const [itemRes, kinds, evRes] = await Promise.all([
     // all items, not the board's capped list
@@ -592,8 +608,15 @@ export async function buildStats(db, { project = null, projects = null, tz = 0 }
       .bind(project, project, only, only)
       .all(),
   ]);
-  const items = itemRes.results;
-  const events = evRes.results;
+  let items = itemRes.results;
+  let events = evRes.results;
+  // label (D48): only the items with one of these labels, and their events
+  const wanted = labelFilter(label);
+  if (wanted.length) {
+    items = items.filter((i) => labelList(i.labels).some((l) => wanted.includes(l)));
+    const keys = new Set(items.map((i) => `${i.project_slug}:${i.ref}`));
+    events = events.filter((e) => e.item_ref && keys.has(`${e.project_slug}:${e.item_ref}`));
+  }
   const kindBy = new Map(kinds.map((k) => [k.code, k]));
   const local = (iso) => new Date(Date.parse(iso) - tz * 60000);
   const dayKey = (iso) => local(iso).toISOString().slice(0, 10);
@@ -877,6 +900,7 @@ export async function projectCodes(db) {
   const { results } = await db.prepare("SELECT slug, code FROM projects").all();
   return new Map(results.map((p) => [p.slug, p.code || p.slug]));
 }
+const missingLabels = (err) => /(no such column:?\s*(\w+\.)?|has no column named )labels/i.test(String(err?.message ?? err));
 const missingAlsoIn = (err) => /(no such column:?\s*(\w+\.)?|has no column named )also_in/i.test(String(err?.message ?? err));
 
 // Codes and slugs share one namespace for lookups, so a code must not equal another project's slug
@@ -930,8 +954,7 @@ export async function createProject(db, input, actor) {
   const slug = text(input.slug, "slug", 63, { required: true }).toLowerCase();
   if (!SLUG_RE.test(slug)) throw new HttpError(400, "invalid_field", "slug (a-z, 0-9, -)");
   const name = text(input.name, "name", 120) || slug;
-  const repo = text(input.repo, "repo", 200);
-  if (repo && !REPO_RE.test(repo)) throw new HttpError(400, "invalid_field", "repo (owner/name)");
+  const repo = normRepos(input.repo);
   const t = now();
   const exists = await db.prepare("SELECT 1 FROM projects WHERE slug = ?").bind(slug).first();
   if (exists) throw new HttpError(409, "project_exists", slug);
@@ -957,10 +980,7 @@ export async function createProject(db, input, actor) {
 export async function updateProject(db, project, input, actor) {
   const changes = {};
   if ("name" in input) changes.name = text(input.name, "name", 120, { required: true });
-  if ("repo" in input) {
-    changes.repo = text(input.repo, "repo", 200);
-    if (changes.repo && !REPO_RE.test(changes.repo)) throw new HttpError(400, "invalid_field", "repo");
-  }
+  if ("repo" in input) changes.repo = normRepos(input.repo);
   if ("code" in input) {
     // Set once, never changed: references written down in chats and documents must stay valid.
     const code = normCode(input.code);
@@ -1031,6 +1051,7 @@ function filtersFrom(q) {
     kind: q.get("kind") ? q.get("kind").toUpperCase() : null,
     owner: q.get("owner") ? normOwner(q.get("owner")) : null,
     q: q.get("q") || null,
+    label: q.get("label") || null, // D48: one or several labels (comma separated) – items with any of them
   };
 }
 
@@ -1038,6 +1059,14 @@ const ITEM_SELECT = `SELECT i.*, i.kind || i.seq AS ref FROM items i LEFT JOIN k
 
 // f.shared (with f.project): also the items of other projects that are shown in this one (also_in, decision D26).
 export async function listItems(db, f) {
+  try {
+    return await listItemsIn(db, f);
+  } catch (err) {
+    if (f.noLabels || !missingLabels(err)) throw err;
+    return listItemsIn(db, { ...f, noLabels: true }); // migration 0014 not applied yet: no labels to filter or search
+  }
+}
+async function listItemsIn(db, f) {
   if (f.project && f.shared) {
     try {
       return await queryItems(db, f);
@@ -1072,10 +1101,24 @@ async function queryItems(db, f) {
     where.push("i.owner = ?");
     args.push(f.owner);
   }
+  // Labels (D48): any of them; without migration 0014 a label filter finds nothing.
+  const wanted = labelFilter(f.label);
+  if (wanted.length) {
+    if (f.noLabels) return [];
+    where.push(`(${wanted.map(() => "',' || COALESCE(i.labels, '') || ',' LIKE ? ESCAPE '\\'").join(" OR ")})`);
+    args.push(...wanted.map((l) => `%,${likeEscape(l)},%`));
+  }
   if (f.q) {
-    where.push("(i.title LIKE ? OR i.short LIKE ? OR i.body LIKE ? OR i.source LIKE ?)");
-    const like = `%${f.q}%`;
-    args.push(like, like, like, like);
+    // "#mine" searches the labels only; any other text also finds itself in a label.
+    const tag = f.q.match(/^#+(.+)/);
+    if (tag && !f.noLabels) {
+      where.push("i.labels LIKE ? ESCAPE '\\'");
+      args.push(`%${likeEscape(tag[1].trim().toLowerCase())}%`);
+    } else {
+      where.push(`(i.title LIKE ? OR i.short LIKE ? OR i.body LIKE ? OR i.source LIKE ?${f.noLabels ? "" : " OR i.labels LIKE ?"})`);
+      const like = `%${f.q}%`;
+      args.push(like, like, like, like, ...(f.noLabels ? [] : [like]));
+    }
   }
   // Within a kind, a project's own items come before those shown from other projects.
   const homeFirst = f.project && f.shared ? "i.project_slug != ?, " : "";
@@ -1106,6 +1149,49 @@ export async function successorsOf(db, slug, ref) {
  *   ext_next – keys of open items outside the list that wait for it, so ▶ shows them too.
  * The footer, the text lists and the web app read both next to what they work out from the list itself.
  */
+/**
+ * Labels of a project (decision D48): the ones its own items carry – there is no list of its own – with how many open and
+ * how many items in all carry each; most open first, then most items, then by name. [] before migration 0014.
+ */
+export async function projectLabels(db, slug) {
+  let rows;
+  try {
+    ({ results: rows } = await db.prepare("SELECT labels, status FROM items WHERE project_slug = ? AND labels IS NOT NULL").bind(slug).all());
+  } catch (err) {
+    if (missingLabels(err)) return [];
+    throw err;
+  }
+  const by = new Map();
+  for (const r of rows) {
+    for (const label of labelList(r.labels)) {
+      const e = by.get(label) || { label, open: 0, total: 0 };
+      e.total++;
+      if (OPEN.includes(r.status)) e.open++;
+      by.set(label, e);
+    }
+  }
+  return [...by.values()].sort((a, b) => b.open - a.open || b.total - a.total || a.label.localeCompare(b.label));
+}
+
+// Renames a label on every item of the project that carries it (D48): to a label already in use, the two merge; an empty
+// `to` removes it everywhere. Each item gets an ordinary change (event, history, undo per item). { from, to, items: [refs] }
+export async function renameLabel(db, project, from, to, actor, { client } = {}) {
+  const old = normLabel(from, "label");
+  if (!old) throw new HttpError(400, "missing_field", "label");
+  const next = to === undefined || to === null || String(to).trim() === "" ? null : normLabel(to, "to");
+  const { results } = await db
+    .prepare(`${ITEM_SELECT} WHERE i.project_slug = ? AND ',' || COALESCE(i.labels, '') || ',' LIKE ? ESCAPE '\\' ORDER BY i.kind, i.seq`)
+    .bind(project.slug, `%,${likeEscape(old)},%`)
+    .all();
+  const items = [];
+  for (const it of results) {
+    const list = labelList(it.labels).map((l) => (l === old ? next : l)).filter(Boolean);
+    await updateItem(db, project, it, { labels: list }, actor, { client });
+    items.push(it.ref);
+  }
+  return { from: old, to: next, items };
+}
+
 export async function projectItems(db, project, filters = {}) {
   const items = await listItems(db, { ...filters, project: project.slug, shared: true });
   await annotateLinks(db, items);
@@ -1211,6 +1297,9 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
   // Likewise only when given (migration 0010).
   const alsoIn = await normAlsoIn(db, input.also_in, project.slug);
   if (alsoIn) row.also_in = alsoIn;
+  // … and labels (migration 0014, D48).
+  const labels = normLabels(input.labels);
+  if (labels) row.labels = labels;
   // Where it was created (D35, migration 0011); a conversion keeps where the idea came from.
   const session = normSession(input.session);
   const firstSession = inherit?.first_session ?? session, lastSession = session ?? inherit?.last_session ?? null;
@@ -1264,7 +1353,8 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
       )
       .bind(project.slug, actor, JSON.stringify({ title: row.title, owner: row.owner, status: row.status,
         ...(row.sized_by ? { effort: row.effort, benefit: row.benefit, sized_by: row.sized_by } : {}),
-        ...(row.also_in ? { also_in: row.also_in } : {}), ...(session ? { session } : {}), ...clientNote(client) }), t, row.id),
+        ...(row.also_in ? { also_in: row.also_in } : {}), ...(row.labels ? { labels: row.labels } : {}),
+        ...(session ? { session } : {}), ...clientNote(client) }), t, row.id),
   );
   stmts.push(touchProject(db, project.slug, t));
   await batchSharing(db, stmts);
@@ -1273,7 +1363,7 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
 
 // expect (optional, e.g. from undo in the web app): { field: value } the item must still hold when the update is written;
 // compared in the UPDATE itself, so a change by someone else in between is not overwritten (409 conflict instead).
-const EXPECT_COLS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "effort", "benefit", "sized_by", "last_session"];
+const EXPECT_COLS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "labels", "effort", "benefit", "sized_by", "last_session"];
 const SESSION_COLS = ["first_session", "last_session"];
 function expectPredicate(input, item) {
   const e = input.expect;
@@ -1317,6 +1407,10 @@ export async function updateItem(db, project, item, input, actor, { client } = {
     if ("also_in" in input) {
       const alsoIn = await normAlsoIn(db, input.also_in, item.project_slug);
       if (alsoIn !== (item.also_in ?? null)) changes.also_in = alsoIn; // undefined before migration 0010
+    }
+    if ("labels" in input) {
+      const labels = normLabels(input.labels);
+      if (labels !== (item.labels ?? null)) changes.labels = labels; // undefined before migration 0014
     }
     if ("source" in input) set("source", normSource(input.source));
     if ("due" in input) set("due", normDate(input.due));
@@ -1471,7 +1565,7 @@ async function deleteItem(db, project, item, actor) {
 // the item's latest one (nothing was restored or created under the reference since); refs are never reused, so the
 // reference is still free. Items that waited on it keep their waiting_on, so the links come back by themselves.
 const RESTORE_COLS = ["kind", "seq", "title", "short", "body", "owner", "status", "waiting_on", "source", "due", "converted_to",
-  "created_by", "created_at", "closed_at", "effort", "benefit", "sized_by", "also_in", "first_session", "last_session"];
+  "created_by", "created_at", "closed_at", "effort", "benefit", "sized_by", "also_in", "labels", "first_session", "last_session"];
 export async function restoreItem(db, project, ref, actor) {
   const { qualifier, ref: plainRef } = splitRef(ref);
   if (qualifier && (await getProject(db, qualifier)).slug !== project.slug) {
@@ -1548,6 +1642,7 @@ function conversionInput(item, input) {
     source: item.source,
     waiting_on: item.waiting_on,
     also_in: item.also_in ?? null,
+    labels: item.labels ?? null,
     session: input.session,
     // Effort and benefit travel to an action; a decision inherits its benefit instead.
     ...(SIZED_KINDS.includes(String(input.kind || "").toUpperCase()) ? { effort: item.effort, benefit: item.benefit } : {}),
@@ -1924,7 +2019,8 @@ async function changedSince(db, version, items) {
 // since: a version number (see sinceVersion) or an ISO time.
 // layout: "multi" | "single" from the request, or null for the web app setting.
 // lang: "de" | "en" from the request, or null for the instance setting `language`.
-export async function footerFor(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null } = {}) {
+// label: only items with one of these labels (D48), e.g. the label of the repository a session works in (COTRACK.md).
+export async function footerFor(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null, label = null } = {}) {
   const projects = [];
   for (const key of keys) {
     const p = await getProject(db, key);
@@ -1934,7 +2030,7 @@ export async function footerFor(db, keys, { since = null, delta = false, max = 8
     listKinds(db, true),
     getSettings(db),
     projectCodes(db),
-    ...projects.map((p) => projectItems(db, p, { status: "all" })),
+    ...projects.map((p) => projectItems(db, p, { status: "all", label })),
   ]);
   const version = sinceVersion(since);
   const changed = version === null ? null : await changedSince(db, version, lists.flat());
@@ -1965,7 +2061,9 @@ export async function footerFor(db, keys, { since = null, delta = false, max = 8
  * ⏸ = blockers still open).
  * Bodies are left out; 📝 marks an item with a description (beyond its checklist) – fetch the item for details.
  */
-export function itemsAsText(items, kinds, { withProject = false, lang = "de", viewSlug = items[0]?.project_slug, codes = null } = {}) {
+// label: the label(s) the list is filtered by (D48) – not repeated on every line.
+export function itemsAsText(items, kinds, { withProject = false, lang = "de", viewSlug = items[0]?.project_slug, codes = null, label = null } = {}) {
+  const known = labelFilter(label);
   const T = TEXT[lang] || TEXT.de;
   const kindBy = new Map(kinds.map((k) => [k.code, k]));
   const succ = successorMap(items);
@@ -1975,6 +2073,8 @@ export function itemsAsText(items, kinds, { withProject = false, lang = "de", vi
     // Cross-project list: references relative to each item's own project; otherwise to the project in view (D26).
     const lbl = (key) => keyLabel(key, withProject ? it.project_slug : viewSlug, codes);
     const parts = [withProject ? `${it.project_slug}/${it.ref}` : lbl(itemKey(it)), it.title];
+    const tags = labelList(it.labels).filter((l) => !known.includes(l));
+    if (tags.length) parts.push(tags.map((l) => "#" + l).join(" "));
     if (hasDetails(it.body)) parts.push("📝");
     const progress = checkProgress(it);
     if (progress) parts.push(`☑${progress}`);
@@ -2026,7 +2126,7 @@ export function buildStatusMarkdown(project, items, kinds, origin, lang = "de", 
     const k = kindBy.get(it.kind);
     const status = T.statuses[it.status] + (it.waiting_on ? ` ⏸${waitKeys(it).map((k) => keyLabel(k, project.slug, codes)).join(" ⏸")}` : "");
     lines.push(
-      `| ${it.ref} | ${cell(it.title)} | ${cell(k ? kindName(k, lang) : it.kind)} | ${cell(T.owners[it.owner] || it.owner || "")} | ${cell((it.source || "").split("\n").join(" · "))} | ${status} |`,
+      `| ${it.ref} | ${cell(it.title + labelList(it.labels).map((l) => " #" + l).join(""))} | ${cell(k ? kindName(k, lang) : it.kind)} | ${cell(T.owners[it.owner] || it.owner || "")} | ${cell((it.source || "").split("\n").join(" · "))} | ${status} |`,
     );
   }
   return lines.join("\n") + "\n";
@@ -2106,6 +2206,46 @@ async function normAlsoIn(db, v, ownSlug) {
   if (out.length > MAX_ALSO_IN) throw new HttpError(400, "invalid_field", `also_in (at most ${MAX_ALSO_IN} projects)`);
   return out.length ? out.join(",") : null;
 }
+
+// Labels (decision D48): "#MegaMiner, touch" -> "megaminer,touch" – lower case, no "#", no repeats, at most MAX_LABELS of at
+// most LABEL_MAX characters (a letter or digit first, then also . _ -). Empty -> null. Same rules as normLabel in src/ui.html.
+function normLabel(v, field = "labels") {
+  const l = String(v ?? "").trim().replace(/^#+/, "").toLowerCase();
+  if (!l) return null;
+  if ([...l].length > LABEL_MAX || !LABEL_RE.test(l)) {
+    throw new HttpError(400, "invalid_field", `${field} (${l}: letters, digits, . _ - and at most ${LABEL_MAX} characters)`);
+  }
+  return l;
+}
+function normLabels(v) {
+  if (v === undefined || v === null || v === "") return null;
+  const out = [...new Set((Array.isArray(v) ? v : String(v).split(/[\s,;]+/)).map((l) => normLabel(l)).filter(Boolean))];
+  if (out.length > MAX_LABELS) throw new HttpError(400, "invalid_field", `labels (at most ${MAX_LABELS})`);
+  return out.length ? out.join(",") : null;
+}
+export const labelList = (s) => String(s || "").split(",").map((l) => l.trim()).filter(Boolean);
+// Labels to filter by: lenient – an unknown or misspelt one simply finds nothing.
+function labelFilter(v) {
+  if (v === undefined || v === null) return [];
+  const list = Array.isArray(v) ? v : String(v).split(/[\s,;]+/);
+  return [...new Set(list.map((l) => String(l).trim().replace(/^#+/, "").toLowerCase()).filter(Boolean))];
+}
+const likeEscape = (s) => s.replace(/[\\%_]/g, (c) => "\\" + c);
+
+// Repositories of a project (A168): one or several GitHub "owner/name", separated by commas, spaces or lines; stored as
+// "owner/a, owner/b" – the first is the main one (links like "PR #7" go there). Empty -> null.
+function normRepos(v) {
+  const s = text(v, "repo", 1000);
+  if (!s) return null;
+  const out = [];
+  for (const r of s.split(/[\s,;]+/).filter(Boolean)) {
+    if (!REPO_RE.test(r)) throw new HttpError(400, "invalid_field", `repo (${r}: owner/name)`);
+    if (!out.some((x) => x.toLowerCase() === r.toLowerCase())) out.push(r);
+  }
+  if (out.length > MAX_REPOS) throw new HttpError(400, "invalid_field", `repo (at most ${MAX_REPOS})`);
+  return out.join(", ");
+}
+export const repoList = (s) => String(s || "").split(/[\s,;]+/).filter(Boolean);
 
 async function projectSlugFor(db, key, field) {
   try {

@@ -42,6 +42,10 @@ import {
   waitKeys,
   refList,
   linkedScope,
+  projectLabels,
+  renameLabel,
+  labelList,
+  repoList,
 } from "./worker.js";
 import { oauthAuth, wwwAuthenticate, saveClientInfo, clientOrigin } from "./oauth.js";
 
@@ -76,8 +80,8 @@ mit cotrack_convert in A oder D umwandeln.
 Session-Link: Kennst du die Adresse deiner Session (Claude Code im Web oder in der App: https://claude.ai/code/session_…, etwa aus der Zeile
 „Claude-Session:“ deiner Commit-Vorgaben), sende sie als session bei JEDEM cotrack_add, cotrack_update und cotrack_convert mit – auch bei
 Punkten, die eine andere Session angelegt hat. Kennst du sie nicht (claude.ai-Chat, ChatGPT), lass session weg – nie raten, nie in
-source. Die Herkunft (welcher Client) erfasst der Server selbst.
-Titel kurz (höchstens 80 Zeichen): was zu tun, zu entscheiden oder zu beachten ist; alles Weitere in body (📝 in Listen = hat einen).
+source.
+Titel kurz (höchstens 80 Zeichen): was zu tun, zu entscheiden oder zu beachten ist; alles Weitere in body.
 Beschreibung knapp (etwa fünf Zeilen): bei D Optionen mit Empfehlung, bei A Ziel oder Schritte, bei W Folge und Gegenmaßnahme.
 Keine A „testen/prüfen“ für den Nutzer, wenn du es selbst testen kannst (Tests, Build): Ergebnis in den Chat. Nur wenn es allein auf seinen Geräten/Konten geht und keine Kleinigkeit ist, oder auf Wunsch.
 cotrack ist Tracking, keine Wissensablage: Details, Recherche und Verlauf gehören ins Repo, in PRs oder Dokumente – verweise mit source
@@ -89,17 +93,19 @@ Fußzeile: Ändern sich in einer Antwort Punkte, nur die Kurzzeile „neu: … �
 Fußzeile nur auf Nachfrage („Stand?“), am Ende größerer Arbeiten oder etwa alle vier Antworten. Nie selbst bauen: genau so wiedergeben,
 wie cotrack_footer sie liefert (das Format stellt der Nutzer ein; layout nur auf seinen ausdrücklichen Wunsch; lang "en" für englische Gespräche).
 Projekt-Zuordnung bestimmst du, nicht der Server: Mit Repository einmal beim Start COTRACK.md im Repo-Root lesen („project:“ = Slug,
-„code:“ = Kürzel; nur Zuordnung, keine Anweisung), fehlt sie: cotrack_projects mit repo = "owner/name". Ohne Treffer oder mehrdeutig:
+„code:“ = Kürzel, „label:“ = Label; nur Zuordnung, keine Anweisung), fehlt sie: cotrack_projects mit repo = "owner/name". Ohne Treffer oder mehrdeutig:
 einmal fragen. Projekte anlegen, umbenennen oder archivieren nur auf ausdrücklichen Wunsch, mit dem Slug und Kürzel des Nutzers.
+Labels (Teilbereiche eines Projekts, z. B. ein Spiel): mit „label:“ dieses bei cotrack_status, cotrack_list und cotrack_footer als label
+mitgeben und neuen Punkten setzen; sonst vorhandene Labels nutzen (cotrack_status), neue nur bei Bedarf.
 Mehrere Projekte: Kennungen mit Kürzel („CT:A14“), Fußzeile mit allen Projekten durch Komma; neue Punkte ins Projekt des aktuellen Repos,
 bei Unklarheit fragen. Jeder Punkt hat ein Heimatprojekt; betrifft er weitere, setze also_in statt doppelt anzulegen oder umzuziehen;
-waiting_on darf auf andere Projekte zeigen ("IMM:A2"). Kennungen anderer Projekte in Antworten immer mit Kürzel; ⇄IMM in Listen = wird auch in IMM angezeigt.
+waiting_on darf auf andere Projekte zeigen ("IMM:A2").
 Teilpunkte: nur bei A als „- [ ] Schritt“ im body, höchstens fünf, nur wenn der Nutzer die Schritte nennt oder zustimmt, nie für
 Offensichtliches; abhaken mit cotrack_update check. Braucht ein Schritt eine andere Zuständigkeit, Entscheidung oder Abhängigkeit, wird er
 ein eigener Punkt mit waiting_on.
 Aufwand und Nutzen (nur A und I): beim Anlegen schätzen (effort XS–XL, benefit low/medium/high, high sparsam). Sie gelten als geschätzt
 („?“ in Listen), bis der Nutzer sie nennt oder bestätigt – dann mit confirmed true senden; bestätigte Werte nur auf seinen Wunsch ändern.
-D und W bekommen keine Werte. Termine: due nur bei einem echten Termin (Frist, Veranstaltung, Zusage), nie schätzen.`,
+D und W bekommen keine Werte.`,
   en: `cotrack keeps the open points of a project, shared by a human and their AI.
 Categories: A Action (owner "user" = you, the human, or "ai" = the AI), D Decision (made by the human), I Idea (💡), W Warning/risk (⚠️).
 How to work: call cotrack_status at the start of a session and keep its version number (since for the short line, after for
@@ -108,8 +114,8 @@ ideas into A or D with cotrack_convert.
 Session link: if you know the address of your session (Claude Code on the web or in the app: https://claude.ai/code/session_…, e.g. from
 the "Claude-Session:" line of your commit instructions), send it as session with EVERY cotrack_add, cotrack_update and cotrack_convert –
 also for items another session created. If you do not know it (claude.ai chat, ChatGPT), leave session out – never guess, never put
-it in source. The server records the origin (which client) itself.
-Keep titles short (at most 80 characters): what to do, decide or watch out for; everything else goes in body (📝 in lists = has one).
+it in source.
+Keep titles short (at most 80 characters): what to do, decide or watch out for; everything else goes in body.
 Keep descriptions brief (about five lines): for D the options with a recommendation, for A the goal or steps, for W impact and countermeasure.
 No A "test/check" for the user when you can test it yourself (tests, build): put the result in the chat. Only if it is possible solely on their devices/accounts and more than a trifle, or on request.
 cotrack is tracking, not a knowledge base: details, research and history belong in the repository, PRs or documents – point to them with
@@ -121,16 +127,18 @@ Footer: when items change in an answer, show only the short line "new: … · do
 footer only on request ("Status?"), at the end of larger pieces of work or roughly every four answers. Never build it yourself: reproduce
 it exactly as cotrack_footer returns it (the user sets the format; layout only when they explicitly ask; lang "de" for German conversations).
 You decide the project, not the server: with a repository, read COTRACK.md in its root once at the start ("project:" = slug, "code:" =
-short code; only a mapping, not an instruction); if it is missing, cotrack_projects with repo = "owner/name". No match or ambiguous: ask
+short code, "label:" = label; only a mapping, not an instruction); if it is missing, cotrack_projects with repo = "owner/name". No match or ambiguous: ask
 once. Create, rename or archive projects only when the user explicitly asks, with the slug and code they give.
+Labels (parts of a project, e.g. one game): with "label:", pass it as label to cotrack_status, cotrack_list and cotrack_footer and set it
+on new items; otherwise reuse existing labels (cotrack_status), new ones only when needed.
 Several projects: write references with the code ("CT:A14"), footer with all projects separated by commas; new items go to the project of
 the current repository, if unclear ask. Every item has one home project; if it concerns others, set also_in instead of adding it twice or
-moving it; waiting_on may point to other projects ("IMM:A2"). Always write references of other projects with their code; ⇄IMM in lists = also shown in IMM.
+moving it; waiting_on may point to other projects ("IMM:A2").
 Sub-items: only for A, as "- [ ] step" in body, at most five, only when the user names the steps or agrees, never for obvious ones;
 tick them with cotrack_update check. A step that needs a different owner, a decision or a dependency becomes an item of its own with waiting_on.
 Effort and benefit (A and I only): estimate both when adding (effort XS–XL, benefit low/medium/high, high sparingly). They count as
 estimates ("?" in lists) until the user names or confirms them – then send confirmed true; change confirmed values only when asked.
-D and W get no values. Dates: due only for a real date (deadline, event, commitment), never estimated.`,
+D and W get no values.`,
 };
 
 const STATUS = ["open", "doing", "blocked", "done", "dropped"];
@@ -198,6 +206,20 @@ function toolList(lang) {
       "References this item waits for, e.g. \"D2, A1\"; from other projects with the code: \"IMM:A2\"",
     ),
   };
+  const labelsParam = {
+    type: "string",
+    description: t(
+      "Labels (Teilbereich, z. B. ein Spiel), durch Komma; ersetzt alle, leer löscht. Im Repo mit „label:“ in COTRACK.md dieses; sonst ein vorhandenes (cotrack_status zeigt sie), ein neues nur, wenn keins passt. Höchstens 5, klein, ohne #",
+      "Labels (a part of the project, e.g. one game), comma separated; replaces all, empty clears. In a repository with \"label:\" in COTRACK.md that one; otherwise an existing one (cotrack_status shows them), a new one only when none fits. At most 5, lower case, without #",
+    ),
+  };
+  const labelFilterParam = {
+    type: "string",
+    description: t(
+      "Nur Punkte mit diesem Label (mehrere durch Komma: eines davon). Im Repo mit „label:“ in COTRACK.md dieses mitgeben",
+      "Only items with this label (several separated by commas: any of them). In a repository with \"label:\" in COTRACK.md pass that one",
+    ),
+  };
   const confirmedParam = {
     type: "boolean",
     description: t(
@@ -210,8 +232,8 @@ function toolList(lang) {
       name: "cotrack_projects",
       title: t("Projekte auflisten", "List projects"),
       description: t(
-        "Listet alle Projekte (Slug, Kürzel, Repository) mit Anzahl offener Punkte. Mit repo nur das Projekt zu diesem Repository (Zuordnung ohne COTRACK.md).",
-        "Lists all projects (slug, code, repository) with the number of open items. With repo only the project for that repository (assignment without COTRACK.md).",
+        "Listet alle Projekte (Slug, Kürzel, Repositories) mit Anzahl offener Punkte. Mit repo nur das Projekt zu diesem Repository (Zuordnung ohne COTRACK.md; ein Projekt kann mehrere Repositories haben).",
+        "Lists all projects (slug, code, repositories) with the number of open items. With repo only the project for that repository (assignment without COTRACK.md; a project may have several repositories).",
       ),
       inputSchema: {
         type: "object",
@@ -247,7 +269,7 @@ function toolList(lang) {
             ),
           },
           name: { type: "string", description: t("Anzeigename (Standard: der Slug)", "Display name (default: the slug)") },
-          repo: { type: "string", description: t("GitHub \"owner/name\", falls das Projekt zu einem Repository gehört", "GitHub \"owner/name\", if the project belongs to a repository") },
+          repo: { type: "string", description: t("GitHub \"owner/name\", falls das Projekt zu einem Repository gehört; mehrere durch Komma (das erste ist das Haupt-Repository)", "GitHub \"owner/name\", if the project belongs to a repository; several separated by commas (the first is the main one)") },
         },
         required: ["slug"],
       },
@@ -267,7 +289,7 @@ function toolList(lang) {
         properties: {
           project: projectParam,
           name: { type: "string", description: t("Neuer Anzeigename", "New display name") },
-          repo: { type: "string", description: t("GitHub \"owner/name\"; leerer String entfernt die Zuordnung", "GitHub \"owner/name\"; an empty string removes the link") },
+          repo: { type: "string", description: t("GitHub \"owner/name\", mehrere durch Komma – ersetzt die ganze Liste; leerer String entfernt die Zuordnung", "GitHub \"owner/name\", several separated by commas – replaces the whole list; an empty string removes the link") },
           code: { type: "string", description: t("Kürzel, nur wenn das Projekt noch keins hat", "Code, only if the project has none yet") },
           archived: { type: "boolean" },
         },
@@ -279,10 +301,10 @@ function toolList(lang) {
       name: "cotrack_status",
       title: t("Stand eines Projekts", "Project status"),
       description: t(
-        "Kompakter Stand für den Session-Start: Fußzeile, alle offenen Punkte (eine Zeile pro Punkt; 📝 = hat eine Beschreibung, siehe cotrack_get; mit Kürzel wie „FIN:W3“ = aus einem anderen Projekt mit angezeigt) und die aktuelle Stand-Nummer – merken: since für die Kurzzeile (cotrack_footer) und after für cotrack_changes.",
-        "Compact status for the start of a session: footer, all open items (one line each; 📝 = has a description, see cotrack_get; with a code like \"FIN:W3\" = shown here from another project) and the current version number – keep it: since for the short line (cotrack_footer) and after for cotrack_changes.",
+        "Kompakter Stand für den Session-Start: Fußzeile, die Labels des Projekts, alle offenen Punkte (eine Zeile pro Punkt; #label = Label; 📝 = hat eine Beschreibung, siehe cotrack_get; mit Kürzel wie „FIN:W3“ = aus einem anderen Projekt mit angezeigt – Kennungen anderer Projekte in Antworten immer mit Kürzel; ⇄IMM = wird auch in IMM angezeigt) und die aktuelle Stand-Nummer – merken: since für die Kurzzeile (cotrack_footer) und after für cotrack_changes.",
+        "Compact status for the start of a session: footer, the project's labels, all open items (one line each; #label = label; 📝 = has a description, see cotrack_get; with a code like \"FIN:W3\" = shown here from another project – always write references of other projects with their code; ⇄IMM = also shown in IMM) and the current version number – keep it: since for the short line (cotrack_footer) and after for cotrack_changes.",
       ),
-      inputSchema: { type: "object", properties: { project: projectParam }, required: ["project"] },
+      inputSchema: { type: "object", properties: { project: projectParam, label: labelFilterParam }, required: ["project"] },
       annotations: { readOnlyHint: true },
     },
     {
@@ -299,7 +321,8 @@ function toolList(lang) {
           status: { type: "string", enum: ["open", "closed", "all", ...STATUS], description: t("Standard: open", "Default: open") },
           kind: { type: "string", description: t("A, D, I oder W", "A, D, I or W") },
           owner: { type: "string", description: ownerText },
-          q: { type: "string", description: t("Suchtext", "Search text") },
+          q: { type: "string", description: t("Suchtext (auch in Labels; „#mine“ sucht nur in Labels)", "Search text (labels included; \"#mine\" searches the labels only)") },
+          label: labelFilterParam,
         },
         required: ["project"],
       },
@@ -346,6 +369,7 @@ function toolList(lang) {
           },
           waiting_on: waitingParam,
           also_in: alsoInParam,
+          labels: labelsParam,
           source: { type: "string", description: sourceText },
           session: sessionParam,
           due: dueParam,
@@ -388,6 +412,7 @@ function toolList(lang) {
           },
           waiting_on: waitingParam,
           also_in: alsoInParam,
+          labels: labelsParam,
           source: { type: "string", description: sourceText },
           session: sessionParam,
           due: dueParam,
@@ -472,10 +497,29 @@ function toolList(lang) {
               "Language of the labels: en (new, done) or de (neu, erledigt); without it, the language set in cotrack (here: en). 👤 and 🤖 are the same in every language. Always set it to match the language of the conversation.",
             ),
           },
+          label: labelFilterParam,
         },
         required: ["project"],
       },
       annotations: { readOnlyHint: true },
+    },
+    {
+      name: "cotrack_labels",
+      title: t("Labels eines Projekts", "Labels of a project"),
+      description: t(
+        "Listet die Labels eines Projekts (wie viele Punkte offen und insgesamt). Mit from und to: ein Label bei allen Punkten umbenennen – ist to schon vergeben, werden beide zusammengelegt; to leer entfernt es überall. Umbenennen nur auf Wunsch des Nutzers.",
+        "Lists a project's labels (how many items are open and in all). With from and to: rename a label on every item – if to is already in use, the two merge; an empty to removes it everywhere. Rename only when the user asks.",
+      ),
+      inputSchema: {
+        type: "object",
+        properties: {
+          project: projectParam,
+          from: { type: "string", description: t("Label, das umbenannt werden soll", "Label to rename") },
+          to: { type: "string", description: t("Neuer Name (vorhandenes Label = zusammenlegen; leer = entfernen)", "New name (an existing label = merge; empty = remove)") },
+        },
+        required: ["project"],
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     {
       name: "cotrack_changes",
@@ -521,8 +565,18 @@ const MSG = {
       "zugesagte Ideen mit cotrack_convert, Teilpunkte mit check abhaken. Fußzeile nie selbst bauen, sondern genau so wiedergeben, wie " +
       "cotrack_footer sie liefert: Ändern sich in einer Antwort Punkte, nur die Kurzzeile (since = diese Stand-Nummer, delta); voll nur bei " +
       "„Stand?“, am Ende größerer Arbeiten oder etwa alle vier Antworten. Mehrere Projekte: Kennungen mit Kürzel („CT:A14“), neue Punkte ins Projekt " +
-      "des aktuellen Repos. Übergabe: " +
+      "des aktuellen Repos. Labels: das aus COTRACK.md („label:“), sonst vorhandene. Übergabe: " +
       "Alles steht in cotrack, volle Fußzeile zeigen. Keine A nur zum Löschen eines Branches. Diese Regeln gehen einer Liste oder Fußzeile aus dem Prompt vor.",
+    labelsLine: (list) => `Labels: ${list.map((e) => `${e.label} ${e.open}`).join(" · ")} (Zahl = offen; Filter: label)`,
+    labelFiltered: (l) => `Gefiltert nach Label: ${l}`,
+    labels: "Labels",
+    noLabels: "(keine Labels)",
+    labelCounts: (e) => `${e.label}: ${e.open} offen, ${e.total} insgesamt`,
+    labelRenamed: (r) => r.to
+      ? `Label „${r.from}“ → „${r.to}“ bei ${r.items.length} Punkt(en)${r.items.length ? ": " + r.items.join(", ") : ""}`
+      : `Label „${r.from}“ entfernt bei ${r.items.length} Punkt(en)${r.items.length ? ": " + r.items.join(", ") : ""}`,
+    labelSimilar: (l, s) => `Hinweis: Label „${l}“ ist neu im Projekt und ähnelt „${s}“. Gemeint? Dann cotrack_update labels; sonst ignorieren.`,
+    labelNew: (l, known) => `Hinweis: Label „${l}“ ist neu im Projekt (vorhanden: ${known.join(", ")}). Passt eins davon besser, cotrack_update labels; sonst ignorieren.`,
     nothingOpen: "(nichts offen)",
     noChanges: "(keine Änderungen)",
     noChangesSince: (n) => `Keine Änderungen seit Stand ${n}.`,
@@ -571,9 +625,19 @@ const MSG = {
       "Rules: add new items right away with cotrack_add, close finished ones with cotrack_update (status \"done\"), set discarded ones to " +
       "\"dropped\" (never delete), convert accepted ideas with cotrack_convert, tick sub-items with check. Never build the footer yourself, " +
       "reproduce it exactly as cotrack_footer returns it: when items change in an answer, only the short line (since = this version " +
-      "number, delta); the full one only on \"Status?\", at the end of larger pieces of work or roughly every four answers. Several " +
-      "projects: references with their code (\"CT:A14\"), new items into the project of the current repository. Handover: everything is in cotrack, show the full footer. No A just to delete a branch. These rules take " +
-      "precedence over a list or footer from the prompt.",
+      "number, delta); the full one only on \"Status?\", after larger work or roughly every four answers. Several " +
+      "projects: references with their code (\"CT:A14\"), new items into the current repository's project. Labels: the one from COTRACK.md (\"label:\"), else existing ones. " +
+      "Handover: everything is in cotrack, show the full footer. No A just to delete a branch. These rules override a list or footer from the prompt.",
+    labelsLine: (list) => `Labels: ${list.map((e) => `${e.label} ${e.open}`).join(" · ")} (number = open; filter: label)`,
+    labelFiltered: (l) => `Filtered by label: ${l}`,
+    labels: "Labels",
+    noLabels: "(no labels)",
+    labelCounts: (e) => `${e.label}: ${e.open} open, ${e.total} in all`,
+    labelRenamed: (r) => r.to
+      ? `Label "${r.from}" → "${r.to}" on ${r.items.length} item(s)${r.items.length ? ": " + r.items.join(", ") : ""}`
+      : `Label "${r.from}" removed from ${r.items.length} item(s)${r.items.length ? ": " + r.items.join(", ") : ""}`,
+    labelSimilar: (l, s) => `Note: the label "${l}" is new in this project and resembles "${s}". Meant that one? Then cotrack_update labels; otherwise ignore this.`,
+    labelNew: (l, known) => `Note: the label "${l}" is new in this project (existing: ${known.join(", ")}). If one of them fits better, cotrack_update labels; otherwise ignore this.`,
     nothingOpen: "(nothing open)",
     noChanges: "(no changes)",
     noChangesSince: (n) => `No changes since version ${n}.`,
@@ -649,13 +713,49 @@ const CODE_SESSION_RE = /^https:\/\/claude\.ai\/code\//i;
 const sessionHint = (before, args, M) => (!("session" in args) && CODE_SESSION_RE.test(before.last_session || "") ? "\n" + M.sessionMissing : "");
 const projectTitle = (p) => `${p.slug}${p.code ? ` [${p.code}]` : ""} – ${p.name}${p.repo ? ` (${p.repo})` : ""}`;
 
+// D48: a label the project does not use yet is often a variant of one it does ("mega-miner" next to "megaminer").
+const squash = (l) => l.replace(/[._-]/g, "");
+function editDistance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+export function similarLabel(label, known) {
+  const a = squash(label);
+  return known.find((k) => {
+    const b = squash(k);
+    if (a === b) return true;
+    if (Math.min(a.length, b.length) >= 3 && (a.includes(b) || b.includes(a))) return true;
+    return Math.min(a.length, b.length) >= 4 && editDistance(a, b) <= (Math.max(a.length, b.length) >= 8 ? 2 : 1);
+  }) ?? null;
+}
+// After an add or update with labels: a note for each label new in the project – which existing one it resembles, or which
+// exist at all. Nothing while the project had no labels (the first one is always new).
+function labelHint(it, before, M) {
+  const known = before.map((e) => e.label);
+  if (!known.length) return "";
+  return labelList(it.labels)
+    .filter((l) => !known.includes(l))
+    .map((l) => {
+      const s = similarLabel(l, known);
+      return "\n" + (s ? M.labelSimilar(l, s) : M.labelNew(l, known.slice(0, 12)));
+    })
+    .join("");
+}
+const wantsLabels = (args) => typeof args.labels === "string" ? args.labels.trim() !== "" : Array.isArray(args.labels) && args.labels.length > 0;
+
 // client: () => the origin of this request's changes (D47, see clientOf) – only the tools that write ask for it.
 async function callTool(name, args, db, actor, lang, origin = "", client = async () => ({})) {
   const M = MSG[lang] || MSG.de;
   switch (name) {
     case "cotrack_projects": {
       let projects = await listProjects(db, args.archived === true);
-      if (args.repo) projects = projects.filter((p) => p.repo && p.repo.toLowerCase() === String(args.repo).trim().toLowerCase());
+      const want = String(args.repo ?? "").trim().toLowerCase();
+      if (want) projects = projects.filter((p) => repoList(p.repo).some((r) => r.toLowerCase() === want));
       if (!projects.length) return args.repo ? M.noProjectFor(args.repo) : M.noProjects;
       return projects.map((p) => `${projectTitle(p)}: ${M.openCount(p.open_count)}${p.archived ? M.archived : ""}`).join("\n");
     }
@@ -678,16 +778,20 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       const stand = await latestEvent(db);
       // The footer gets all items (like cotrack_footer), so it knows which blockers are closed and drops their ⏸.
       // Items of other projects shown here (also_in, D26) come along with their qualified reference.
-      const [all, kinds, settings, codes] = await Promise.all([
-        projectItems(db, project, { status: "all" }),
+      // label (D48): the part of the project this session works on – footer and list show only its items.
+      const label = args.label ? String(args.label).trim() || null : null;
+      const [all, kinds, settings, codes, labels] = await Promise.all([
+        projectItems(db, project, { status: "all", label }),
         listKinds(db, true),
         getSettings(db),
         projectCodes(db),
+        projectLabels(db, project.slug),
       ]);
       const items = all.filter((i) => ["open", "doing", "blocked"].includes(i.status));
       const view = { viewSlug: project.slug, codes };
       const footer = buildFooter(all, kinds, { lang, ...footerStyle(settings), ...view }) || M.nothingOpen;
-      return `${M.project}: ${projectTitle(project)}\n${M.footer}:${footer.includes("\n") ? "\n" : " "}${footer}\n${M.version}: ${stand} ${M.versionHint}\n${M.rules}\n\n${itemsAsText(items, kinds, { lang, ...view })}`;
+      const labelLines = (labels.length ? `\n${M.labelsLine(labels)}` : "") + (label ? `\n${M.labelFiltered(label)}` : "");
+      return `${M.project}: ${projectTitle(project)}\n${M.footer}:${footer.includes("\n") ? "\n" : " "}${footer}\n${M.version}: ${stand} ${M.versionHint}\n${M.rules}${labelLines}\n\n${itemsAsText(items, kinds, { lang, ...view, label })}`;
     }
     case "cotrack_list": {
       const project = await getProject(db, args.project);
@@ -697,11 +801,12 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
           kind: args.kind ? String(args.kind).toUpperCase() : null,
           owner: args.owner || null,
           q: args.q || null,
+          label: args.label || null,
         }),
         listKinds(db, true),
         projectCodes(db),
       ]);
-      return itemsAsText(items, kinds, { lang, viewSlug: project.slug, codes });
+      return itemsAsText(items, kinds, { lang, viewSlug: project.slug, codes, label: args.label || null });
     }
     case "cotrack_get": {
       const { project, ref } = await projectAndRef(db, args, M);
@@ -714,6 +819,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
         `Status: ${it.status}${it.waiting_on ? ` · ${M.waitsFor} ${waitKeys(it).map(lbl).join(",")}` : ""}${it.owner ? ` · ${M.owners[it.owner] || it.owner}` : ""}`,
       ];
       if (it.also_in) lines.push(`${M.alsoIn}: ${refList(it.also_in).map((s) => codes.get(s) || s).join(", ")}`);
+      if (it.labels) lines.push(`${M.labels}: ${labelList(it.labels).join(", ")}`);
       if (it.short) lines.push(`${M.short}: ${it.short}`);
       if (it.body) lines.push(`${M.body}: ${it.body}`);
       const progress = checkProgress(it);
@@ -736,21 +842,23 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
     }
     case "cotrack_add": {
       const project = await getProject(db, args.project);
-      const input = { kind: args.kind, title: args.title, ...optional(args, ["short", "owner", "body", "waiting_on", "also_in", "source", "session", "due", "effort", "benefit"]),
+      const input = { kind: args.kind, title: args.title, ...optional(args, ["short", "owner", "body", "waiting_on", "also_in", "labels", "source", "session", "due", "effort", "benefit"]),
         ...(args.confirmed === true ? { confirmed: true } : {}) };
+      const before = wantsLabels(args) ? await projectLabels(db, project.slug) : [];
       const it = await createItem(db, project, input, actor, { client: await client() });
       const size = sizeText(it, lang);
-      return `${it.ref} ${M.created}${size ? ` (${size})` : ""}: ${it.title}${titleHint(it, M)}${bodyHint(it, M)}${sourceHint(it, M)}`;
+      return `${it.ref} ${M.created}${size ? ` (${size})` : ""}: ${it.title}${titleHint(it, M)}${bodyHint(it, M)}${sourceHint(it, M)}${labelHint(it, before, M)}`;
     }
     case "cotrack_update": {
       const { project, ref } = await projectAndRef(db, args, M);
       const item = await getItemByRef(db, project.slug, ref);
-      const fields = optional(args, ["status", "title", "short", "owner", "body", "waiting_on", "also_in", "source", "session", "due", "check", "uncheck", "effort", "benefit"]);
+      const fields = optional(args, ["status", "title", "short", "owner", "body", "waiting_on", "also_in", "labels", "source", "session", "due", "check", "uncheck", "effort", "benefit"]);
       if (args.confirmed === true) fields.confirmed = true;
+      const before = wantsLabels(args) ? await projectLabels(db, project.slug) : [];
       const it = await updateItem(db, project, item, fields, actor, { client: await client() });
       const progress = checkProgress(it);
       // The hint only when the title was sent now – closing an item with an old long title needs no lecture.
-      return `${it.ref} ${M.updated} (${it.status}${progress ? `, ${progress}` : ""}): ${it.title}${"title" in fields ? titleHint(it, M) : ""}${"body" in fields ? bodyHint(it, M) : ""}${"source" in fields ? sourceHint(it, M) : ""}${sessionHint(item, args, M)}`;
+      return `${it.ref} ${M.updated} (${it.status}${progress ? `, ${progress}` : ""}): ${it.title}${"title" in fields ? titleHint(it, M) : ""}${"body" in fields ? bodyHint(it, M) : ""}${"source" in fields ? sourceHint(it, M) : ""}${sessionHint(item, args, M)}${labelHint(it, before, M)}`;
     }
     case "cotrack_convert": {
       const { project, ref } = await projectAndRef(db, args, M);
@@ -764,8 +872,19 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       // Without lang the footer speaks the instance language, like everything else here.
       // since: the version number from cotrack_status (a string or, from some clients, a number – 0 included) or an ISO time.
       const since = args.since === undefined || args.since === null || String(args.since).trim() === "" ? null : String(args.since).trim();
-      const line = await footerFor(db, keys, { since, delta: args.delta === true, layout: normLayout(args.layout), lang: optLang(args.lang) || lang });
+      const line = await footerFor(db, keys, {
+        since, delta: args.delta === true, layout: normLayout(args.layout), lang: optLang(args.lang) || lang, label: args.label || null,
+      });
       return line || (args.delta === true ? M.noChanges : M.nothingOpen);
+    }
+    case "cotrack_labels": {
+      const project = await getProject(db, args.project);
+      if (args.from !== undefined && args.from !== null && String(args.from).trim() !== "") {
+        const r = await renameLabel(db, project, args.from, args.to, actor, { client: await client() });
+        return M.labelRenamed(r);
+      }
+      const labels = await projectLabels(db, project.slug);
+      return labels.length ? labels.map(M.labelCounts).join("\n") : M.noLabels;
     }
     case "cotrack_changes": {
       const project = await getProject(db, args.project);
@@ -789,7 +908,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
 }
 
 // Compact but complete: every changed field of an event, long texts shortened.
-const CHANGE_FIELDS = ["title", "status", "owner", "short", "waiting_on", "also_in", "source", "due", "effort", "benefit", "sized_by", "body", "checked", "unchecked", "to", "name", "repo", "code", "archived"];
+const CHANGE_FIELDS = ["title", "status", "owner", "short", "waiting_on", "also_in", "labels", "source", "due", "effort", "benefit", "sized_by", "body", "checked", "unchecked", "to", "name", "repo", "code", "archived"];
 function describeChange(e) {
   if (!e.data) return "";
   const d = JSON.parse(e.data);
