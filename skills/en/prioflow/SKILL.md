@@ -1,6 +1,6 @@
 ---
 name: prioflow
-description: PrioFlow guides the user through the open items of a cotrack project. It rates all open items (decisions D, tasks A, ideas I, warnings W), proposes the next three and works through them with the user one at a time, instead of leaving the choice to the user. Use only when the user calls PrioFlow by name ("PrioFlow", "PrioFlow!", "/prioflow", also with an argument such as "all", "ideas" or a project).
+description: PrioFlow guides the user through the open items of a cotrack project. It rates all open items (decisions D, tasks A, ideas I, warnings W), proposes the next three and works through them with the user one at a time, instead of leaving the choice to the user. Use only when the user calls PrioFlow by name ("PrioFlow", "PrioFlow!", "/prioflow", also with an argument such as "all", "ideas" or a project and label).
 ---
 
 # PrioFlow
@@ -19,12 +19,16 @@ Reply in the language of the conversation and set `lang` for `cotrack_footer` to
 | … `all` | all projects; references then carry the code (`CT:D9`) |
 | … `ideas` | straight to the idea review (step 4) |
 | … `<slug or code>` | that project |
+| … `<slug or code> <label>` | that project, only items with that label (e.g. `PrioFlow games puzzle`) |
 
 ## 1. Project and data
 
 - **Pick the project** as usual: `COTRACK.md` in the repo root (`project:`), otherwise `cotrack_projects` with
   `repo = "owner/name"`. Without a repository, use the project from the project instructions; otherwise ask once.
   Never create a project.
+- **Label:** if the call names one, that one applies; otherwise the one from `COTRACK.md` (`label:`), if there is one. Then
+  pass it as `label` to `cotrack_status`, `cotrack_list` and `cotrack_footer`: you rate only items with that label and set it
+  on items you create.
 - **Call `cotrack_status`.** You get all open items (one line each, `@Du`/`@KI` = user/AI, `▶`/`⏸`) and the state number.
   Keep the number: it is `since` for the short line, and if you re-rate in the same conversation, `cotrack_changes` is enough.
 - **Details for candidates only:** `cotrack_get` for the roughly eight most promising items (description, successors,

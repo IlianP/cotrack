@@ -7,7 +7,7 @@
 > the same as the web app's; without a choice German). It also sets the language of the server's instructions, tool descriptions and answers. The letters A/D/I/W and the references are language-independent.
 > The history sections below still show the earlier labels ("Du:", "KI:").
 
-## Current: Methodology v2.19 (as of 7 December 2026)
+## Current: Methodology v2.20 (as of 16 December 2026)
 
 | Letter | Meaning | Footer |
 |---|---|---|
@@ -57,9 +57,9 @@
   and never changed. This gives the **qualified reference `CT:A14`**; `A14` alone stays valid as long as only one project is
   in the conversation.
 - **Assigning a conversation to a project (v2.4):** The AI decides, not the server. Order: (1) `COTRACK.md` in the repo root
-  (`project:`/`code:`), read once at the start and whenever a repository is added; (2) `cotrack_projects` with the repository
-  (`owner/name`); (3) without a repository, the project from the project instructions; (4) otherwise ask once. Never create a
-  project on your own.
+  (`project:`/`code:`, since v2.20 optionally `label:`), read once at the start and whenever a repository is added;
+  (2) `cotrack_projects` with the repository (`owner/name`; a project can have several repositories); (3) without a
+  repository, the project from the project instructions; (4) otherwise ask once. Never create a project on your own.
 - **Several projects in one conversation (v2.4):** References in the text carry the code (`CT:A14`); the footer gets one block per
   project: single-line `CT ▸ 👤 … · 🤖 …`, multi-line a `CT ▸` line with the group lines below. On changes, only projects
   with changes. New items belong to the project of the repo being worked on; if unclear, ask. Dependencies across project
@@ -152,13 +152,29 @@
     field for them; the compact view still shows none.
   - Reason: when a new source came along (concept → PR), the AI overwrote the old one, and the first reference was lost.
   - Footer and prompt stay unchanged; the rule lives in the server's instructions and in the tool description.
+- **Labels (v2.20, decision D48):** An item of any category can carry **labels** – free keywords such as `#puzzle` for
+  parts of a project, e.g. one game in a project "games". **At most five** per item, lower case and without "#" (letters
+  and digits first, then also `.` `_` `-`; at most 30 characters each). There is no list of its own: a project's labels
+  come from its items. When a label, a project of its own or "Also shown in" fits best is still open (D50).
+  - If the repository's `COTRACK.md` has a **`label:`** line, the AI passes that label as a filter to `cotrack_status`,
+    `cotrack_list` and `cotrack_footer` and sets it on new items. Otherwise it uses existing labels (`cotrack_status` names
+    them) and creates a new one only when none fits. If a new label resembles an existing one ("puzzles" next to
+    "puzzle"), the MCP server answers with a note.
+  - The web app shows labels as a small "#name" on the card. The `#` filter next to You/AI appears only when the project
+    has labels (one or several; board, Next, Chains and statistics follow it, remembered per project and device).
+    Renaming, merging and removing work in the filter menu (✎), for all items at once. With `/convert` the labels move
+    along.
+  - The prompt stays unchanged; the rule lives in the server's instructions, in the "Rules:" line of `cotrack_status` and in
+    the tool descriptions.
 - **PrioFlow (optional, skill):** Instead of picking from the list yourself, you call the `prioflow` skill. The model rates
   the open items (unblocks others, quick to do, deadline and age, impact on the project goal; warnings as weight), proposes
   the next three and guides you through them one by one until you say "stop". The model does the rating, not the server –
-  so you can choose the model and the reasoning effort freely. Not part of the prompt:
+  so you can choose the model and the reasoning effort freely. With a label ("PrioFlow games puzzle" or `label:` in
+  `COTRACK.md`) it rates only the items with that label (since v2.20). Not part of the prompt:
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
+  v2.20 does not change the prompt (the rule for labels lives in the server's instructions and in the "Rules:" line of `cotrack_status`).
   v2.19 shortens part 2 to the entry point (project, `cotrack_status`, fallback); the working rules come with the answer of `cotrack_status`.
   v2.18 does not change the prompt (the rule against test tasks lives in the server's instructions).
   v2.17 removes the sentence about old T references from v1 from the prompt (T no longer exists).

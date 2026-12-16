@@ -32,6 +32,17 @@ describe("demo data", () => {
     }
   });
 
+  it("labels (D48): the same items in both languages, stored as the worker stores them", () => {
+    const labelled = (slugs) => d.items.filter((i) => slugs.includes(i.project_slug) && i.labels)
+      .map((i) => `${slugs.indexOf(i.project_slug)}:${i.kind}${i.seq}`).sort();
+    assert.ok(labelled(DEMO_SLUGS).length > 5, "the demo shows labels");
+    assert.deepEqual(labelled(SLUGS_EN), labelled(DEMO_SLUGS));
+    for (const i of d.items.filter((x) => x.labels)) {
+      const list = i.labels.split(",");
+      assert.ok(list.length <= 5 && list.every((l) => l === l.toLowerCase() && /^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(l) && l.length <= 30), i.labels);
+    }
+  });
+
   it("builds the English projects alone too (the screenshots)", () => {
     assert.deepEqual(buildDemo(Date.now(), contentEn).slugs, SLUGS_EN);
   });

@@ -1,6 +1,6 @@
 ---
 name: prioflow
-description: PrioFlow führt durch die offenen Punkte eines cotrack-Projekts. Bewertet alle offenen Punkte (Entscheidungen D, Aufgaben A, Ideen I, Warnungen W), schlägt die drei nächsten vor und arbeitet sie mit dem Nutzer nacheinander ab, statt ihn selbst auswählen zu lassen. Nur verwenden, wenn der Nutzer PrioFlow beim Namen aufruft („PrioFlow“, „PrioFlow!“, „/prioflow“, auch mit Zusatz wie „alle“, „ideen“ oder einem Projekt).
+description: PrioFlow führt durch die offenen Punkte eines cotrack-Projekts. Bewertet alle offenen Punkte (Entscheidungen D, Aufgaben A, Ideen I, Warnungen W), schlägt die drei nächsten vor und arbeitet sie mit dem Nutzer nacheinander ab, statt ihn selbst auswählen zu lassen. Nur verwenden, wenn der Nutzer PrioFlow beim Namen aufruft („PrioFlow“, „PrioFlow!“, „/prioflow“, auch mit Zusatz wie „alle“, „ideen“ oder einem Projekt und Label).
 ---
 
 # PrioFlow
@@ -19,12 +19,16 @@ Antworte in der Sprache der Unterhaltung und setze `lang` bei `cotrack_footer` p
 | … `alle` | alle Projekte; Kennungen dann mit Kürzel (`CT:D9`) |
 | … `ideen` | direkt zur Ideen-Sichtung (Schritt 4) |
 | … `<Slug oder Kürzel>` | dieses Projekt |
+| … `<Slug oder Kürzel> <Label>` | dieses Projekt, nur Punkte mit diesem Label (z. B. `PrioFlow games puzzle`) |
 
 ## 1. Projekt und Daten
 
 - **Projekt bestimmen** wie sonst auch: `COTRACK.md` im Repo-Root (`project:`), sonst `cotrack_projects` mit
   `repo = "owner/name"`. Ohne Repository gilt das Projekt aus den Projektanweisungen, sonst fragst du einmal.
   Lege nie ein Projekt an.
+- **Label:** Nennt der Aufruf eines, gilt es; sonst das aus der `COTRACK.md` (`label:`), wenn dort eines steht. Gib es dann
+  bei `cotrack_status`, `cotrack_list` und `cotrack_footer` als `label` mit: Du bewertest nur Punkte mit diesem Label und
+  setzt es an Punkten, die du neu anlegst.
 - **`cotrack_status`** aufrufen. Du bekommst alle offenen Punkte (eine Zeile je Punkt, `@Du`/`@KI`, `▶`/`⏸`) und die
   Stand-Nummer. Merke dir die Nummer: Sie ist `since` für die Kurzzeile, und bewertest du in derselben Unterhaltung neu,
   reicht `cotrack_changes`.

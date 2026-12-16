@@ -28,7 +28,8 @@
   `endConnections`). `issueTokens` writes a new token pair only while the code or refresh token it is given for still exists,
   in one transaction (`spent`) – an ended connection is not brought back by a refresh already on its way. Tests: `test/oauth.test.mjs`; `test/zz-oauth-limits.test.mjs` uses the limits up and must stay the last
   file (alphabetical order) – share one registered client per test file (`oauthConnect(name, clientId)`).
-- `COTRACK.md` (repo root) maps this repo to its cotrack project (`project:` = slug; `code:` = short code once set). Keep it in sync with the board.
+- `COTRACK.md` (repo root) maps this repo to its cotrack project (`project:` = slug; `code:` = short code once set; optional
+  `label:` for a repo that is one part of a shared project, D48). Keep it in sync with the board.
 - Open points of this project live in cotrack itself (project `cotrack`), never in `docs/STATUS.md` (that file only
   links to the board). Use the cotrack MCP tools if connected, otherwise the API with `COTRACK_TOKEN`:
   `curl -s -H "Authorization: Bearer $COTRACK_TOKEN" https://cotrack.ilianos1.workers.dev/api/projects/cotrack/footer?format=text`
@@ -129,10 +130,10 @@
   `"unknown"`. Never guessed (no User-Agent); old events are not backfilled. UI: `clientLabel`/`clientVia` in `src/ui.html`
   ("über claude.ai" next to the ↗ in the item history; `CLIENT_NAMES` maps known names, otherwise the raw name; unknown not shown).
 - Empty fields in the edit dialog (I34): every optional field (sub-items, effort/benefit, short label, waiting on, source,
-  due, also in) sits in a cell of its own (`optCell`, `.opt[data-field]` in `src/ui.html`); empty, the cell holds a
+  due, labels, also in) sits in a cell of its own (`optCell`, `.opt[data-field]` in `src/ui.html`); empty, the cell holds a
   slim dashed "+ <label>" button that opens the field in place. Fixed order and pairs whatever is set – status and owner
   (always set) share the first pair, then short label | source (nearly always set), waiting on | due
-  (mostly both empty – D42), also in alone; a pair with both empty keeps its two columns on phones too. Nothing moves or reorders.
+  (mostly both empty – D42), labels | also in (D48); a pair with both empty keeps its two columns on phones too. Nothing moves or reorders.
 - Compact board (D34, three steps since A135): `#denseBtn` steps `state.density` through `DENSITIES` – cards · `wrap`
   (whole title, no description; reference and title flow like a sentence, the signs float right of the first line) ·
   `line` (one line; a title that does not fit gives way to its short label, `fitTitles` after layout and resize – A138) –
@@ -153,7 +154,7 @@
   button in the picker's "Alle Projekte" row (`projectSortBtn`, `#projectSortPop`); every `state.projects` list follows it.
 - Filters per project (this device): view (open · closed · all), Du/KI, category and – since D45 – density and the two sort
   orders (board `sort`, Ketten `depsSort`) are remembered for each project ("Alle Projekte" = `*` included) in localStorage
-  `cotrack.filters` (`{slug: {view, owner, kind, density, sort, depsSort}}`, `loadFilters`/`saveFilters`/`applyFilters` in
+  `cotrack.filters` (`{slug: {view, owner, kind, density, sort, depsSort, labels}}`, `loadFilters`/`saveFilters`/`applyFilters` in
   `src/ui.html`) and applied when the project is opened (`selectProject`, boot). Saved on every change of one of them; a project
   without a record starts with `open`, no Du/KI, no category, and density/sort it lacks (also records from before D45) follow
   the device's last choice (`cotrack.dense`, `cotrack.sort`, `cotrack.depsSort` – still written on every change). The
@@ -164,7 +165,26 @@
   `changedSince` in `src/worker.js` – exact) or an ISO time (only as exact as the AI's clock). The MCP texts ask for the version.
   Each item appears once, in its latest state: one created and done since then is listed only under "erledigt" (`buildFooter`).
 - Sources as links (D34): `sourceLink` in `src/ui.html` turns "PR #7", "#12", a commit hash or a repository path into a
-  GitHub link when the project has a `repo`; full addresses get a readable label.
+  GitHub link when the project has a `repo` (the first of several, A168; "Name#7" / "Name PR #7" link into the repository of
+  that name); full addresses get a readable label.
+- Several repositories per project (A168): `repo` holds any number of `owner/name` (no fixed limit, the user's decision; only the field length), stored as "a/b, c/d"
+  (`normRepos`, `repoList` in `src/worker.js`; `repoList` in `src/ui.html`); `cotrack_projects` with `repo` matches any of them.
+- Labels (decision D48, methodology v2.20, migration 0014): free labels on items of every kind, column `labels` = comma list,
+  lower case, no "#", at most `MAX_LABELS` (5) of at most `LABEL_MAX` (30) characters matching `LABEL_RE` – all three in
+  `src/worker.js` and `src/ui.html` (sync test). `normLabels`/`labelList`/`labelFilter` in `src/worker.js`; a project's labels
+  are derived from its own items (`projectLabels`, `GET …/labels`), `PATCH …/labels/:label {to}` renames on every item through
+  `updateItem` (an existing name merges, empty removes – `renameLabel`). Filters: `label` (any of them) on items, footer,
+  text list and stats; search `q` covers labels, `q=#…` labels only. Without migration 0014 lists work and label filters
+  match nothing (`noLabels`). MCP: `labels` on add/update, `label` on status/list/footer, `cotrack_labels`, a "Labels:" line
+  in `cotrack_status`, hints for a new label that resembles one (`similarLabel`, `labelHint` in `src/mcp.js`); `label:` in
+  COTRACK.md is handled by the INSTRUCTIONS and the rules line, not the prompt. Web app: the "#" toggle (`#labelBox`) shows
+  only while the project has labels (`syncLabelBtn`), its menu `#labelPop` (`renderLabelPop`; ✎ = `labelRenameRow`, asks via
+  `askYes`) filters board, Next, Ketten and statistics (`labelOk`, `state.labels`, per project in `cotrack.filters`); the edit
+  dialog's `labelPicker` (generic `chipPicker`, shared with `alsoInPicker`) suggests by part of the name (`labelMatches`).
+  Sort and label menus are `position: fixed` popovers outside the bars (`placePop`), which would clip them. When to use a
+  label, a project of its own or "also in" is still open (D50).
+- Phone search row (A170): below 700px `.bar-view` scrolls sideways instead of squeezing sort and density next to an open
+  search (test in `test/ui.test.mjs`).
 - Several sources (decision D36, methodology v2.16): `source` holds up to `MAX_SOURCES` (3) lines, one source each – `normSource`
   in `src/worker.js` trims, drops blank lines and repeats, refuses more (400 `too_many_sources`); `sourceLines` in `src/ui.html`.
   `MAX_SOURCES` exists in both – keep them in sync. Card and Next show one link per line, the edit dialog a multi-line field

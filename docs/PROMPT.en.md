@@ -1,4 +1,4 @@
-# Custom prompt (Claude & ChatGPT) – Methodology v2.19 (prompt text last changed on 7 Dec 2026)
+# Custom prompt (Claude & ChatGPT) – Methodology v2.20 (prompt text last changed on 7 Dec 2026)
 
 **English** · [Deutsch](PROMPT.md)
 
@@ -81,6 +81,7 @@ Whether a new version needs anything from you is in the last column.
 
 | Version | What's new | Reinstall? |
 |---|---|---|
+| v2.20 (16 Dec 2026) | **Labels:** items can carry labels for parts of a project (e.g. one game in a project "games"). With `label:` in `COTRACK.md` the AI filters by it and sets the label on new items. The rule lives in the MCP server's instructions and in the "Rules:" line of `cotrack_status`. | No – prompt unchanged |
 | v2.19 (7 Dec 2026) | **Shorter cotrack addendum:** part 2 now holds only the project assignment, the start with `cotrack_status` and the fallback (about 850 instead of 1,650 characters). The working rules (adding, closing, discarding, footer, handover, several projects) come from cotrack in the answer of `cotrack_status` – in every program, ChatGPT included. Part 1 unchanged. | Worth it, not required: replace part 2 only (the old one keeps working, it is just longer) |
 | v2.18 (2 Dec 2026) | **No test tasks for trifles:** the AI reports its own test results in the chat instead of adding an A for you. The rule lives in the MCP server's instructions and the tool description. | No – prompt unchanged |
 | v2.17 (22 Nov 2026) | The sentence "Old T references from v1 stay valid." at the end of part 1 is gone – T no longer exists. | Worth it, not required: just delete the sentence |
