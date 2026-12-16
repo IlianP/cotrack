@@ -971,6 +971,28 @@ describe("web app", { skip }, () => {
     await ctx.close();
   });
 
+  it("labels: Ketten searches \"#…\" in the labels only, like the board; the history names a label change", async () => {
+    const slug = await freshProject("ui-lbldeps");
+    const add = async (body) => (await api(`/projects/${slug}/items`, { method: "POST", token: AI, body: { kind: "A", owner: "ai", ...body } })).body.item.ref;
+    const a1 = await add({ title: "Spielstart", labels: "spiel" }); const a2 = await add({ title: "Level zwei", waiting_on: a1, labels: "spiel" });
+    const a3 = await add({ title: "Grafik spiel-nah" }); const a4 = await add({ title: "Grafik fertig", waiting_on: a3, labels: "grafik" });
+    const { page, ctx, errors } = await open(slug, { storage: { "cotrack.mode": "deps" } });
+    await page.waitForSelector("#deps .dg-chain");
+    const keys = () => page.$$eval("#deps [data-key]", (els) => els.map((el) => el.dataset.key.split(":").pop()).sort());
+    await page.click("#searchBtn");
+    await page.fill("#search", "#spiel");
+    await page.waitForFunction(() => document.querySelectorAll("#deps .dg-chain").length === 1);
+    assert.deepEqual(await keys(), [a1, a2].sort(), "only the chain with the label, not the title that contains the word");
+    // a change of the labels is named in the item's history
+    await api(`/projects/${slug}/items/${a4}`, { method: "PATCH", body: { labels: "grafik, spiel" } });
+    const b = await open(`${slug}/${a4}`);
+    await b.page.waitForSelector("dialog[open] .ihist");
+    const rows = await histRows(b.page);
+    assert.match(rows[0], /Labels/, `the newest row names the labels (${rows.join(" | ")})`);
+    assert.deepEqual([...errors, ...b.errors], []);
+    await ctx.close(); await b.ctx.close();
+  });
+
   it("labels in the edit dialog: part of a name suggests the label, a new one is created, saving keeps them", async () => {
     const slug = await freshProject("ui-lbledit");
     await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", title: "Schon da", labels: "megaminer, starworlds" } });

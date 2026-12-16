@@ -3163,7 +3163,7 @@ async function openHistItem(e) {
    idea/warning it came from, below a divider. Loaded on first open. */
 const ITEM_HIST_GROUP_MS = 5 * 60 * 1000;
 const ITEM_HIST_ORDER = ["created", "converted", "status", "owner", "title", "body", "checked", "unchecked", "short",
-  "waiting_on", "also_in", "due", "effort", "benefit", "sized", "source", "session", "deleted", "restored", "updated"];
+  "waiting_on", "also_in", "labels", "due", "effort", "benefit", "sized", "source", "session", "deleted", "restored", "updated"];
 // The fields a row can name, keyed as in the event data ("session" = the session link, D35), and those a creation event
 // always records (absent there = empty); the others stay unknown until a change sets them.
 const HIST_FIELDS = ["status", "owner", "title", "body", "short", "waiting_on", "also_in", "labels", "due", "effort", "benefit", "source", "sized_by", "session"];
@@ -3999,8 +3999,10 @@ function depsPrepare() {
   const waits = (c) => c.nodes.some((v) => v.open && v.pre.length);
   const anyOpen = (c) => c.nodes.some((v) => v.open);
   m.shown = m.comps.filter((c) => (state.view === "open" ? waits(c) : state.view === "closed" ? !anyOpen(c) : true));
-  const q = fold(state.q);
-  const hit = (i) => labelOk(i) && (!q || fold([i.ref, i.title, i.short, i.body, i.labels].join(" ")).includes(q));
+  // as the server searches (queryItems): "#mega" looks in the labels only, any other text in the labels too
+  const q = fold(state.q), tag = q.match(/^#+(.+)/)?.[1].trim();
+  const hit = (i) => labelOk(i) && (!q || (tag ? fold(i.labels || "").includes(tag)
+    : fold([i.ref, i.title, i.short, i.body, i.labels].join(" ")).includes(q)));
   deps.model = m;
   return m.shown.flatMap((c) => c.nodes.filter((v) => v.item && hit(v.item)).map((v) => v.item));
 }
