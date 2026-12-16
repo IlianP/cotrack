@@ -118,8 +118,11 @@ describe("copies of the same rule agree", () => {
     for (const name of ["SIZED_KINDS", "EFFORTS", "BENEFITS"]) same(name, "worker", "ui");
   });
 
-  it("limits: sources, further projects, title and description lengths", () => {
+  it("limits: sources, further projects, labels, title and description lengths", () => {
     same("MAX_SOURCES", "worker", "ui");
+    same("MAX_LABELS", "worker", "ui");
+    same("LABEL_MAX", "worker", "ui");
+    assert.equal(String(valueOf(src.worker, "LABEL_RE", "worker")), String(valueOf(src.ui, "LABEL_RE", "ui")), "LABEL_RE differs");
     same("MAX_ALSO_IN", "worker", "ui");
     same("TITLE_TARGET", "mcp", "ui");
     same("BODY_HINT_AT", "mcp", "ui");

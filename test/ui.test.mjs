@@ -146,12 +146,12 @@ describe("web app", { skip }, () => {
     const empty = (await api(`/projects/${p}/items`, { method: "POST", body: { kind: "A", title: "Leer" } })).body.item.ref;
     const full = (await api(`/projects/${p}/items`, { method: "POST", token: AI, body: { kind: "A", owner: "ai", title: "Voll",
       short: "Voll", body: "Text\n\n- [ ] eins", source: "docs/x.md", due: "2026-12-01", effort: "S", benefit: "high",
-      waiting_on: empty, also_in: "", session: "https://claude.ai/code/session_01ABC" } })).body.item.ref;
+      waiting_on: empty, also_in: "", labels: "spiel", session: "https://claude.ai/code/session_01ABC" } })).body.item.ref;
     const cells = (page) => page.$$eval("dialog[open] .opt", (els) => els.map((c) => {
       const btn = c.querySelector(":scope > .ai-add:not([hidden])"), r = c.getBoundingClientRect();
       return { f: c.dataset.field, slim: !!btn, h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top) };
     }));
-    const order = ["checks", "effort", "benefit", "short", "source", "waiting_on", "due", "also_in"];
+    const order = ["checks", "effort", "benefit", "short", "source", "waiting_on", "due", "labels", "also_in"];
     for (const viewport of [{ width: 1000, height: 1200 }, { width: 390, height: 1400 }]) {
       const a = await open(`${p}/${empty}`, { viewport });
       await a.page.waitForSelector("dialog[open] .opt");
@@ -159,7 +159,7 @@ describe("web app", { skip }, () => {
       assert.deepEqual(e.map((c) => c.f), order, "fixed order");
       assert.ok(e.every((c) => c.slim && c.h <= 34), `every empty field is a slim button (${viewport.width}px)`);
       // pairs stay side by side, also on a phone: same row, left one first
-      for (const [l, r] of [["effort", "benefit"], ["short", "source"], ["waiting_on", "due"]]) {
+      for (const [l, r] of [["effort", "benefit"], ["short", "source"], ["waiting_on", "due"], ["labels", "also_in"]]) {
         const [cl, cr] = [e.find((c) => c.f === l), e.find((c) => c.f === r)];
         assert.ok(cl.y === cr.y && cl.x < cr.x, `${l} | ${r} side by side (${viewport.width}px)`);
       }
@@ -886,6 +886,128 @@ describe("web app", { skip }, () => {
     assert.deepEqual(await view(), ["closed"], "the new project's own view, not the archived one's");
     await page.waitForFunction(() => !document.querySelector('#ownerChips [aria-pressed="true"]'), null, { timeout: 15000 }).catch(() => {}); // the bar follows with the next render
     assert.equal(await page.evaluate(() => document.querySelector('#ownerChips [aria-pressed="true"]')?.dataset.owner || ""), "", "no Du/KI of the archived project");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  // Labels (D48): the filter shows only in a project that has labels; one or several filter the board; a label on a card filters to it;
+  // the search finds labels; the edit dialog suggests labels by part of the name and creates new ones; ✎ merges two labels.
+  const refsShown = (page) => page.$$eval("li.item .ref", (els) => els.map((e) => e.textContent).sort());
+  it("labels: the filter appears only with labels, filters by one or several, a card's label filters to it, the search finds them", async () => {
+    const none = await freshProject("ui-nolbl");
+    await api(`/projects/${none}/items`, { method: "POST", body: { kind: "A", title: "Ohne Label" } });
+    const a = await open(none);
+    await a.page.waitForSelector("li.item");
+    await a.page.waitForTimeout(300);
+    assert.equal(await a.page.evaluate(() => document.querySelector("#labelBox").hidden), true, "no labels: no filter in the bar");
+    await a.ctx.close();
+
+    const slug = await freshProject("ui-lbl");
+    const add = async (title, labels) => (await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", title, labels } })).body.item.ref;
+    const mm = await add("Stollen graben", "megaminer"), sw = await add("Sterne zeichnen", "starworlds"), both = await add("Gemeinsames Menü", "megaminer starworlds");
+    const plain = await add("Ohne alles", "");
+    const { page, ctx, errors } = await open(slug);
+    await page.waitForSelector("li.item");
+    await page.waitForFunction(() => !document.querySelector("#labelBox").hidden);
+    assert.deepEqual(await refsShown(page), [mm, sw, both, plain].sort());
+    // the menu: every label with its open count
+    await page.click("#labelBtn");
+    await page.waitForSelector("#labelPop:not([hidden]) [role=menuitemcheckbox]");
+    assert.deepEqual(await page.$$eval("#labelPop [role=menuitemcheckbox]", (els) => els.map((e) => e.textContent)), ["#megaminer2", "#starworlds2"]);
+    await page.click('#labelPop [role=menuitemcheckbox]:has-text("#megaminer")');
+    assert.deepEqual(await refsShown(page), [mm, both].sort(), "one label: only its items");
+    assert.equal(await page.textContent("#labelBtn"), "#megaminer");
+    await page.click('#labelPop [role=menuitemcheckbox]:has-text("#starworlds")');
+    assert.deepEqual(await refsShown(page), [mm, sw, both].sort(), "several labels: items with any of them");
+    assert.equal(await page.textContent("#labelBtn"), "# 2");
+    await page.click("#labelPop .lp-clear");
+    assert.deepEqual(await refsShown(page), [mm, sw, both, plain].sort());
+    await page.keyboard.press("Escape");
+    // a label on a card: only that label
+    await page.click(`li.item:has(.ref:text-is("${sw}")) .pill.lbl`);
+    assert.deepEqual(await refsShown(page), [sw, both].sort(), "the card's label filters to it");
+    assert.equal(await page.getAttribute("#labelBtn", "aria-pressed"), "true");
+    // kept for the project
+    await page.reload();
+    await page.waitForSelector("li.item");
+    await page.waitForFunction(() => document.querySelector("#labelBtn").textContent === "#starworlds");
+    assert.deepEqual(await refsShown(page), [sw, both].sort(), "the label filter comes back with the project");
+    await page.click("#labelBtn");
+    await page.click("#labelPop .lp-clear");
+    await page.keyboard.press("Escape");
+    // the search covers labels: part of a name, or "#" for labels only
+    await page.click("#searchBtn");
+    await page.fill("#search", "miner");
+    await page.waitForTimeout(400);
+    assert.deepEqual(await refsShown(page), [mm, both].sort(), "the search finds part of a label");
+    await page.fill("#search", "#star");
+    await page.waitForTimeout(400);
+    assert.deepEqual(await refsShown(page), [sw, both].sort(), "# searches the labels");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it("labels in the edit dialog: part of a name suggests the label, a new one is created, saving keeps them", async () => {
+    const slug = await freshProject("ui-lbledit");
+    await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", title: "Schon da", labels: "megaminer, starworlds" } });
+    const ref = (await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", title: "Noch ohne" } })).body.item.ref;
+    const { page, ctx, errors } = await open(`${slug}/${ref}`);
+    await page.waitForSelector('dialog[open] .opt[data-field="labels"] > .ai-add');
+    await page.waitForTimeout(300);
+    await page.click('dialog[open] .opt[data-field="labels"] > .ai-add');
+    const input = 'dialog[open] .opt[data-field="labels"] input[role=combobox]';
+    const options = () => page.$$eval("#lbList [role=option]", (els) => els.map((e) => e.querySelector(".psel-name").textContent));
+    await page.fill(input, "Miner");
+    assert.deepEqual(await options(), ["#megaminer", "Neues Label: #miner"], "part of the name finds the label; a new one is offered last");
+    await page.keyboard.press("Enter");
+    await page.fill(input, "Grafik");
+    assert.deepEqual(await options(), ["Neues Label: #grafik"]);
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await page.$$eval('dialog[open] .opt[data-field="labels"] .ai-chip-code', (els) => els.map((e) => e.textContent)), ["#megaminer", "#grafik"]);
+    await page.click("dialog[open] button.primary");
+    await page.waitForTimeout(600);
+    assert.equal((await item(slug, ref)).labels, "megaminer,grafik");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it("labels: ✎ renames a label everywhere, a name that exists merges after asking", async () => {
+    const slug = await freshProject("ui-lblren");
+    const one = (await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", title: "Eins", labels: "mega-miner" } })).body.item.ref;
+    const two = (await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", title: "Zwei", labels: "megaminer" } })).body.item.ref;
+    const { page, ctx, errors } = await open(slug);
+    await page.waitForFunction(() => !document.querySelector("#labelBox").hidden);
+    await page.click("#labelBtn");
+    await page.click('#labelPop .lp-row:has-text("#mega-miner") .lp-edit');
+    await page.fill("#labelPop .lp-ren input", "megaminer");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#ask[open]");
+    assert.match(await page.textContent("#ask h3"), /#mega-miner mit #megaminer zusammenlegen/);
+    await page.click("#ask button.primary");
+    await page.waitForFunction(() => !document.querySelector("#labelPop .lp-ren") && document.querySelectorAll("#labelPop [role=menuitemcheckbox]").length === 1);
+    assert.deepEqual(await page.$$eval("#labelPop [role=menuitemcheckbox]", (els) => els.map((e) => e.textContent)), ["#megaminer2"]);
+    assert.deepEqual([(await item(slug, one)).labels, (await item(slug, two)).labels], ["megaminer", "megaminer"]);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  // A170: on a phone the open search took the room of the sort and density buttons and squeezed them; now the row scrolls sideways.
+  it("phone: the open search leaves the buttons beside it their size, the row scrolls sideways (A170)", async () => {
+    const slug = await freshProject("ui-phonesearch");
+    await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", title: "Etwas", labels: "megaminer" } });
+    const { page, ctx, errors } = await open(slug, { viewport: { width: 412, height: 915 } });
+    await page.waitForSelector("li.item");
+    await page.waitForFunction(() => !document.querySelector("#labelBox").hidden);
+    const widths = () => page.evaluate(() => ["#sortBtn", "#denseBtn", "#searchBtn"].map((q) => Math.round(document.querySelector(q)?.getBoundingClientRect().width || 0)));
+    const [sort0, dense0] = await widths();
+    assert.ok(sort0 > 20 && dense0 > 20, `buttons are there (${sort0}, ${dense0})`);
+    await page.click("#searchBtn");
+    await page.waitForSelector("#searchBox.open");
+    await page.fill("#search", "e");
+    const [sort1, dense1] = await widths();
+    assert.deepEqual([sort1, dense1], [sort0, dense0], "sort and density keep their width");
+    const s = await page.evaluate(() => { const r = document.querySelector("#searchBox").getBoundingClientRect(); return Math.round(r.width); });
+    assert.ok(s >= 130, `the search field keeps room to type (${s}px)`);
     assert.deepEqual(errors, []);
     await ctx.close();
   });

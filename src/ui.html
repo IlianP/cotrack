@@ -209,8 +209,10 @@ body.snug .tg { padding: 0 7px; }
 .sort-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sort-btn[aria-expanded="true"] { border-color: var(--accent); }
 .sort-btn.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+/* sort and label menus sit outside the bars (their overflow and backdrop-filter would clip them): fixed, placed under their
+   button by placePop() */
 .sort-pop {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: min(300px, calc(100vw - 32px)); padding: 6px;
+  position: fixed; z-index: 20; width: min(300px, calc(100vw - 32px)); padding: 6px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--lift-lg);
 }
 .sort-pop[hidden] { display: none; }
@@ -226,10 +228,13 @@ body.snug .tg { padding: 0 7px; }
 .sort-pop .sh { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
 .sort-pop .ok { color: var(--accent); font-weight: 700; }
 .sort-note { margin: 4px 4px 2px; padding: 8px 6px 2px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+#denseBtn { flex: none; }
 @media (max-width: 699px) {
   .bar { display: contents; }
-  .bar-view { margin: 0 0 8px; }
-  .bar-view .search.open { flex: 1 1 auto; }
+  /* the open search takes the room left; a narrow phone lets the row scroll sideways instead of squeezing the buttons (A170) */
+  .bar-view { margin: -2px -16px 6px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+  .bar-view::-webkit-scrollbar { display: none; }
+  .bar-view .search.open { flex: 1 0 130px; }
   .bar-filter {
     position: sticky; top: var(--top-h, 59px); z-index: 4; margin: 0 -16px 10px; padding: 6px 16px;
     overflow-x: auto; scrollbar-width: none; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px);
@@ -340,6 +345,35 @@ body.board-fill:not(.stats-mode):not(.home-mode) { padding-bottom: 0; }
 .pill.size { color: var(--text); }
 .pill.age { color: var(--text); }
 .pill.size.est { border-style: dashed; color: var(--muted); }
+/* labels (D48): a tap shows only the items with that label */
+.pill.lbl { font: inherit; font-size: 12px; cursor: pointer; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.pill.lbl:hover { border-color: var(--accent); }
+/* label filter (D48): one toggle in the filter bar, only while the project has labels; a menu to pick one or several */
+.lblw[hidden] { display: none; }
+#labelBtn { max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
+.label-pop { width: min(320px, calc(100vw - 24px)); display: grid; gap: 4px; }
+.label-pop .lp-head { display: flex; align-items: center; gap: 8px; padding: 4px 6px 2px; font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.label-pop .lp-head .spacer { flex: 1; }
+.label-pop .lp-clear { border: 0; background: none; color: var(--accent); font-size: 12.5px; padding: 4px 6px; border-radius: 6px; }
+.label-pop input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+.label-pop .lp-list { display: grid; gap: 2px; max-height: min(50vh, 320px); overflow-y: auto; }
+.label-pop .lp-row { display: flex; align-items: center; gap: 4px; }
+.label-pop [role="menuitemcheckbox"] {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px;
+  border: 0; border-radius: 8px; background: none; text-align: left; color: var(--text);
+}
+.label-pop [role="menuitemcheckbox"]:hover, .label-pop [role="menuitemcheckbox"]:focus-visible { background: var(--surface-2); outline: none; }
+.label-pop [aria-checked="true"] { font-weight: 650; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.label-pop .lp-box { width: 18px; height: 18px; flex: none; border: 1.5px solid var(--line); border-radius: 5px; display: grid; place-items: center; font-size: 12px; color: #fff; }
+.label-pop [aria-checked="true"] .lp-box { background: var(--accent); border-color: var(--accent); }
+.label-pop .lp-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.label-pop .lp-n { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.label-pop .lp-edit { flex: none; width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: var(--muted); }
+.label-pop .lp-edit:hover { background: var(--surface-2); color: var(--text); }
+.label-pop .lp-ren { display: flex; gap: 6px; padding: 4px; }
+.label-pop .lp-ren input { flex: 1; min-width: 0; }
+.label-pop .lp-empty { padding: 8px 10px; color: var(--muted); font-size: 13px; margin: 0; }
+.nx-lbl { display: inline-flex; align-items: center; gap: 4px; }
 
 /* compact board (density button, three steps: cards → "wrap" → "line"): reference, title, a few signs; the description
    stays in the dialog. "line" = one line per item, "wrap" = the whole title (narrow columns, e.g. tablets) */
@@ -1055,7 +1089,6 @@ button.hev { width: 100%; border: 0; background: none; text-align: left; font: i
         <button type="button" id="sortBtn" class="sort-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="sortPop"><svg
           viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9"/><path d="M4 12h6"/><path d="M4 18h3"/><path d="M17 5v14"/><path
           d="M13.5 15.5L17 19l3.5-3.5"/></svg></button>
-        <div id="sortPop" class="sort-pop" hidden></div>
       </div>
       <!-- density, three steps: cards · compact with the whole title · one line per item; the icon shows the current one,
            label, title and icon are set by syncDenseBtn() -->
@@ -1073,8 +1106,14 @@ button.hev { width: 100%; border: 0; background: none; text-align: left; font: i
         <button type="button" class="tg" data-owner="ai" aria-pressed="false" title="Nur Punkte der KI" aria-label="Nur Punkte der KI"
           data-t-attr="title:onlyAi;aria-label:onlyAi">🤖</button>
       </div>
+      <!-- labels (D48): only while the project has some; label and title are set by syncLabelBtn() -->
+      <div class="lblw" id="labelBox" hidden>
+        <button type="button" id="labelBtn" class="tg" aria-haspopup="true" aria-expanded="false" aria-controls="labelPop" aria-pressed="false">#</button>
+      </div>
     </div>
   </div>
+  <div id="sortPop" class="sort-pop" hidden></div>
+  <div id="labelPop" class="sort-pop label-pop" role="menu" hidden></div>
 
   <div id="board" class="board"></div>
   <div id="next" class="next" hidden></div>
@@ -1191,6 +1230,15 @@ const STRINGS = {
     fAlsoIn: "Auch angezeigt in", alsoInTitle: "Wird auch in diesen Projekten angezeigt", alsoInAdd: "Auch in anderem Projekt anzeigen",
     alsoInRemove: (n) => `${n} entfernen`, alsoInFull: (n) => `Höchstens ${n} Projekte`, alsoInNone: "Keine weiteren Projekte",
     alsoInUnknown: (t) => `„${t}“ passt nicht eindeutig zu einem Projekt – bitte aus der Liste wählen`, sharedFrom: (p) => `Aus dem Projekt ${p}, hier mit angezeigt`,
+    fLabels: "Labels", labelsAdd: "Labels vergeben", labelRemove: (l) => `#${l} entfernen`, labelsFull: (n) => `Höchstens ${n} Labels`,
+    labelNew: (l) => `Neues Label: #${l}`, labelInvalid: (t) => `„${t}“ ist kein gültiges Label (Buchstaben, Ziffern, . _ -; höchstens 30 Zeichen)`,
+    labelNoneYet: "Noch keine Labels – tippen und Enter legt eins an", labelNoMatch: "Kein Label passt", labelSearchPh: "Label suchen …",
+    labelFilter: "Nach Label filtern", labelFilterOn: (l) => `Gefiltert nach ${l} – tippen zum Ändern`, labelClear: "Alle zeigen",
+    labelOnly: (l) => `Nur Punkte mit #${l} zeigen`, labelRename: (l) => `#${l} umbenennen, zusammenlegen oder entfernen`,
+    labelRenamePh: "Neuer Name (leer = entfernen)", labelApply: "Übernehmen", labelsHead: "Labels",
+    labelRenamed: (a, b, n) => `#${a} → #${b} bei ${n} Punkt(en)`, labelRemoved: (a, n) => `#${a} bei ${n} Punkt(en) entfernt`,
+    labelMergeAsk: (a, b) => `#${a} mit #${b} zusammenlegen?`, labelRemoveAsk: (a) => `#${a} überall entfernen?`,
+    labelAskText: (n) => `Das ändert ${n} Punkt(e); jeder lässt sich in seinem Verlauf einzeln zurückverfolgen.`, labelOpenN: (n) => `${n} offen`,
     reopen: "Wieder öffnen", markDone: "Erledigt", reopenAria: (ref) => `${ref} wieder öffnen`, doneAria: (ref) => `${ref} erledigt`,
     copyRef: "Kennung + Titel kopieren", created: (ref) => `${ref} angelegt`, saved: (ref) => `${ref} gespeichert`,
     deleted: (ref) => `${ref} gelöscht`, openItems: "offene Punkte", noProjectFound: "Kein Projekt gefunden",
@@ -1245,7 +1293,7 @@ const STRINGS = {
     codeHelp: "Zwei Buchstaben, dann optional Buchstaben oder Ziffern. Einmal festgelegt, lässt es sich nicht mehr ändern.",
     code: "Kürzel", codePh: "2–4 Zeichen, z. B. CT", setCode: "Festlegen", codeSet: "Kürzel festgelegt",
     newProjectTitle: "Neues Projekt", slugPh: "z. B. festival-workshop-planner", namePh: "Anzeigename",
-    repoPh: "GitHub: owner/repo (optional)", codePhNew: "2–4 Zeichen, leer = Vorschlag", codeSuggested: (c) => `${c} (Vorschlag)`,
+    repoPh: "GitHub: owner/repo, mehrere durch Komma (optional)", codePhNew: "2–4 Zeichen, leer = Vorschlag", codeSuggested: (c) => `${c} (Vorschlag)`,
     codeChars: "2–4 Zeichen", fRepo: "GitHub-Repository", fSlug: "Slug (URL)", fName: "Name",
     codeNote: "Das Kürzel (z. B. CT) steht vor Kennungen, wenn mehrere Projekte im Gespräch sind: CT:A14. Es lässt sich später nicht mehr ändern.",
     create: "Anlegen", projectCreated: "Projekt angelegt",
@@ -1454,6 +1502,15 @@ const STRINGS = {
     fAlsoIn: "Also shown in", alsoInTitle: "Also shown in these projects", alsoInAdd: "Also show in another project",
     alsoInRemove: (n) => `Remove ${n}`, alsoInFull: (n) => `At most ${n} projects`, alsoInNone: "No other projects",
     alsoInUnknown: (t) => `"${t}" does not match exactly one project – please pick one from the list`, sharedFrom: (p) => `From the project ${p}, shown here as well`,
+    fLabels: "Labels", labelsAdd: "Add labels", labelRemove: (l) => `Remove #${l}`, labelsFull: (n) => `At most ${n} labels`,
+    labelNew: (l) => `New label: #${l}`, labelInvalid: (t) => `"${t}" is not a valid label (letters, digits, . _ -; at most 30 characters)`,
+    labelNoneYet: "No labels yet – type one and press Enter", labelNoMatch: "No label matches", labelSearchPh: "Search labels …",
+    labelFilter: "Filter by label", labelFilterOn: (l) => `Filtered by ${l} – tap to change`, labelClear: "Show all",
+    labelOnly: (l) => `Show only items with #${l}`, labelRename: (l) => `Rename, merge or remove #${l}`,
+    labelRenamePh: "New name (empty = remove)", labelApply: "Apply", labelsHead: "Labels",
+    labelRenamed: (a, b, n) => `#${a} → #${b} on ${n} item(s)`, labelRemoved: (a, n) => `#${a} removed from ${n} item(s)`,
+    labelMergeAsk: (a, b) => `Merge #${a} into #${b}?`, labelRemoveAsk: (a) => `Remove #${a} everywhere?`,
+    labelAskText: (n) => `This changes ${n} item(s); each one keeps the change in its history.`, labelOpenN: (n) => `${n} open`,
     reopen: "Reopen", markDone: "Mark as done", reopenAria: (ref) => `Reopen ${ref}`, doneAria: (ref) => `Mark ${ref} as done`,
     copyRef: "Copy reference + title", created: (ref) => `${ref} created`, saved: (ref) => `${ref} saved`,
     deleted: (ref) => `${ref} deleted`, openItems: "open items", noProjectFound: "No project found",
@@ -1508,7 +1565,7 @@ const STRINGS = {
     codeHelp: "Two letters, then optionally letters or digits. Once set, it cannot be changed.",
     code: "Code", codePh: "2–4 characters, e.g. CT", setCode: "Set", codeSet: "Code set",
     newProjectTitle: "New project", slugPh: "e.g. festival-workshop-planner", namePh: "Display name",
-    repoPh: "GitHub: owner/repo (optional)", codePhNew: "2–4 characters, empty = suggestion", codeSuggested: (c) => `${c} (suggested)`,
+    repoPh: "GitHub: owner/repo, several separated by commas (optional)", codePhNew: "2–4 characters, empty = suggestion", codeSuggested: (c) => `${c} (suggested)`,
     codeChars: "2–4 characters", fRepo: "GitHub repository", fSlug: "Slug (URL)", fName: "Name",
     codeNote: "The code (e.g. CT) precedes references when several projects are in a conversation: CT:A14. It cannot be changed later.",
     create: "Create", projectCreated: "Project created",
@@ -1761,6 +1818,8 @@ const state = {
   depsSort: DEPS_SORTS.includes(store.get("cotrack.depsSort")) ? store.get("cotrack.depsSort") : "rank",
   projectSort: PROJECT_SORTS.includes(store.get("cotrack.projectSort")) ? store.get("cotrack.projectSort") : "changed",
   view: VIEWS.includes(store.get("cotrack.view")) ? store.get("cotrack.view") : "open", q: "", owner: "", kind: "", kinds: [], projects: [], items: [], version: -1, globalVersion: -1,
+  // label filter (D48): the labels picked (any of them); labelInfo = the labels of the project in view, from GET …/labels
+  labels: [], labelInfo: { slug: null, list: [] },
   actor: null, addKind: null, addOwner: "user", allKinds: [], lastRefs: new Set(),
   density: deviceDensity(), // board; per project in cotrack.filters, this is the device's last choice
   boardFooter: BOARD_FOOTERS.includes(store.get("cotrack.boardFooter")) ? store.get("cotrack.boardFooter") : "",
@@ -1871,7 +1930,7 @@ document.addEventListener("keydown", (e) => {
 // Puts back what one of your own changes set (D33): before = the item before it, after = the server's answer. Only fields
 // still as that change left them are reverted – what someone else (e.g. the AI) changed since stays and is reported.
 // last_session = the session link (D35); it is sent back as `session`, which restores the first session along with it.
-const UNDO_FIELDS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "effort", "benefit", "sized_by", "last_session"];
+const UNDO_FIELDS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "labels", "effort", "benefit", "sized_by", "last_session"];
 async function revertChange(before, after) {
   const path = P(before.project_slug) + "/items/" + before.ref;
   const label = refLabel(before);
@@ -2008,8 +2067,12 @@ async function refresh(force) {
   // Next needs the open items, Ketten all of them (closed prerequisites, search applied here); the board asks the server.
   const params = new URLSearchParams({ status: state.mode === "next" ? "open" : state.mode === "deps" ? "all" : state.view });
   if (state.q && state.mode === "board") params.set("q", state.q);
-  const { items } = await api(path + "?" + params);
+  // The project's labels (D48) come along: the filter shows only while there are some.
+  const slug = state.project;
+  const [{ items }, labels] = await Promise.all([api(path + "?" + params),
+    slug === ALL ? null : api(P(slug) + "/labels").then((r) => r.labels || []).catch(() => null)]);
   if (req !== state.reqId) return;
+  if (labels) state.labelInfo = { slug, list: labels };
   const before = state.lastRefs;
   state.items = demoVisible(items);
   state.lastRefs = new Set(items.map((i) => i.project_slug + ":" + i.ref + ":" + i.updated_at));
@@ -2109,8 +2172,9 @@ function render(before) {
     return;
   }
   if (mode === "next") return renderNext();
+  syncLabelBtn();
   // Ketten: the filter bar counts the items of the chains in view; filters and search then only fold items away.
-  const pool = mode === "deps" ? depsPrepare() : state.items;
+  const pool = mode === "deps" ? depsPrepare() : state.items.filter(labelOk);
   // Retired kinds (e.g. "T" from methodology v1) stay out of filter and board – their closed items remain history in
   // the database. Only an open item would bring its kind back, so that nothing open disappears.
   const legacy = state.allKinds.filter((k) => !k.active && state.items.some((i) => i.kind === k.code && i.status !== "done" && i.status !== "dropped"));
@@ -2456,10 +2520,13 @@ function sourceLink(source, slug) {
     } catch {}
     return { href, label };
   }
-  const repo = state.projects.find((p) => p.slug === slug)?.repo;
-  if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return null;
-  const base = "https://github.com/" + repo;
-  let m;
+  // A project may have several repositories (A168): the first is the main one; "MegaMiner#7" or "MegaMiner PR #7" names another.
+  const repos = repoList(state.projects.find((p) => p.slug === slug)?.repo).filter((r) => /^[\w.-]+\/[\w.-]+$/.test(r));
+  if (!repos.length) return null;
+  let m = s.match(/^([\w.-]+(?:\/[\w.-]+)?)\s*(PR\s*)?#(\d+)$/i);
+  const named = m && repos.find((r) => [r, r.split("/")[1]].some((x) => x.toLowerCase() === m[1].toLowerCase()));
+  if (named) return { href: `https://github.com/${named}/${m[2] ? "pull" : "issues"}/${m[3]}`, label: s };
+  const base = "https://github.com/" + repos[0];
   if ((m = s.match(/^(?:PR|Pull Request)\s*#(\d+)/i))) return { href: `${base}/pull/${m[1]}`, label: s };
   if ((m = s.match(/^(?:Issue\s*)?#(\d+)/i))) return { href: `${base}/issues/${m[1]}`, label: s };
   if (/^[0-9a-f]{7,40}$/i.test(s)) return { href: `${base}/commit/${s}`, label: s.slice(0, 7) };
@@ -2510,6 +2577,12 @@ function renderItem(it, k, before) {
   // On its home board: where else it is shown (only then – nothing is added for items that are not shared).
   const alsoIn = refList(it.also_in).filter((slug) => slug !== state.project);
   if (alsoIn.length && it.project_slug === state.project) meta.push(h("span", { class: "pill shared", title: tr("alsoInTitle") }, "⇄ " + alsoIn.map(codeOf).join(", ")));
+  // Labels (D48), but not the ones the board is filtered by; a tap filters by that label (only on the item's own board).
+  for (const l of labelList(it.labels).filter((x) => !state.labels.includes(x))) {
+    meta.push(it.project_slug === state.project
+      ? h("button", { type: "button", class: "pill lbl", title: tr("labelOnly", l), onclick: (e) => { e.stopPropagation(); setLabels([l]); } }, "#" + l)
+      : h("span", { class: "pill" }, "#" + l));
+  }
   // What it waits for: ⏸ while the prerequisite is open, ✓ once it is done (then nothing holds the item up any more).
   const waits = closed ? [] : waitKeys(it).filter((k) => stillOpen(it, k));
   for (const k of waitKeys(it)) {
@@ -2677,6 +2750,25 @@ function footerKey(label) {
 // oldest first. "Später" moves an item to the end for this page only; nothing is written. The time filter keeps what
 // fits into the chosen minutes (decisions count as S).
 const refList = (s) => String(s || "").split(",").map((r) => r.trim()).filter(Boolean);
+const repoList = (s) => String(s || "").split(/[\s,;]+/).filter(Boolean);
+/* Labels (D48): lower case, without "#", a letter or digit first, then also . _ - (as normLabel in src/worker.js). */
+const MAX_LABELS = 5; // as in src/worker.js
+const LABEL_MAX = 30; // as in src/worker.js
+const LABEL_RE = /^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u; // as in src/worker.js
+const labelList = (s) => String(s || "").split(",").map((l) => l.trim()).filter(Boolean);
+function normLabel(t) {
+  const l = String(t ?? "").trim().replace(/^#+/, "").toLowerCase();
+  return l && [...l].length <= LABEL_MAX && LABEL_RE.test(l) ? l : null;
+}
+// Matching for the label search (D48): part of the name, case, accents and . _ - ignored – "miner" finds "mega-miner".
+const squashLabel = (s) => fold(s).replace(/^#+/, "").replace(/[._\s-]/g, "");
+const labelMatches = (query, labels) => {
+  const q = squashLabel(query);
+  if (!q) return labels;
+  const hits = labels.filter((l) => squashLabel(l).includes(q));
+  return [...hits.filter((l) => squashLabel(l).startsWith(q)), ...hits.filter((l) => !squashLabel(l).startsWith(q))];
+};
+const labelOk = (i) => !state.labels.length || labelList(i.labels).some((l) => state.labels.includes(l));
 const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 const daysAgo = (iso) => Math.round((dayStart(new Date()) - dayStart(new Date(iso))) / 864e5);
 const itemKey = (i) => i.project_slug + ":" + i.ref;
@@ -2774,7 +2866,10 @@ function nextQueue(items = state.items, plain = false) {
 }
 
 function renderNext() {
-  const { queue, waiting, others, why, unsized, limit, inherits } = nextQueue();
+  // The label filter (D48) holds here too: the order is worked out on all items (chains across labels), then filtered.
+  const nq = nextQueue();
+  const { others, why, unsized, limit, inherits } = nq;
+  const queue = nq.queue.filter(labelOk), waiting = nq.waiting.filter(labelOk);
   const box = $("#next");
   const scope = state.project === ALL ? tr("allProjects") : currentProject()?.name || "";
   const cur = queue.find((i) => itemKey(i) === state.nextPick) || queue[0];
@@ -2786,6 +2881,8 @@ function renderNext() {
   const opts = tr("nextTimeOpts");
   const head = h("div", { class: "nx-head" },
     h("span", null, tr("nextFor", queue.length, scope)),
+    state.labels.length ? h("span", { class: "nx-lbl" }, state.labels.map((l) => h("button", { type: "button", class: "pill lbl",
+      title: tr("labelRemove", l), "aria-label": tr("labelRemove", l), onclick: () => setLabels(state.labels.filter((x) => x !== l)) }, `#${l} ×`))) : null,
     h("span", { class: "spacer" }),
     h("span", { class: "nx-time" },
       h("span", { id: "nxTimeL" }, tr("nextTime")),
@@ -2996,6 +3093,7 @@ function histDetails(e) {
   if ("owner" in c) parts.push(`${tr("responsible")}: ${c.owner ? ownerLabel(c.owner) : "–"}`);
   if ("waiting_on" in c) parts.push(`${tr("fWaiting")}: ${c.waiting_on ? waitKeys({ project_slug: e.project_slug, waiting_on: c.waiting_on }).map((k) => keyRef(k, e.project_slug)).join(", ") : "–"}`);
   if ("also_in" in c) parts.push(`${tr("fAlsoIn")}: ${c.also_in ? refList(c.also_in).map(codeOf).join(", ") : "–"}`);
+  if ("labels" in c) parts.push(`${tr("fLabels")}: ${c.labels ? labelList(c.labels).map((l) => "#" + l).join(" ") : "–"}`);
   if ("due" in c) parts.push(`${tr("fDue")}: ${c.due || "–"}`);
   if ("effort" in c) parts.push(`${tr("effort")}: ${c.effort || "–"}`);
   if ("benefit" in c) parts.push(`${tr("benefit")}: ${c.benefit ? benefitWord(c.benefit) : "–"}`);
@@ -3065,7 +3163,7 @@ const ITEM_HIST_ORDER = ["created", "converted", "status", "owner", "title", "bo
   "waiting_on", "also_in", "due", "effort", "benefit", "sized", "source", "session", "deleted", "restored", "updated"];
 // The fields a row can name, keyed as in the event data ("session" = the session link, D35), and those a creation event
 // always records (absent there = empty); the others stay unknown until a change sets them.
-const HIST_FIELDS = ["status", "owner", "title", "body", "short", "waiting_on", "also_in", "due", "effort", "benefit", "source", "sized_by", "session"];
+const HIST_FIELDS = ["status", "owner", "title", "body", "short", "waiting_on", "also_in", "labels", "due", "effort", "benefit", "source", "sized_by", "session"];
 const HIST_CREATED = ["title", "owner", "status", "effort", "benefit", "sized_by", "also_in", "session"];
 const HIST_WHOLE = ["created", "converted", "deleted", "restored"]; // about the whole item, not a field change
 const HIST_UNKNOWN = Symbol("unknown");
@@ -3146,7 +3244,7 @@ function itemHistRow(g, before, twins) {
     }
   }
   const changed = Object.keys(to).filter((f) => from[f] === HIST_UNKNOWN || (from[f] ?? null) !== to[f]);
-  const named = { title: "fTitle", body: "fBody", short: "fShort", waiting_on: "fWaiting", also_in: "fAlsoIn", due: "fDue",
+  const named = { title: "fTitle", body: "fBody", short: "fShort", waiting_on: "fWaiting", also_in: "fAlsoIn", labels: "fLabels", due: "fDue",
     effort: "effort", benefit: "benefit", source: "fSource" };
   for (const f of changed) {
     if (f === "status") parts.set(f, `${tr("fStatus")}: ${STATUS_LABELS[to.status] || to.status}`);
@@ -3422,6 +3520,7 @@ async function loadStats() {
   const params = new URLSearchParams({ tz: String(new Date().getTimezoneOffset()) });
   if (scope !== ALL) params.set("project", scope);
   else if (state.guest) params.set("projects", state.projects.map((p) => p.slug).join(",")); // only their language (A132)
+  if (scope !== ALL && state.labels.length) params.set("label", state.labels.join(",")); // the label filter holds here too (D48)
   try {
     const data = await api("/stats?" + params);
     if (req !== stats.req || scope !== state.project || !state.stats) return;
@@ -3437,7 +3536,8 @@ window.addEventListener("resize", () => { if (state.stats) { clearTimeout(statsR
 
 function renderStats() {
   const box = $("#stats");
-  const scope = state.project === ALL ? tr("allProjects") : currentProject() ? projectLabel(currentProject()).replace(/ \(\d+\)$/, "") : "";
+  const scope = (state.project === ALL ? tr("allProjects") : currentProject() ? projectLabel(currentProject()).replace(/ \(\d+\)$/, "") : "")
+    + (state.project !== ALL && state.labels.length ? " · " + state.labels.map((l) => "#" + l).join(" ") : "");
   const tabs = [["overview", tr("stTabOverview")], ["week", tr("stTabWeek")], ["flow", tr("stTabFlow")], ["value", tr("stTabValue")]];
   const head = h("div", { class: "st-head" },
     h("button", { type: "button", class: "btn", onclick: closeStats }, tr("stBack")),
@@ -3897,7 +3997,7 @@ function depsPrepare() {
   const anyOpen = (c) => c.nodes.some((v) => v.open);
   m.shown = m.comps.filter((c) => (state.view === "open" ? waits(c) : state.view === "closed" ? !anyOpen(c) : true));
   const q = fold(state.q);
-  const hit = (i) => !q || fold([i.ref, i.title, i.short, i.body].join(" ")).includes(q);
+  const hit = (i) => labelOk(i) && (!q || fold([i.ref, i.title, i.short, i.body, i.labels].join(" ")).includes(q));
   deps.model = m;
   return m.shown.flatMap((c) => c.nodes.filter((v) => v.item && hit(v.item)).map((v) => v.item));
 }
@@ -3931,9 +4031,9 @@ function depsFilter(id) {
 
 function renderDeps(cols, before) {
   const m = deps.model, box = $("#deps");
-  const filtered = !!(state.kind || state.owner || state.q);
+  const filtered = !!(state.kind || state.owner || state.q || state.labels.length);
   // chains unfolded by hand fold again once project, view, filter or search change
-  const sig = [state.project, state.view, state.kind, state.owner, state.q].join("|");
+  const sig = [state.project, state.view, state.kind, state.owner, state.q, state.labels.join(",")].join("|");
   if (deps.sig !== sig) { deps.sig = sig; deps.expanded.clear(); }
   const match = new Set(cols.filter((c) => c.shown).flatMap((c) => c.list.map(itemKey)));
   const compact = state.view === "open";
@@ -4471,7 +4571,9 @@ $("#add").addEventListener("submit", async (e) => {
     kind = m[1].toUpperCase(); title = m[2];
   }
   try {
-    const { item } = await api(P(state.project) + "/items", { method: "POST", body: { kind, title, ...(needsOwner(kindBy(kind)) ? { owner: state.addOwner } : {}) } });
+    // With one label picked (D48), a new item gets it – otherwise it would vanish from the filtered board.
+    const { item } = await api(P(state.project) + "/items", { method: "POST", body: { kind, title, ...(needsOwner(kindBy(kind)) ? { owner: state.addOwner } : {}),
+      ...(state.labels.length === 1 ? { labels: state.labels[0] } : {}) } });
     $("#addTitle").value = "";
     // Undo removes it again; its reference stays used (references are never reused).
     undoToast(tr("created", item.ref), async () => {
@@ -4498,7 +4600,7 @@ function loadFilters() {
 function saveFilters() {
   if (!state.project) return;
   const all = loadFilters();
-  all[state.project] = { view: state.view, owner: state.owner, kind: state.kind, density: state.density, sort: state.sort, depsSort: state.depsSort };
+  all[state.project] = { view: state.view, owner: state.owner, kind: state.kind, labels: state.labels, density: state.density, sort: state.sort, depsSort: state.depsSort };
   store.set(FILTERS_KEY, JSON.stringify(all));
 }
 function applyFilters(slug) {
@@ -4506,6 +4608,7 @@ function applyFilters(slug) {
   state.view = VIEWS.includes(f.view) ? f.view : "open";
   state.owner = f.owner === "user" || f.owner === "ai" ? f.owner : "";
   state.kind = typeof f.kind === "string" ? f.kind : "";
+  state.labels = Array.isArray(f.labels) ? f.labels.filter((l) => typeof l === "string").slice(0, 20) : [];
   // a stored category that no longer exists is dropped by render(); Du/KI never goes together with a kind nobody owns
   if (state.owner && state.kind && kindBy(state.kind) && !kindBy(state.kind).actionable) state.kind = "";
   state.density = DENSITIES.includes(f.density) ? f.density : deviceDensity();
@@ -4569,6 +4672,7 @@ function setSortOpen(open, refocus = false) {
       h("p", { class: "sort-note" }, tr(sp.note)));
   }
   pop.hidden = !open;
+  if (open) placePop(pop, $("#sortBtn"));
   $("#sortBtn").setAttribute("aria-expanded", String(open));
   if (open) sortOptions()[sp.list.indexOf(sp.cur)]?.focus();
   else if (refocus) $("#sortBtn").focus();
@@ -4621,7 +4725,151 @@ function tickAges() {
 setInterval(tickAges, 60000);
 document.addEventListener("visibilitychange", tickAges);
 // A tap or click anywhere else closes the menu (Safari does not focus buttons, so focusout alone is not enough).
-document.addEventListener("pointerdown", (e) => { if (!$("#sortPop").hidden && !$("#sortBox").contains(e.target)) setSortOpen(false); });
+document.addEventListener("pointerdown", (e) => {
+  if (!$("#sortPop").hidden && !$("#sortBox").contains(e.target) && !$("#sortPop").contains(e.target)) setSortOpen(false);
+  // the question before merging or removing a label (#ask) belongs to the label menu and leaves it open
+  if (!$("#labelPop").hidden && !$("#labelBox").contains(e.target) && !$("#labelPop").contains(e.target) && !$("#ask").contains(e.target)) setLabelOpen(false);
+});
+// The menus are fixed under their button (outside the bars, which would clip them): placed when opened, again when the
+// window changes; scrolling the page closes them, scrolling inside them does not.
+function placePop(pop, btn) {
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth;
+  pop.style.top = `${Math.round(r.bottom + 6)}px`;
+  pop.style.left = `${Math.round(Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)))}px`;
+}
+window.addEventListener("resize", () => {
+  if (!$("#sortPop").hidden) placePop($("#sortPop"), $("#sortBtn"));
+  if (!$("#labelPop").hidden) placePop($("#labelPop"), $("#labelBtn"));
+});
+document.addEventListener("scroll", (e) => {
+  if (e.target instanceof Node && (e.target === $("#labelPop") || $("#labelPop").contains(e.target) || $("#sortPop").contains(e.target))) return;
+  if (!$("#sortPop").hidden) setSortOpen(false);
+  if (!$("#labelPop").hidden) setLabelOpen(false);
+}, { capture: true, passive: true });
+
+/* Label filter (D48): one toggle next to Du/KI, shown only while the project has labels. Its menu lists them (with how
+   many are open), a search field narrows them (part of the name is enough), a tap picks one or several (items with any of
+   them), ✎ renames, merges or removes one on every item. Remembered per project like the other filters. */
+const labelMenu = { q: "", renaming: null };
+const labelsHere = () => (state.project && state.project !== ALL && state.labelInfo.slug === state.project ? state.labelInfo.list : []);
+function syncLabelBtn() {
+  const list = labelsHere();
+  // labels that are gone (renamed, removed) leave the filter once the project's labels are known
+  if (state.labelInfo.slug === state.project && state.labels.some((l) => !list.some((e) => e.label === l))) {
+    state.labels = state.labels.filter((l) => list.some((e) => e.label === l));
+    saveFilters();
+  }
+  const box = $("#labelBox"), b = $("#labelBtn"), n = state.labels.length;
+  box.hidden = !list.length && !n;
+  if (box.hidden) setLabelOpen(false);
+  b.textContent = n === 1 ? "#" + state.labels[0] : n ? `# ${n}` : "#";
+  b.setAttribute("aria-pressed", String(n > 0));
+  const label = n ? tr("labelFilterOn", state.labels.map((l) => "#" + l).join(", ")) : tr("labelFilter");
+  b.title = label; b.setAttribute("aria-label", label);
+}
+function setLabels(list) {
+  state.labels = [...new Set(list)];
+  saveFilters();
+  syncLabelBtn();
+  if (!$("#labelPop").hidden) renderLabelPop();
+  render();
+  if (state.stats) loadStats();
+}
+function setLabelOpen(open) {
+  const pop = $("#labelPop");
+  if (open === !pop.hidden) return;
+  if (open) { labelMenu.q = ""; labelMenu.renaming = null; renderLabelPop(); }
+  pop.hidden = !open;
+  $("#labelBtn").setAttribute("aria-expanded", String(open));
+  if (open) {
+    placePop(pop, $("#labelBtn"));
+    (pop.querySelector('[aria-checked="true"]') || pop.querySelector('[role="menuitemcheckbox"]') || pop.querySelector("input"))?.focus();
+  }
+}
+function renderLabelPop() {
+  const pop = $("#labelPop"), all = labelsHere(), by = new Map(all.map((e) => [e.label, e]));
+  const shown = labelMatches(labelMenu.q, all.map((e) => e.label));
+  const search = h("input", { type: "search", value: labelMenu.q, placeholder: tr("labelSearchPh"), "aria-label": tr("labelSearchPh"),
+    autocomplete: "off", autocapitalize: "off", spellcheck: "false",
+    oninput: (e) => { labelMenu.q = e.target.value; renderLabelList(list, shown0()); },
+    onkeydown: (e) => {
+      if (e.key === "Enter") { e.preventDefault(); const first = shown0()[0]; if (first) setLabels(state.labels.includes(first) ? state.labels.filter((x) => x !== first) : [...state.labels, first]); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); list.querySelector('[role="menuitemcheckbox"]')?.focus(); }
+    } });
+  const shown0 = () => labelMatches(labelMenu.q, all.map((e) => e.label));
+  const list = h("div", { class: "lp-list" });
+  pop.replaceChildren(
+    h("div", { class: "lp-head" }, h("span", null, tr("labelsHead")), h("span", { class: "spacer" }),
+      state.labels.length ? h("button", { type: "button", class: "lp-clear", onclick: () => setLabels([]) }, tr("labelClear")) : null),
+    all.length > 6 ? search : null,
+    list);
+  renderLabelList(list, shown, by);
+}
+function renderLabelList(list, shown, by = new Map(labelsHere().map((e) => [e.label, e]))) {
+  list.replaceChildren(...shown.map((l) => {
+    const e = by.get(l), on = state.labels.includes(l);
+    if (labelMenu.renaming === l) return labelRenameRow(l, e);
+    return h("div", { class: "lp-row" },
+      h("button", { type: "button", role: "menuitemcheckbox", "aria-checked": String(on), tabindex: "-1",
+        onclick: () => setLabels(on ? state.labels.filter((x) => x !== l) : [...state.labels, l]) },
+        h("span", { class: "lp-box", "aria-hidden": "true" }, on ? "✓" : ""), h("span", { class: "lp-name" }, "#" + l),
+        h("span", { class: "lp-n", title: tr("labelOpenN", e?.open ?? 0) }, String(e?.open ?? 0))),
+      signedIn() ? h("button", { type: "button", class: "lp-edit", title: tr("labelRename", l), "aria-label": tr("labelRename", l),
+        onclick: () => { labelMenu.renaming = l; renderLabelPop(); $("#labelPop .lp-ren input")?.focus(); } }, "✎") : null);
+  }));
+  if (!shown.length) list.append(h("p", { class: "lp-empty" }, tr("labelNoMatch")));
+}
+// ✎: a new name for the label on every item that carries it – an existing one merges the two, an empty one removes it.
+function labelRenameRow(l, e) {
+  const input = h("input", { value: l, placeholder: tr("labelRenamePh"), "aria-label": tr("labelRename", l), autocomplete: "off", autocapitalize: "off", spellcheck: "false",
+    onkeydown: (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); apply(); }
+      else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); labelMenu.renaming = null; renderLabelPop(); }
+    } });
+  const apply = async () => {
+    const raw = input.value.trim();
+    const to = raw ? normLabel(raw) : "";
+    if (to === null) { toast(tr("labelInvalid", raw)); input.focus(); return; }
+    if (to === l) { labelMenu.renaming = null; renderLabelPop(); return; }
+    const n = e?.total ?? 0;
+    const merge = to && labelsHere().some((x) => x.label === to);
+    if ((!to || merge) && !(await askYes(to ? tr("labelMergeAsk", l, to) : tr("labelRemoveAsk", l), tr("labelAskText", n)))) return;
+    try {
+      const r = await api(P(state.project) + "/labels/" + encodeURIComponent(l), { method: "PATCH", body: { to } });
+      labelMenu.renaming = null;
+      if (state.labels.includes(l)) state.labels = [...new Set(state.labels.map((x) => (x === l ? to : x)).filter(Boolean))];
+      saveFilters();
+      toast(to ? tr("labelRenamed", l, to, r.items.length) : tr("labelRemoved", l, r.items.length));
+      await refresh(false);
+      if (!$("#labelPop").hidden) renderLabelPop();
+    } catch (err) { toast(tr("error", err.message)); }
+  };
+  return h("div", { class: "lp-ren" }, input, h("button", { type: "button", class: "btn", onclick: apply }, tr("labelApply")));
+}
+// A short yes/no question in the small dialog on top (#ask); resolves true for yes.
+function askYes(title, text) {
+  return new Promise((resolve) => {
+    const ask = $("#ask");
+    const done = (v) => { ask.close(); resolve(v); };
+    ask.replaceChildren(h("form", { class: "dlg", method: "dialog" },
+      h("h3", null, title), h("p", { class: "small" }, text),
+      h("div", { class: "actions" }, h("span", { class: "spacer" }),
+        h("button", { type: "button", class: "btn", onclick: () => done(false) }, tr("cancel")),
+        h("button", { type: "button", class: "primary", onclick: () => done(true) }, tr("labelApply")))));
+    ask.addEventListener("cancel", () => resolve(false), { once: true });
+    ask.showModal();
+    ask.querySelector("button.primary").focus();
+  });
+}
+$("#labelBtn").addEventListener("click", () => setLabelOpen($("#labelPop").hidden));
+$("#labelPop").addEventListener("keydown", (e) => {
+  const opts = [...$("#labelPop").querySelectorAll('[role="menuitemcheckbox"]')], i = opts.indexOf(document.activeElement);
+  if (e.key === "Escape") { e.preventDefault(); setLabelOpen(false); $("#labelBtn").focus(); }
+  else if (i >= 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    e.preventDefault();
+    opts[(i + (e.key === "ArrowDown" ? 1 : opts.length - 1)) % opts.length]?.focus();
+  }
+});
 
 /* search: the magnifier opens a narrow field with the cursor in it; Escape or × clears and closes it */
 let searchT;
@@ -4705,6 +4953,7 @@ function selectProject(slug, keepFilters = false) {
   closeHome();
   state.project = slug; state.version = -1; state.nextPick = null;
   if (!keepFilters) applyFilters(slug);
+  else state.labels = []; // the overview's tiles choose the filters; labels belong to one project
   store.set("cotrack.project", slug);
   noteProjectOpened(slug);
   history.replaceState(null, "", "#" + encodeURIComponent(slug));
@@ -4895,7 +5144,7 @@ function palMatches(query) {
     else if (tight === ref || tight === code + ref) score = 100;
     else if (/^[a-z]{1,4}\d+$/.test(tight) && (ref.startsWith(tight) || (code + ref).startsWith(tight))) score = 80;
     else {
-      const text = fold(`${it.title} ${it.short || ""} ${it.ref} ${codeOf(it.project_slug)}`);
+      const text = fold(`${it.title} ${it.short || ""} ${it.ref} ${codeOf(it.project_slug)} ${labelList(it.labels).map((l) => "#" + l).join(" ")}`);
       if (terms.every((t) => text.includes(t))) score = 50 + (fold(it.title).split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(terms[0])) ? 10 : 0);
     }
     if (!score) continue;
@@ -5103,47 +5352,43 @@ window.visualViewport?.addEventListener("resize", replaceAlsoIn);
 window.visualViewport?.addEventListener("scroll", replaceAlsoIn);
 window.addEventListener("resize", replaceAlsoIn);
 document.addEventListener("scroll", replaceAlsoIn, { capture: true, passive: true });
-function alsoInPicker(it) {
-  const initial = refList(it.also_in);
+// The picker itself (also used for labels, D48): chips, a search field with suggestions below it, a hidden field with the
+// keys (what gets saved and what "unsaved changes?" compares). o: id, label (field name), listLabel, initial, max,
+// chip(key) → content, chipTitle(key), removeText(key), fullText, placeholder, options(text, chosen) → [{ key, el }],
+// emptyText(chosen), resolve(text, chosen) → key or null, unknownText(text), addTitle.
+function chipPicker(o) {
+  const initial = o.initial.slice();
   const chosen = initial.slice();
   const value = h("input", { type: "hidden", value: chosen.join(",") });
   const chips = h("div", { class: "ai-chips", style: "display:contents" });
-  const list = h("ul", { id: "aiList", class: "psel-list ai-list", role: "listbox", "aria-label": tr("projects"), hidden: true });
-  const input = h("input", { type: "search", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": "aiList",
-    "aria-label": tr("fAlsoIn"), autocomplete: "off", autocapitalize: "off", spellcheck: "false", enterkeyhint: "done" });
+  const list = h("ul", { id: o.id + "List", class: "psel-list ai-list", role: "listbox", "aria-label": o.listLabel, hidden: true });
+  const input = h("input", { type: "search", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": o.id + "List",
+    "aria-label": o.label, autocomplete: "off", autocapitalize: "off", spellcheck: "false", enterkeyhint: "done" });
   const st = { active: 0, options: [], nav: false };
-  const project = (slug) => state.projects.find((p) => p.slug === slug);
-  const candidates = () => state.projects.filter((p) => p.slug !== it.project_slug && !chosen.includes(p.slug));
   const sync = () => {
     value.value = chosen.join(",");
-    chips.replaceChildren(...chosen.map((slug) => {
-      const p = project(slug), name = p?.name || slug;
-      return h("span", { class: "ai-chip", title: name },
-        h("span", { class: "ai-chip-code" }, p?.code || slug), p?.code ? h("span", { class: "ai-chip-name" }, name) : null,
-        h("button", { type: "button", class: "x", title: tr("alsoInRemove", name), "aria-label": tr("alsoInRemove", name),
-          onclick: () => { chosen.splice(chosen.indexOf(slug), 1); sync(); input.focus(); } }, "×"));
-    }));
-    const full = chosen.length >= MAX_ALSO_IN;
+    chips.replaceChildren(...chosen.map((key) => h("span", { class: "ai-chip", title: o.chipTitle(key) }, o.chip(key),
+      h("button", { type: "button", class: "x", title: o.removeText(key), "aria-label": o.removeText(key),
+        onclick: () => { chosen.splice(chosen.indexOf(key), 1); sync(); input.focus(); } }, "×"))));
+    const full = chosen.length >= o.max;
     input.disabled = full;
-    input.placeholder = full ? tr("alsoInFull", MAX_ALSO_IN) : tr("projectSearchPh");
+    input.placeholder = full ? o.fullText : o.placeholder;
     if (full) close();
     else if (document.activeElement === input) render();
   };
   const setActive = (i) => {
     st.active = i;
     list.querySelectorAll("[role=option]").forEach((el, j) => el.setAttribute("aria-selected", String(j === i)));
-    const el = list.querySelector(`#aiOpt-${i}`);
+    const el = list.querySelector(`#${o.id}Opt-${i}`);
     if (el) { input.setAttribute("aria-activedescendant", el.id); el.scrollIntoView({ block: "nearest" }); }
     else input.removeAttribute("aria-activedescendant");
   };
   const render = () => {
-    st.options = projectMatches(input.value, candidates());
+    st.options = o.options(input.value, chosen);
     st.active = Math.min(st.active, Math.max(st.options.length - 1, 0));
-    list.replaceChildren(...st.options.map((p, i) => h("li", { id: "aiOpt-" + i, role: "option", "aria-selected": "false",
-        onmousemove: () => { if (st.active !== i) { st.nav = true; setActive(i); } }, onclick: () => pick(p) },
-      h("span", { class: "psel-code" }, p.code || ""), h("span", { class: "psel-name" }, p.name),
-      p.repo ? h("span", { class: "psel-repo" }, p.repo) : null)));
-    if (!st.options.length) list.append(h("li", { class: "psel-empty", role: "presentation" }, tr(candidates().length ? "noProjectFound" : "alsoInNone")));
+    list.replaceChildren(...st.options.map((opt, i) => h("li", { id: `${o.id}Opt-${i}`, role: "option", "aria-selected": "false",
+      onmousemove: () => { if (st.active !== i) { st.nav = true; setActive(i); } }, onclick: () => pick(opt.key) }, opt.el)));
+    if (!st.options.length) list.append(h("li", { class: "psel-empty", role: "presentation" }, o.emptyText(chosen)));
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
     placeAlsoIn = place;
@@ -5177,22 +5422,12 @@ function alsoInPicker(it) {
     input.setAttribute("aria-expanded", "false");
     input.removeAttribute("aria-activedescendant");
   }
-  const pick = (p) => {
-    if (!p || chosen.includes(p.slug) || chosen.length >= MAX_ALSO_IN) return;
-    chosen.push(p.slug);
+  const pick = (key) => {
+    if (!key || chosen.includes(key) || chosen.length >= o.max) return;
+    chosen.push(key);
     input.value = ""; st.active = 0; st.nav = false;
     sync();
     if (!input.disabled) input.focus();
-  };
-  // Typed text that was not picked: an exact code or slug counts (both unique), then an exact name only if no other
-  // project has it (names may repeat), then a single hit. Anything else stays unresolved and saving stops with a hint.
-  const resolve = (text) => {
-    const t = fold(text.trim()), hits = projectMatches(text, candidates());
-    const byKey = hits.find((p) => [p.code, p.slug].some((x) => x && fold(x) === t));
-    if (byKey) return byKey;
-    const byName = hits.filter((p) => fold(p.name) === t);
-    if (byName.length) return byName.length === 1 ? byName[0] : null;
-    return hits.length === 1 ? hits[0] : null;
   };
   input.addEventListener("focus", () => { if (!input.disabled) render(); });
   input.addEventListener("input", () => { st.active = 0; st.nav = false; render(); });
@@ -5201,12 +5436,12 @@ function alsoInPicker(it) {
     const n = st.options.length, open = !list.hidden;
     if (e.key === "ArrowDown") { e.preventDefault(); if (!open) render(); else if (n) { st.nav = true; setActive((st.active + 1) % n); } }
     else if (e.key === "ArrowUp" && open && n) { e.preventDefault(); st.nav = true; setActive((st.active - 1 + n) % n); }
-    // Enter and a comma pick a project – the highlighted one once something is typed or the arrows were used –
-    // and never submit the dialog from here.
+    // Enter and a comma pick – the highlighted one once something is typed or the arrows were used – and never submit
+    // the dialog from here.
     else if (e.key === "Enter" || e.key === ",") {
       e.preventDefault();
-      if (open && n && (input.value.trim() || st.nav)) pick(st.options[st.active]);
-      else if (input.value.trim()) pick(resolve(input.value));
+      if (open && n && (input.value.trim() || st.nav)) pick(st.options[st.active].key);
+      else if (input.value.trim()) pick(o.resolve(input.value, chosen));
     }
     else if (e.key === "Escape" && open) { e.preventDefault(); e.stopPropagation(); close(); }
     else if (e.key === "Backspace" && !input.value && chosen.length) { chosen.pop(); sync(); }
@@ -5215,23 +5450,74 @@ function alsoInPicker(it) {
   // Taps into the list must not take the focus away from the search field (that would close the list first).
   list.addEventListener("mousedown", (e) => e.preventDefault());
   const box = h("div", { class: "ai-box", onclick: (e) => { if (e.target === e.currentTarget && !input.disabled) input.focus(); } }, chips, input);
-  const fieldEl = h("div", { class: "ai-field", hidden: !chosen.length }, h("span", null, tr("fAlsoIn")), box, list, value);
-  const add = h("button", { type: "button", class: "btn ai-add", hidden: !!chosen.length, title: tr("alsoInAdd"),
-    onclick: () => { fieldEl.hidden = false; add.hidden = true; input.focus(); } }, "+ " + tr("fAlsoIn"));
+  const fieldEl = h("div", { class: "ai-field", hidden: !chosen.length }, h("span", null, o.label), box, list, value);
+  const add = h("button", { type: "button", class: "btn ai-add", hidden: !!chosen.length, title: o.addTitle,
+    onclick: () => { fieldEl.hidden = false; add.hidden = true; input.focus(); } }, "+ " + o.label);
   sync();
   return {
     field: fieldEl, add, value,
     changed: () => value.value !== initial.join(","),
-    // Before saving: take over typed text, or stop with a hint if it names no single project.
+    // Before saving: take over typed text, or stop with a hint if it names nothing that can be picked.
     commit: () => {
       const text = input.value.trim();
       if (!text) return true;
-      const p = resolve(text);
-      if (!p) { toast(tr("alsoInUnknown", text)); input.focus(); return false; }
-      pick(p);
+      const key = o.resolve(text, chosen);
+      if (!key) { toast(o.unknownText(text)); input.focus(); return false; }
+      pick(key);
       return true;
     },
   };
+}
+function alsoInPicker(it) {
+  const project = (slug) => state.projects.find((p) => p.slug === slug);
+  const candidates = (chosen) => state.projects.filter((p) => p.slug !== it.project_slug && !chosen.includes(p.slug));
+  // Typed text that was not picked: an exact code or slug counts (both unique), then an exact name only if no other
+  // project has it (names may repeat), then a single hit. Anything else stays unresolved and saving stops with a hint.
+  const resolve = (text, chosen) => {
+    const t = fold(text.trim()), hits = projectMatches(text, candidates(chosen));
+    const byKey = hits.find((p) => [p.code, p.slug].some((x) => x && fold(x) === t));
+    if (byKey) return byKey.slug;
+    const byName = hits.filter((p) => fold(p.name) === t);
+    if (byName.length) return byName.length === 1 ? byName[0].slug : null;
+    return hits.length === 1 ? hits[0].slug : null;
+  };
+  return chipPicker({
+    id: "ai", label: tr("fAlsoIn"), listLabel: tr("projects"), initial: refList(it.also_in), max: MAX_ALSO_IN,
+    chip: (slug) => { const p = project(slug); return [h("span", { class: "ai-chip-code" }, p?.code || slug), p?.code ? h("span", { class: "ai-chip-name" }, p.name) : null]; },
+    chipTitle: (slug) => project(slug)?.name || slug,
+    removeText: (slug) => tr("alsoInRemove", project(slug)?.name || slug),
+    fullText: tr("alsoInFull", MAX_ALSO_IN), placeholder: tr("projectSearchPh"),
+    options: (text, chosen) => projectMatches(text, candidates(chosen)).map((p) => ({ key: p.slug, el: [
+      h("span", { class: "psel-code" }, p.code || ""), h("span", { class: "psel-name" }, p.name),
+      p.repo ? h("span", { class: "psel-repo" }, p.repo) : null] })),
+    emptyText: (chosen) => tr(candidates(chosen).length ? "noProjectFound" : "alsoInNone"),
+    resolve, unknownText: (text) => tr("alsoInUnknown", text), addTitle: tr("alsoInAdd"),
+  });
+}
+// Labels (D48): the project's labels as suggestions – part of the name is enough ("miner" finds "megaminer"); typed text
+// that is no label yet becomes one ("Neues Label: #…", last in the list, so an existing one is the first choice).
+function labelPicker(it, known) {
+  const counts = new Map(known.map((e) => [e.label, e]));
+  const names = known.map((e) => e.label);
+  const resolve = (text, chosen) => {
+    const l = normLabel(text);
+    if (!l || chosen.includes(l)) return null;
+    return l;
+  };
+  return chipPicker({
+    id: "lb", label: tr("fLabels"), listLabel: tr("fLabels"), initial: labelList(it.labels), max: MAX_LABELS,
+    chip: (l) => h("span", { class: "ai-chip-code" }, "#" + l), chipTitle: (l) => "#" + l, removeText: (l) => tr("labelRemove", l),
+    fullText: tr("labelsFull", MAX_LABELS), placeholder: tr("labelSearchPh"),
+    options: (text, chosen) => {
+      const hits = labelMatches(text, names.filter((l) => !chosen.includes(l))).map((l) => ({ key: l, el: [
+        h("span", { class: "psel-name" }, "#" + l), h("span", { class: "psel-code" }, String(counts.get(l)?.open ?? ""))] }));
+      const typed = normLabel(text);
+      if (typed && !names.includes(typed) && !chosen.includes(typed)) hits.push({ key: typed, el: [h("span", { class: "psel-name" }, tr("labelNew", typed))] });
+      return hits;
+    },
+    emptyText: () => tr(names.length ? "labelNoMatch" : "labelNoneYet"),
+    resolve, unknownText: (text) => tr("labelInvalid", text), addTitle: tr("labelsAdd"),
+  });
 }
 
 function openEdit(it) {
@@ -5287,6 +5573,8 @@ function openEdit(it) {
     firstSess && lastSess ? " · " : null,
     lastSess ? sessPart(tr(firstSess ? "sessLast" : "sessOnly"), lastSess) : null) : null;
   const ai = alsoInPicker(it);
+  // the labels of the item's own project as suggestions (D48) – known when it is the project in view
+  const lb = labelPicker(it, state.labelInfo.slug === it.project_slug ? state.labelInfo.list : []);
   // Effort and benefit (actions and ideas): an untouched estimate stays an estimate unless "confirm" is ticked.
   const sizable = isSizable(it), est = isEstimate(it);
   const sz = sizable ? {
@@ -5361,9 +5649,10 @@ function openEdit(it) {
     e.preventDefault();
     const body = {};
     for (const [key, el] of Object.entries(f)) body[key] = el.value;
-    if (!ai.commit()) return;
+    if (!ai.commit() || !lb.commit()) return;
     if (sourceLines(f.source.value).length > MAX_SOURCES) { toast(tr("sourcesMax", MAX_SOURCES)); f.source.focus(); return; }
     if (ai.changed()) body.also_in = ai.value.value;
+    if (lb.changed()) body.labels = lb.value.value;
     if (isTask) {
       if (addInput.value.trim()) addCheck(); // typed but not yet added: keep it
       const same = (a) => JSON.stringify(a.map((c) => [c.done, c.text]));
@@ -5407,7 +5696,7 @@ function openEdit(it) {
     // Fixed order (I34): always-set fields first, then the optional ones in pairs – an empty one is a slim button in its
     // own cell, so nothing moves whether a field is set or not, on wide screens and on phones. Pairs by how often they are
     // filled (D42, open items on the live instance): short label and source nearly always, so together; waiting on | due
-    // are mostly both empty, so their row turns slim as a whole; also in stands alone (the session is a line of links, A152).
+    // are mostly both empty, so their row turns slim as a whole; labels | also in (D48) (the session is a line of links, A152).
     sz ? h("div", { class: "row2" }, optCell("effort", field(tr("effort"), sz.effort), sz.effort, !!it.effort, "+ " + tr("effort")),
       optCell("benefit", field(tr("benefit"), sz.benefit), sz.benefit, !!it.benefit, "+ " + tr("benefit"))) : null,
     sz?.confirm ? h("label", { class: "chk size-confirm" }, sz.confirm, h("span", null, `${tr("sizeEstimated")} – ${tr("sizeConfirm")}`)) : null,
@@ -5417,7 +5706,8 @@ function openEdit(it) {
         f.source, !!it.source, "+ " + tr("fSource"), fitSrc)),
     h("div", { class: "row2" }, optCell("waiting_on", field(tr("fWaiting"), f.waiting_on), f.waiting_on, !!f.waiting_on.value, "+ " + tr("fWaiting")),
       optCell("due", field(tr("fDue"), f.due), f.due, !!it.due, "+ " + tr("fDue"))),
-    h("div", { class: "row2" }, h("div", { class: "opt", "data-field": "also_in" }, ai.field, ai.add)),
+    h("div", { class: "row2" }, h("div", { class: "opt", "data-field": "labels" }, lb.field, lb.add),
+      h("div", { class: "opt", "data-field": "also_in" }, ai.field, ai.add)),
     sessLine,
     // never changed since it was created (both times are set together): only "Angelegt …"
     itemHistory(it, it.updated_at && it.updated_at !== it.created_at
@@ -5708,7 +5998,7 @@ function openNewProject() {
     }, 250);
   };
   repo.addEventListener("input", () => {
-    const r = repo.value.trim().split("/")[1];
+    const r = repoList(repo.value)[0]?.split("/")[1];
     if (r && !slug.dataset.touched) { slug.value = r.toLowerCase().replace(/[^a-z0-9-]/g, "-"); suggest(); }
   });
   slug.addEventListener("input", () => { slug.dataset.touched = "1"; suggest(); });
