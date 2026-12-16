@@ -1,0 +1,12 @@
+# Where the rules for the AI live
+
+Developer notes moved out of `CLAUDE.md` (A174): which working rules sit in the MCP answers and descriptions instead of the prompt. The guard rails stay in `CLAUDE.md`.
+
+- Rules with the start (methodology v2.19, D43 step 1): `cotrack_status` answers with a "Regeln:"/"Rules:" line right after the
+  version (`rules` in `MSG`, `src/mcp.js`; at most 800 characters, test in `api.test.mjs`) – the working rules reach chat clients that
+  drop the instructions. The prompt's part 2 only covers the entry point (project, `cotrack_status`, fallback); a rule that changes
+  when the AI adds, closes or shows the footer goes into that line (both languages), not back into the prompt.
+- No test tasks for trifles (methodology v2.18): the AI does not add an A for the user to test/try out/review what it can test
+  itself – the result goes into the chat. The rule lives in `INSTRUCTIONS` and the `owner` description of `cotrack_add`
+  (`src/mcp.js`, test in `test/api.test.mjs`); first step of A89/A94/A95/D44. Likewise no A that only deletes a branch
+  (the user's decision, CT:A165): stale branches do no harm here – the rule sits in the `owner` description and the rules line.
