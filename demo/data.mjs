@@ -1,7 +1,8 @@
 /**
  * Demo data for a cotrack instance: four invented projects (German content) with a history of several weeks – changes by
  * you and the AI, dependencies (also across projects and one deliberate cycle), sub-items, effort and benefit (estimated
- * and confirmed), converted ideas, items shown in two projects, due dates, labels (the concert), blocked and reopened items.
+ * and confirmed), converted ideas, items shown in two projects, due dates, labels (the concert), blocked and reopened items,
+ * items up for review and one that came back (A89).
  *
  * Used by demo/seed.mjs (SQL file for wrangler, `node demo/seed.mjs > /tmp/demo-seed.sql`) and by the demo worker's nightly
  * reset (`resetDemo` in src/worker.js, decision for an open demo: A114). Pure module: no Node APIs, so the Worker can bundle it.
@@ -124,7 +125,8 @@ project("website", { name: "Website-Relaunch", code: "WEB", created: "user@40 08
   later("I2",
     ["ai@26 10:00", { convert: { ref: "A12", kind: "A", owner: "ai", title: "Online-Terminbuchung mit Cal.com einbinden", short: "Terminbuchung" } }]),
   later("A12",
-    ["ai@3 09:10", { status: "doing" }]),
+    ["ai@3 09:10", { status: "doing" }],
+    ["ai@1 16:40", { status: "review", review_note: "Vorschau der Website am Handy öffnen und einen Testtermin buchen: Kommt die Bestätigung per Mail an?" }]),
   it("A13", "ai@22 14:00", { title: "Testimonials von drei Kunden einholen", short: "Testimonials", owner: "user", effort: "M", benefit: "medium",
     body: "Kurzes Zitat plus Foto oder Logo.\nKandidaten: Bäckerei Kornblume, Praxis Seidel, Verein Lichtblick." },
     ["user@21 08:10", { effort: "M", benefit: "high", confirmed: true }]),
@@ -156,6 +158,9 @@ project("website", { name: "Website-Relaunch", code: "WEB", created: "user@40 08
     body: "Folge: ohne Einwilligung nicht DSGVO-konform.\nGegenmaßnahme: Widget erst nach Klick laden (Zwei-Klick-Lösung) oder Link statt Einbettung." }),
   it("A19", "ai@0 07:20", { title: "Newsletter-Anmeldung einbauen (Double-Opt-in)", short: "Newsletter-Anmeldung", owner: "ai", effort: "S",
     benefit: "medium", waiting_on: "D5" }),
+  it("A20", "ai@0 07:25", { title: "Kopfbild der Startseite fürs Handy zuschneiden", short: "Kopfbild", owner: "ai", effort: "XS", benefit: "medium" },
+    ["ai@0 07:40", { status: "review", review_note: "Startseite am Handy öffnen: Ist das Bild scharf und gut geschnitten?" }],
+    ["user@0 07:55", { status: "open", review_note: "Bild passt, aber der Knopf „Termin buchen“ ist jetzt abgeschnitten." }]),
 );
 
 project("umzug", { name: "Umzug nach Leipzig", code: "UZ", created: "user@35 19:02" },
@@ -250,7 +255,8 @@ project("adventskonzert", { name: "Adventskonzert Musikverein", code: "AK", crea
     ["ai@5 18:30", { convert: { ref: "A12", kind: "A", owner: "ai", title: "Drei Instagram-Beiträge vorbereiten", short: "Instagram",
       effort: "S", benefit: "medium" } }]),
   later("A12",
-    ["ai@2 10:00", { status: "done", body: "Stand: drei Beiträge mit Text und Bild im Ordner „Social Media“, Posting ab 29.11." }]),
+    ["ai@2 10:00", { status: "review", body: "Stand: drei Beiträge mit Text und Bild im Ordner „Social Media“.",
+      review_note: "Ordner „Social Media“ öffnen: Passen Texte und Bilder? Dann kannst du sie ab dem ersten Advent posten." }]),
   it("A13", "ai@4 21:00", { title: "Generalprobe in der Kirche organisieren", short: "Generalprobe", owner: "user", effort: "S",
     benefit: "high", waiting_on: "A10,A1" },
     ["ai@4 21:02", { labels: "musik" }]),
@@ -324,7 +330,7 @@ function createItem(p, ref, f, actor, t, sizedBy = null) {
     owner: "owner" in f ? f.owner : (k.default_owner ?? (k.actionable ? actor : null)), status: "open",
     waiting_on: f.waiting_on ?? null, source: f.source ?? null, due: f.due ?? null, converted_to: null,
     created_by: actor, updated_by: actor, created_at: iso(t), updated_at: iso(t), closed_at: null,
-    effort: null, benefit: null, sized_by: null, also_in: null, labels: null,
+    effort: null, benefit: null, sized_by: null, also_in: null, labels: null, review_note: null,
   };
   if (f.effort || f.benefit) {
     if (!SIZED.includes(kind)) throw new Error(`${p.slug}:${ref}: effort/benefit only for A and I`);
@@ -349,6 +355,14 @@ function updateItem(p, item, input, actor, t) {
     set("body", ticks.body);
   }
   for (const col of ["title", "short", "body", "owner", "waiting_on", "also_in", "labels", "source", "due"]) if (col in input) set(col, input[col] || null);
+  // The review note (A89): sent with the status, otherwise kept or cleared as in the worker (keepsNote).
+  const phase = (s) => (s === "review" ? "review" : CLOSED.includes(s) ? "closed" : "work");
+  if ("review_note" in input) set("review_note", input.review_note || null);
+  else if (input.status) {
+    const a = phase(item.status), b = phase(input.status);
+    if (a !== b && (a === "work" || b === "work")) set("review_note", null);
+  }
+  if (input.status === "review" && !(input.review_note || item.review_note)) throw new Error(`${p.slug}:${item.kind}${item.seq}: review without review_note`);
   if ("effort" in input || "benefit" in input) {
     const effort = "effort" in input ? input.effort || null : item.effort;
     const benefit = "benefit" in input ? input.benefit || null : item.benefit;

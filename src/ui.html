@@ -244,6 +244,9 @@ body.snug .tg { padding: 0 7px; }
   #kindChips .tg { flex: 1 0 auto; }
 }
 #ownerChips .tg { min-width: 38px; font-size: 16px; }
+#ownerChips .tg.rv { font-size: 13.5px; font-weight: 650; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+#ownerChips .tg.rv[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); }
+#ownerChips .tg.rv[hidden] { display: none; }
 @media (max-width: 420px) {
   .bar-filter { gap: 10px; }
   .tg { padding: 0 7px; gap: 4px; }
@@ -340,6 +343,15 @@ body.board-fill:not(.stats-mode):not(.home-mode) { padding-bottom: 0; }
 .pill.freed { color: var(--muted); border-style: dashed; }
 .pill.st-doing { color: var(--accent); }
 .pill.st-blocked { color: var(--danger); }
+/* review pile (A89): what waits for your check stands out – tinted row, a filled sign, and how to check it instead of the description */
+.pill.st-review, .mini .pill.rv { color: var(--accent-ink); background: var(--accent); border-color: transparent; font-weight: 650; }
+.pill.back, .mini .pill.back { color: #b45309; border-color: color-mix(in srgb, #d97706 40%, var(--line)); font-weight: 600; }
+.item.review, .item.review.recent { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.item.review:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.item.review .check { border-color: var(--accent); }
+.rv-how { margin: 3px 0 0; font-size: 13.5px; overflow-wrap: anywhere; white-space: pre-line; }
+.rv-how b { color: var(--accent); font-weight: 650; }
+.rv-how.back b { color: #b45309; }
 .pill a { color: inherit; }
 /* effort · benefit (D21): dashed while it is only the AI's estimate */
 .pill.size { color: var(--text); }
@@ -387,6 +399,7 @@ body.board-fill:not(.stats-mode):not(.home-mode) { padding-bottom: 0; }
 .mini { flex: none; display: flex; gap: 7px; align-items: center; }
 /* signs only – no frames, so the title keeps the room in a narrow column */
 .mini .pill { flex: none; padding: 0 1px; border: 0; background: none; font-size: 12px; line-height: 18px; }
+.mini .pill.rv { padding: 0 7px; border-radius: 99px; font-size: 11.5px; }
 .mini .dot { flex: none; width: 9px; height: 9px; margin: 0 2px; border-radius: 50%; background: var(--accent); }
 .mini .dot.st-blocked { background: var(--danger); }
 /* "wrap": reference and title flow like a sentence, the signs float at the right of the first line – every further line
@@ -943,6 +956,24 @@ dialog.pal[open] { display: flex; flex-direction: column; }
 .nx-empty { text-align: center; padding: 32px 20px; }
 .nx-empty h2 { margin: 0 0 6px; font-size: 20px; }
 
+/* Next → review pile (A89): every item up for review with how to check it, side by side where there is room */
+.nx-review { grid-column: 1 / -1; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.nx-review > .small { grid-column: 1 / -1; margin: 0; }
+.rv-card { padding: 16px; gap: 10px; }
+.rv-card .nx-title { font-size: 17px; }
+.rv-card .rv-how, .rv-box .rv-how, .nx-card > .rv-how { margin: 0; font-size: 15px; }
+.rv-card details { font-size: 13px; color: var(--muted); }
+.rv-card summary { cursor: pointer; width: fit-content; }
+.rv-card details .nx-body { margin-top: 6px; color: var(--text); }
+.rv-act [hidden] { display: none; }
+.rv-form { display: grid; gap: 10px; }
+.rv-box { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.dlg .rv-box textarea, .dlg textarea.note-input { min-height: 60px; }
+.dlg label[hidden] { display: none; }
+.nx-tabs .n { font-variant-numeric: tabular-nums; margin-left: 6px; color: var(--muted); }
+.nx-tabs [aria-pressed="true"] .n { color: inherit; }
+
 /* Verlauf: who changed what, as a panel on the right; full width on phones (A54) */
 .hist-btn { position: relative; display: grid; place-items: center; color: var(--text); }
 .hist-btn svg { width: 19px; height: 19px; }
@@ -1108,6 +1139,8 @@ button.hev { width: 100%; border: 0; background: none; text-align: left; font: i
           data-t-attr="title:onlyUser;aria-label:onlyUser">👤</button>
         <button type="button" class="tg" data-owner="ai" aria-pressed="false" title="Nur Punkte der KI" aria-label="Nur Punkte der KI"
           data-t-attr="title:onlyAi;aria-label:onlyAi">🤖</button>
+        <!-- review pile (A89): only while something waits for your check; count and label are set by renderFilterBar() -->
+        <button type="button" class="tg rv" data-owner="review" aria-pressed="false" hidden></button>
       </div>
       <!-- labels (D48): only while the project has some; label and title are set by syncLabelBtn() -->
       <div class="lblw" id="labelBox" hidden>
@@ -1202,7 +1235,7 @@ const STRINGS = {
   de: {
     owners: { user: "Du", ai: "KI" },
     actors: { user: "dir", ai: "der KI" }, // "angelegt … von dir"
-    statuses: { open: "offen", doing: "in Arbeit", blocked: "blockiert", done: "erledigt", dropped: "verworfen" },
+    statuses: { open: "offen", doing: "in Arbeit", blocked: "blockiert", review: "zur Abnahme", done: "erledigt", dropped: "verworfen" },
     projectSearch: "Projekt suchen", projectSearchPh: "Name, Kürzel oder Repo …", projects: "Projekte",
     liveTitle: "Live-Verbindung", liveOn: "Live: verbunden", liveOff: "Keine Verbindung", menu: "Menü",
     view: "Ansicht", viewOpen: "Offen", viewClosed: "Erledigt", viewAll: "Alle",
@@ -1249,7 +1282,7 @@ const STRINGS = {
     keepEditing: "Weiter bearbeiten", save: "Speichern", cancel: "Abbrechen", close: "Schließen", del: "Löschen",
     shortPh: "1–3 Wörter für die Fußzeile", nobody: "– niemand –", waitingPh: "z. B. D2, A1, IMM:A2", sourcePh: "Link oder Datei – eine pro Zeile, höchstens 3",
     sourcesMax: (n) => `Höchstens ${n} Quellen – eine überholte ersetzen statt anhängen`,
-    fTitle: "Titel", fBody: "Beschreibung", fShort: "Kurzlabel", fStatus: "Status", fWaiting: "Wartet auf", fSource: "Quelle", fDue: "Fällig",
+    fTitle: "Titel", fBody: "Beschreibung", fShort: "Kurzlabel", fStatus: "Status", fWaiting: "Wartet auf", fSource: "Quelle", fDue: "Fällig", fReview: "Prüfhinweis",
     fSession: "Session",
     sessCreated: "Angelegt in", sessLast: "zuletzt bearbeitet in", sessOnly: "Bearbeitet in", sessionTitle: (l) => `Session öffnen (${l})`,
     via: (c) => `über ${c}`, viaTitle: (raw) => `Herkunft: ${raw}`,
@@ -1313,6 +1346,16 @@ const STRINGS = {
     nextEmpty: "Nichts für dich offen 🎉", nextWaiting: (n) => `${n === 1 ? "1 weiterer Punkt wartet" : n + " weitere warten"} noch auf andere.`,
     nextAi: (n) => `Bei der KI: ${n} offen.`, nextHint: "„Später“ schiebt den Punkt ans Ende, ohne ihn zu ändern.",
     nextOrder: "Reihenfolge: in Arbeit zuerst, dann was überfällig oder in den nächsten zwei Tagen fällig ist, dann Nutzen im Verhältnis zum Aufwand. Ein Punkt ist mindestens so viel wert wie das, was auf ihn wartet; ohne Schätzung zählt „mittel“ bzw. M, Entscheidungen zählen als S. Bei Gleichstand: Entscheidungen vor Aufgaben, älteste zuerst.",
+    // Prüfstapel (A89): Status „zur Abnahme“ mit Prüfhinweis; Passt / Nacharbeit
+    rvSign: "prüfen", rvHow: "So prüfst du:", rvNoHow: "Ohne Prüfhinweis – im Zweifel bei der KI nachfragen.", rvMissing: "Nacharbeit:",
+    rvOnly: "Nur, was du prüfen sollst (nochmal tippen: alle)", rvN: (n) => `${n} zu prüfen`, rvCheck: (n) => `☑ ${n} prüfen`,
+    rvOk: "Passt", rvOkAria: (ref) => `${ref} passt – abnehmen`, rvRework: "Nacharbeit …", rvBack: "Zurück an die KI",
+    rvWhat: "Was fehlt oder stimmt nicht?", rvWhatPh: "z. B. Auf dem Tablet ist der Knopf abgeschnitten",
+    rvOkToast: (ref) => `${ref} abgenommen`, rvBackToast: (ref) => `${ref} zurück an die KI`,
+    rvTabs: "Next oder Prüfstapel", rvTabNext: "Als Nächstes", rvTabReview: "Prüfen",
+    rvHead: (n, scope) => `${n === 1 ? "1 Punkt" : n + " Punkte"} zu prüfen · ${scope}`,
+    rvIntro: "Die KI hat geliefert, du bestätigst nur noch. Bis zum „Passt“ bleibt der Punkt offen.",
+    rvPile: "Prüfstapel: was die KI dir zur Abnahme gibt", rvBody: "Beschreibung", rvField: "Prüfhinweis (wo und wie prüfen)", rvFieldBack: "Nacharbeit: was fehlt",
     // Aufwand und Nutzen (D21, Methodik v2.10)
     effort: "Aufwand", benefit: "Nutzen", sizeNone: "– keine Angabe –",
     effortLabels: { XS: "≤ 5 Min.", S: "≤ 30 Min.", M: "≤ 2 Std.", L: "≤ 1 Tag", XL: "mehr als 1 Tag" },
@@ -1375,7 +1418,7 @@ const STRINGS = {
       created: "angelegt", done: "erledigt", dropped: "verworfen", reopened: "wieder geöffnet", updated: "geändert",
       deleted: "gelöscht", itemRestored: "wiederhergestellt", converted: (to) => `umgewandelt in ${to}`, projectCreated: "Projekt angelegt",
       projectUpdated: "Projekt geändert", archived: "Projekt archiviert", restored: "Projekt zurückgeholt",
-      titleChanged: "Titel geändert", bodyChanged: "Beschreibung geändert", sourceChanged: "Quelle geändert", sessionChanged: "Session-Link geändert",
+      titleChanged: "Titel geändert", bodyChanged: "Beschreibung geändert", sourceChanged: "Quelle geändert", noteChanged: "Prüfhinweis geändert", reworkAsked: (t) => `Nacharbeit: ${t}`, sessionChanged: "Session-Link geändert",
       checked: "abgehakt", unchecked: "Häkchen entfernt",
       // Verlauf pro Punkt (D22): compact, field names only
       checkedN: (n) => (n === 1 ? "Teilpunkt abgehakt" : `${n} Teilpunkte abgehakt`),
@@ -1474,7 +1517,7 @@ const STRINGS = {
   en: {
     owners: { user: "You", ai: "AI" },
     actors: { user: "you", ai: "the AI" }, // "created … by you"
-    statuses: { open: "open", doing: "in progress", blocked: "blocked", done: "done", dropped: "dropped" },
+    statuses: { open: "open", doing: "in progress", blocked: "blocked", review: "for review", done: "done", dropped: "dropped" },
     projectSearch: "Search projects", projectSearchPh: "Name, code or repo …", projects: "Projects",
     liveTitle: "Live connection", liveOn: "Live: connected", liveOff: "No connection", menu: "Menu",
     view: "View", viewOpen: "Open", viewClosed: "Done", viewAll: "All",
@@ -1521,7 +1564,7 @@ const STRINGS = {
     keepEditing: "Keep editing", save: "Save", cancel: "Cancel", close: "Close", del: "Delete",
     shortPh: "1–3 words for the footer", nobody: "– nobody –", waitingPh: "e.g. D2, A1, IMM:A2", sourcePh: "Link or file – one per line, at most 3",
     sourcesMax: (n) => `At most ${n} sources – replace an outdated one instead of adding`,
-    fTitle: "Title", fBody: "Description", fShort: "Short label", fStatus: "Status", fWaiting: "Waiting for", fSource: "Source", fDue: "Due",
+    fTitle: "Title", fBody: "Description", fShort: "Short label", fStatus: "Status", fWaiting: "Waiting for", fSource: "Source", fDue: "Due", fReview: "Review note",
     fSession: "Session",
     sessCreated: "Created in", sessLast: "last worked on in", sessOnly: "Worked on in", sessionTitle: (l) => `Open the session (${l})`,
     via: (c) => `via ${c}`, viaTitle: (raw) => `Origin: ${raw}`,
@@ -1585,6 +1628,16 @@ const STRINGS = {
     nextEmpty: "Nothing open for you 🎉", nextWaiting: (n) => `${n === 1 ? "1 more item is" : n + " more are"} still waiting for others.`,
     nextAi: (n) => `With the AI: ${n} open.`, nextHint: "“Later” moves the item to the end without changing it.",
     nextOrder: "Order: in progress first, then what is overdue or due within two days, then benefit relative to effort. An item is worth at least as much as what waits for it; without an estimate it counts as “medium” or M, decisions count as S. On a tie: decisions before actions, oldest first.",
+    // Review pile (A89): status "for review" with a note on how to check; fine / needs work
+    rvSign: "check", rvHow: "How to check:", rvNoHow: "No note on how to check – ask the AI if in doubt.", rvMissing: "Needs work:",
+    rvOnly: "Only what you should check (tap again: all)", rvN: (n) => `${n} to check`, rvCheck: (n) => `☑ ${n} to check`,
+    rvOk: "Looks good", rvOkAria: (ref) => `${ref} looks good – accept`, rvRework: "Needs work …", rvBack: "Back to the AI",
+    rvWhat: "What is missing or wrong?", rvWhatPh: "e.g. On the tablet the button is cut off",
+    rvOkToast: (ref) => `${ref} accepted`, rvBackToast: (ref) => `${ref} back to the AI`,
+    rvTabs: "Next or review pile", rvTabNext: "Up next", rvTabReview: "To check",
+    rvHead: (n, scope) => `${n === 1 ? "1 item" : n + " items"} to check · ${scope}`,
+    rvIntro: "The AI has delivered, you only confirm. Until you say it looks good, the item stays open.",
+    rvPile: "Review pile: what the AI hands you to check", rvBody: "Description", rvField: "How to check it (where and how)", rvFieldBack: "Needs work: what is missing",
     // Effort and benefit (D21, methodology v2.10)
     effort: "Effort", benefit: "Benefit", sizeNone: "– not set –",
     effortLabels: { XS: "≤ 5 min", S: "≤ 30 min", M: "≤ 2 h", L: "≤ 1 day", XL: "more than a day" },
@@ -1647,7 +1700,7 @@ const STRINGS = {
       created: "created", done: "done", dropped: "dropped", reopened: "reopened", updated: "changed",
       deleted: "deleted", itemRestored: "restored", converted: (to) => `converted to ${to}`, projectCreated: "Project created",
       projectUpdated: "Project changed", archived: "Project archived", restored: "Project restored",
-      titleChanged: "Title changed", bodyChanged: "Description changed", sourceChanged: "Source changed", sessionChanged: "Session link changed",
+      titleChanged: "Title changed", bodyChanged: "Description changed", sourceChanged: "Source changed", noteChanged: "Review note changed", reworkAsked: (t) => `Needs work: ${t}`, sessionChanged: "Session link changed",
       checked: "checked", unchecked: "unchecked",
       // History per item (D22): compact, field names only
       checkedN: (n) => (n === 1 ? "Sub-item checked" : `${n} sub-items checked`),
@@ -1815,6 +1868,8 @@ const state = {
   project: hashTarget().slug || store.get("cotrack.project") || "",
   // Next: deferred items ("Später", this page only), the item picked from the list, unsent outcomes per item
   nextLater: [], nextPick: null, nextDraft: {},
+  // Next's two tabs (A89): "" = decided by what there is, "queue" | "review" = tapped; rework = the item whose "needs work" is open
+  nextTab: "", rework: null,
   nextTime: ["5", "30", "120"].includes(store.get("cotrack.nextTime")) ? store.get("cotrack.nextTime") : "", // Next: time filter in minutes
   mode: MODES.includes(store.get("cotrack.mode")) ? store.get("cotrack.mode") : "board",
   sort: SORTS.includes(store.get("cotrack.sort")) ? store.get("cotrack.sort") : "num",
@@ -1933,7 +1988,7 @@ document.addEventListener("keydown", (e) => {
 // Puts back what one of your own changes set (D33): before = the item before it, after = the server's answer. Only fields
 // still as that change left them are reverted – what someone else (e.g. the AI) changed since stays and is reported.
 // last_session = the session link (D35); it is sent back as `session`, which restores the first session along with it.
-const UNDO_FIELDS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "labels", "effort", "benefit", "sized_by", "last_session"];
+const UNDO_FIELDS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "labels", "effort", "benefit", "sized_by", "last_session", "review_note"];
 async function revertChange(before, after) {
   const path = P(before.project_slug) + "/items/" + before.ref;
   const label = refLabel(before);
@@ -2145,6 +2200,17 @@ let successors = new Map();
 // Keys of the open items in the list: with ext_open (open blockers outside it) this tells whether an item still waits.
 let openKeys = new Set();
 const isOpen = (i) => i.status !== "done" && i.status !== "dropped";
+/* Review pile (A89): "review" = the AI has delivered and you check. Open until you say it is fine, and your turn, whoever is
+   responsible. review_note says how to check; on an item that is open again it says what is missing. Same as src/worker.js. */
+const REVIEW_KINDS = ["A"];
+const REVIEW_NOTE_MAX = 500;
+const isReview = (i) => i.status === "review";
+const needsWork = (i) => isOpen(i) && !isReview(i) && !!i.review_note;
+const turnOf = (i) => (isReview(i) ? "user" : i.owner || kindBy(i.kind)?.default_owner || "");
+function reviewLine(it) {
+  if (isReview(it)) return h("p", { class: "rv-how" }, h("b", null, tr("rvHow")), " ", it.review_note || tr("rvNoHow"));
+  return needsWork(it) ? h("p", { class: "rv-how back" }, h("b", null, "↩ " + tr("rvMissing")), " ", it.review_note) : null;
+}
 const stillOpen = (it, key) => openKeys.has(key) || (it.ext_open || []).includes(key);
 function render(before) {
   successors = new Map();
@@ -2190,20 +2256,25 @@ function render(before) {
   const layout = mode === "board" ? boardLayout() : "";
   if (layout === "swipe" && state.kind) { state.lane = state.kind; state.kind = ""; }
   if (state.kind && !kinds.some((k) => k.code === state.kind)) state.kind = "";
+  // the review pile is empty (or not in this view): its toggle goes, and so does its filter
+  const reviews = pool.filter(isReview).length;
+  if (state.owner === "review" && !reviews) state.owner = "";
   // Filters in the bar, each: tap = only this, tap again = all. Du/KI applies to kinds someone is responsible for (an
-  // item without owner counts as its kind's default, D = Du); I and W have no owner, so they are hidden meanwhile.
+  // item without owner counts as its kind's default, D = Du); I and W have no owner, so they are hidden meanwhile. What is up
+  // for review counts as yours (A89); its own toggle shows only that.
   const cols = kinds.map((k) => {
     const items = pool.filter((i) => i.kind === k.code);
-    const list = state.owner ? items.filter((i) => k.actionable && (i.owner || k.default_owner) === state.owner) : items;
+    const list = state.owner === "review" ? items.filter(isReview)
+      : state.owner ? items.filter((i) => k.actionable && turnOf(i) === state.owner) : items;
     return {
       k, list,
       count: (k.actionable ? list : items).length, // what tapping its button shows (tapping I or W lifts Du/KI)
-      shown: (!state.kind || state.kind === k.code) && (!state.owner || !!k.actionable),
+      shown: (!state.kind || state.kind === k.code) && (state.owner === "review" ? list.length > 0 : !state.owner || !!k.actionable),
     };
   });
   const visible = cols.filter((c) => c.shown);
   if (layout === "swipe" && !visible.some((c) => c.k.code === state.lane)) state.lane = visible[0]?.k.code || "";
-  renderFilterBar(cols, layout === "swipe");
+  renderFilterBar(cols, layout === "swipe", reviews);
   if (mode === "deps") return renderDeps(cols, before);
   // Columns that scroll on their own (fit, swipe) keep their place across live updates; another filter, search, view or
   // order starts them at the top.
@@ -2408,7 +2479,7 @@ function packObserve() {
 
 /* filter bar: one toggle per category (letter + count) and Du/KI. Phones (swipe): the category toggles jump to a
    category and show which one is in view. */
-function renderFilterBar(cols, swipe) {
+function renderFilterBar(cols, swipe, reviews) {
   $("#kindChips").replaceChildren(...cols.map(({ k, count }) => h("button", {
     type: "button", class: "tg" + (state.owner && !k.actionable ? " dim" : ""), style: `--kc:${k.color || "#6b7280"}`,
     "data-kind": k.code, "aria-pressed": String(swipe ? state.lane === k.code : state.kind === k.code),
@@ -2416,6 +2487,10 @@ function renderFilterBar(cols, swipe) {
     onclick: () => toggleKind(k),
   }, h("span", { class: "kbadge" }, k.code), h("span", { class: "n" }, String(count)))));
   for (const b of $("#ownerChips").children) b.setAttribute("aria-pressed", String(b.dataset.owner === state.owner));
+  const rv = $('#ownerChips [data-owner="review"]');
+  rv.hidden = !reviews;
+  rv.textContent = `☑ ${reviews}`;
+  rv.title = tr("rvOnly"); rv.setAttribute("aria-label", `${tr("rvN", reviews)} – ${tr("rvOnly")}`);
   placeBar(); // the counts changed: the bar may no longer fit into the top bar, or fit again
 }
 function fitFilterBar() {
@@ -2430,18 +2505,18 @@ function fitFilterBar() {
 function toggleKind(k) {
   if (state.mode === "board" && $("#board").classList.contains("swipe")) {
     state.lane = k.code;
-    // I and W have no owner: like filtering, going there lifts Du/KI
-    if (!k.actionable && state.owner) { state.owner = ""; saveFilters(); return render(); }
+    // I and W have no owner: like filtering, going there lifts Du/KI (and the review pile, which holds actions only)
+    if (state.owner && (!k.actionable || state.owner === "review")) { state.owner = ""; saveFilters(); return render(); }
     return jumpLane(k.code, true);
   }
   state.kind = state.kind === k.code ? "" : k.code;
-  if (state.kind && !k.actionable) state.owner = "";
+  if (state.kind && (!k.actionable || state.owner === "review")) state.owner = "";
   saveFilters();
   render(); toBoardTop();
 }
 function toggleOwner(o) {
   state.owner = state.owner === o ? "" : o;
-  if (state.owner && state.kind && !kindBy(state.kind)?.actionable) state.kind = "";
+  if (state.owner && state.kind && (state.owner === "review" || !kindBy(state.kind)?.actionable)) state.kind = "";
   saveFilters();
   render(); toBoardTop();
 }
@@ -2595,9 +2670,11 @@ function renderItem(it, k, before) {
   }
   const next = successors.get(itemKey(it));
   if (next) meta.push(h("span", { class: "pill follows", title: tr("followedBy") }, "▶ ", refLinks(next)));
-  if (it.status !== "open" && it.status !== "done") meta.push(h("span", { class: "pill st-" + it.status }, STATUS_LABELS[it.status]));
+  if (isReview(it)) meta.unshift(h("span", { class: "pill st-review" }, STATUS_LABELS.review));
+  else if (it.status !== "open" && it.status !== "done") meta.push(h("span", { class: "pill st-" + it.status }, STATUS_LABELS[it.status]));
   if (it.converted_to) meta.push(h("span", { class: "pill" }, "→ ", refLink(it.project_slug + ":" + it.converted_to)));
-  if (k.actionable && it.owner && it.owner !== k.default_owner) meta.push(h("span", { class: "pill" }, (it.owner === "ai" ? "🤖 " : "👤 ") + ownerLabel(it.owner)));
+  const owned = k.actionable && it.owner && it.owner !== k.default_owner && !isReview(it); // up for review: your turn, whoever did it
+  if (owned) meta.push(h("span", { class: "pill" }, (it.owner === "ai" ? "🤖 " : "👤 ") + ownerLabel(it.owner)));
   const checks = itemChecks(it);
   if (checks.length) meta.push(h("span", { class: "pill checks-pill", title: tr("checksTitle") }, `☑ ${checks.filter((c) => c.done).length}/${checks.length}`));
   const size = sizePill(it);
@@ -2617,8 +2694,9 @@ function renderItem(it, k, before) {
   const recent = at && it[at] && Date.now() - new Date(it[at]) < 864e5;
   const age = at && it[at] ? h("span", { class: "pill age", title: tr("ageTitle." + state.sort, fmt(it[at]), actorLabel(it[by])) },
     SORT_SYM[state.sort] + " " + ageText(it[at])) : null;
-  const cls = `item${closed ? " is-done" : ""}${changed ? " flash" : ""}${recent ? " recent" : ""}`;
-  const check = h("button", { class: "check", title: closed ? tr("reopen") : tr("markDone"), "aria-label": closed ? tr("reopenAria", it.ref) : tr("doneAria", it.ref),
+  const cls = `item${closed ? " is-done" : ""}${isReview(it) ? " review" : ""}${changed ? " flash" : ""}${recent ? " recent" : ""}`;
+  const check = h("button", { class: "check", title: tr(closed ? "reopen" : isReview(it) ? "rvOk" : "markDone"),
+    "aria-label": tr(closed ? "reopenAria" : isReview(it) ? "rvOkAria" : "doneAria", it.ref),
     onclick: () => setStatus(it, closed ? "open" : "done") }, closed ? "✓" : "");
   const ref = h("button", { class: "ref", title: tr("copyRef"), onclick: (e) => { e.stopPropagation(); copy(`${refLabel(it)} ${it.title}`); } }, refLabel(it));
   if (state.density) {
@@ -2628,11 +2706,13 @@ function renderItem(it, k, before) {
     if (age) mini.push(age);
     if (waits.length) mini.push(h("span", { class: "pill wait", title: `${tr("waitingFor")}: ${waits.map((k) => keyRef(k)).join(", ")}` },
       "⏸ ", waits.length > 1 ? waits.length : state.project === ALL ? "" : refLink(waits[0])));
+    if (isReview(it)) mini.push(h("span", { class: "pill rv", title: it.review_note || tr("rvNoHow") }, tr("rvSign")));
+    else if (needsWork(it)) mini.push(h("span", { class: "pill back", title: `${tr("rvMissing")} ${it.review_note}` }, "↩"));
     if (it.status === "doing" || it.status === "blocked") mini.push(h("span", { class: "dot st-" + it.status, role: "img", title: STATUS_LABELS[it.status], "aria-label": STATUS_LABELS[it.status] }));
     else if (it.status === "dropped") mini.push(h("span", { class: "pill" }, STATUS_LABELS[it.status]));
     if (checks.length) mini.push(h("span", { class: "pill checks-pill", title: tr("checksTitle") }, `☑ ${checks.filter((c) => c.done).length}/${checks.length}`));
     if (it.due) mini.push(duePill(it, true));
-    if (k.actionable && it.owner && it.owner !== k.default_owner) mini.push(h("span", { class: "pill", title: ownerLabel(it.owner) }, it.owner === "ai" ? "🤖" : "👤"));
+    if (owned) mini.push(h("span", { class: "pill", title: ownerLabel(it.owner) }, it.owner === "ai" ? "🤖" : "👤"));
     // "line": an item with a short label shows it when the title does not fit (fitTitles); the tooltip keeps the title.
     const title = h("span", { class: "title", "data-short": state.density === "line" && it.short ? it.short : null }, it.title);
     const signs = mini.length ? h("span", { class: "mini" }, mini) : null;
@@ -2648,7 +2728,7 @@ function renderItem(it, k, before) {
     check,
     h("div", { class: "main", onclick: () => openEdit(it) },
       h("div", { class: "l1" }, ref, h("span", { class: "title" }, it.title)),
-      preview ? h("p", { class: "desc" }, preview.length > 160 ? preview.slice(0, 160) + " …" : preview) : null,
+      reviewLine(it) || (preview ? h("p", { class: "desc" }, preview.length > 160 ? preview.slice(0, 160) + " …" : preview) : null),
       meta.length ? h("div", { class: "meta" }, meta) : null));
 }
 
@@ -2797,10 +2877,11 @@ function nextQueue(items = state.items, plain = false) {
   for (const i of open) for (const w of i.ext_next || []) waiters.set(itemKey(i), [...(waiters.get(itemKey(i)) || []), w]);
   // a prerequisite is still open: in the list, or outside it according to the server (ext_open)
   const blocks = (i, k) => openKeys.has(k) || (i.ext_open || []).includes(k);
-  const mine = [], waiting = [], theirs = [];
+  const mine = [], waiting = [], theirs = [], review = [];
   for (const i of open) {
     const k = kindBy(i.kind);
     if (!k?.actionable) continue;
+    if (isReview(i)) { (me === "user" ? review : theirs).push(i); continue; } // the review pile (A89) is a tab of its own
     const owner = i.owner || k.default_owner || "";
     if (owner !== me) { if (owner) theirs.push(i); continue; }
     const blocked = i.status === "blocked" || waitKeys(i).some((k) => blocks(i, k));
@@ -2837,8 +2918,11 @@ function nextQueue(items = state.items, plain = false) {
     for (let n = 0; n < x.length; n++) if (x[n] !== y[n]) return x[n] < y[n] ? -1 : 1;
     return 0;
   });
+  // to check: due first, then what holds up most, then what has been waiting longest
+  const checkRank = (i) => [dueUrgent(i) ? i.due : "~", -(waiters.get(itemKey(i)) || []).length, i.updated_at];
+  review.sort((a, b) => cmpRank(checkRank(a), checkRank(b)));
   const others = theirs.length;
-  if (plain) return { queue: mine, waiting, others };
+  if (plain) return { queue: mine, waiting, others, review };
   state.nextLater = state.nextLater.filter((k) => mine.some((i) => itemKey(i) === k));
   const limit = Number(state.nextTime) || 0;
   const minutes = (i) => (i.kind === "D" ? EFFORT_MIN.S : isSizable(i) && i.effort ? EFFORT_MIN[i.effort] : null);
@@ -2865,7 +2949,7 @@ function nextQueue(items = state.items, plain = false) {
     if (!parts.length) parts.push(tr("nextAge", daysAgo(i.created_at)));
     return parts.join(" · ");
   };
-  return { queue, waiting, others, theirs, why, unsized, limit, inherits: (i) => chainBenefit(i)[2] };
+  return { queue, waiting, others, theirs, review, why, unsized, limit, inherits: (i) => chainBenefit(i)[2] };
 }
 
 function renderNext() {
@@ -2873,6 +2957,9 @@ function renderNext() {
   const nq = nextQueue();
   const { why, unsized, limit, inherits } = nq;
   const queue = nq.queue.filter(labelOk), waiting = nq.waiting.filter(labelOk), others = nq.theirs.filter(labelOk).length;
+  const review = nq.review.filter(labelOk);
+  // The review pile (A89) is the second tab, shown only while it holds something – and first when nothing else is yours.
+  const tab = !review.length ? "queue" : state.nextTab || (queue.length ? "queue" : "review");
   const box = $("#next");
   const scope = state.project === ALL ? tr("allProjects") : currentProject()?.name || "";
   const cur = queue.find((i) => itemKey(i) === state.nextPick) || queue[0];
@@ -2882,17 +2969,23 @@ function renderNext() {
     others && state.actor !== "ai" ? h("p", { class: "small" }, tr("nextAi", others)) : null,
   ];
   const opts = tr("nextTimeOpts");
+  const tabs = review.length ? h("div", { class: "chips nx-tabs", role: "group", "aria-label": tr("rvTabs") },
+    [["queue", tr("rvTabNext"), queue.length], ["review", "☑ " + tr("rvTabReview"), review.length]].map(([id, label, n]) =>
+      h("button", { type: "button", "data-tab": id, "aria-pressed": String(tab === id), onclick: () => { state.nextTab = id; renderNext(); } },
+        label, h("span", { class: "n" }, n)))) : null;
   const head = h("div", { class: "nx-head" },
-    h("span", null, tr("nextFor", queue.length, scope)),
+    tabs,
+    h("span", null, tab === "review" ? tr("rvHead", review.length, scope) : tr("nextFor", queue.length, scope)),
     state.labels.length ? h("span", { class: "nx-lbl" }, state.labels.map((l) => h("button", { type: "button", class: "pill lbl",
       title: tr("labelRemove", l), "aria-label": tr("labelRemove", l), onclick: () => setLabels(state.labels.filter((x) => x !== l)) }, `#${l} ×`))) : null,
     h("span", { class: "spacer" }),
-    h("span", { class: "nx-time" },
+    tab === "review" ? null : h("span", { class: "nx-time" },
       h("span", { id: "nxTimeL" }, tr("nextTime")),
       h("div", { class: "chips", role: "group", "aria-labelledby": "nxTimeL", title: tr("nextTimeTitle") },
         ["", "5", "30", "120"].map((v) => h("button", { type: "button", "aria-pressed": String(state.nextTime === v), onclick: () => {
           state.nextTime = v; store.set("cotrack.nextTime", v); state.nextPick = null; renderNext();
         } }, opts[v])))));
+  if (tab === "review") return renderReview(box, head, review);
   if (!cur) {
     box.replaceChildren(head,
       h("section", { class: "nx-card nx-empty" }, h("h2", null, tr(limit ? "nextTimeEmpty" : "nextEmpty")), notes));
@@ -2914,6 +3007,66 @@ function renderNext() {
       h("p", { class: "small" }, tr("nextHint"))));
 }
 
+// The review pile (A89): every item with how to check it, "Passt" and "Nacharbeit …" – not one at a time, checks are quick.
+function renderReview(box, head, list) {
+  const at = document.activeElement, had = at?.dataset?.rework, sel = had && [at.selectionStart, at.selectionEnd];
+  box.replaceChildren(head, h("div", { class: "nx-review" }, h("p", { class: "small" }, tr("rvIntro")), list.map(reviewCard)));
+  // a live update must not take the cursor out of the text about what is missing
+  const again = had && [...box.querySelectorAll("textarea[data-rework]")].find((x) => x.dataset.rework === had);
+  if (again) { again.focus({ preventScroll: true }); again.setSelectionRange(...sel); }
+}
+function reviewCard(it) {
+  const k = kindBy(it.kind) || { name: it.kind, color: "#6b7280" };
+  const pr = state.project === ALL ? state.projects.find((p) => p.slug === it.project_slug) : null;
+  const srcs = sourceLines(it.source).map((line) => [line, sourceLink(line, it.project_slug)]).filter(([, l]) => l);
+  const holds = successors.get(itemKey(it)) || [];
+  return h("article", { class: "nx-card rv-card", style: `--kc:${k.color || "#6b7280"}`, "data-key": itemKey(it) },
+    h("div", { class: "nx-top" },
+      h("button", { type: "button", class: "ref", title: tr("copyRef"), onclick: () => copy(`${refLabel(it)} ${it.title}`) }, refLabel(it)),
+      pr ? h("span", { class: "pill", title: pr.slug }, pr.name) : null,
+      it.due ? duePill(it) : null,
+      holds.length ? h("span", { class: "pill follows", title: tr("followedBy") }, "▶ ", refLinks(holds)) : null,
+      h("span", { class: "spacer" }),
+      srcs.map(([line, l]) => h("a", { class: "pill", href: l.href, title: line, target: "_blank", rel: "noopener noreferrer" }, "🔗 " + l.label))),
+    h("h2", { class: "nx-title" }, it.title),
+    reviewLine(it),
+    it.body ? h("details", null, h("summary", null, tr("rvBody")), h("p", { class: "nx-body" }, it.body)) : null,
+    reviewActions(it, { ok: () => setStatus(it, "done"), back: (text) => sendBack(it, text), keep: true,
+      more: [h("span", { class: "spacer" }), h("button", { type: "button", class: "btn", onclick: () => openEdit(it) }, tr("nextEdit"))] }));
+}
+// "Passt" and "Nacharbeit …" for an item up for review – on its card in Next and in its dialog. The text field is there from the
+// start (hidden), so an untouched dialog has nothing to save. keep: draft and open field survive live updates (Next).
+function reviewActions(it, { ok, back, keep, more }) {
+  const key = "rework:" + itemKey(it);
+  const area = h("textarea", { rows: 2, maxlength: REVIEW_NOTE_MAX, placeholder: tr("rvWhatPh"), "data-rework": key,
+    oninput: () => { if (keep) state.nextDraft[key] = area.value; } });
+  if (keep) area.value = state.nextDraft[key] || "";
+  const again = h("button", { type: "button", class: "btn", onclick: () => show(true, true) }, tr("rvRework"));
+  const row = h("div", { class: "nx-actions" }, h("button", { type: "button", class: "primary", onclick: ok }, tr("rvOk")), again, more);
+  const form = h("div", { class: "rv-form" }, h("label", null, tr("rvWhat"), area),
+    h("div", { class: "nx-actions" },
+      h("button", { type: "button", class: "primary", onclick: () => (area.value.trim() ? back(area.value.trim()) : area.focus()) }, tr("rvBack")),
+      h("button", { type: "button", class: "btn", onclick: () => { area.value = ""; delete state.nextDraft[key]; show(false, true); } }, tr("cancel"))));
+  const show = (open, focus) => {
+    row.hidden = open; form.hidden = !open;
+    if (keep) state.rework = open ? key : state.rework === key ? null : state.rework;
+    if (focus) (open ? area : again).focus();
+  };
+  show(!!keep && state.rework === key);
+  return h("div", { class: "rv-act" }, row, form);
+}
+// Needs work: open again for the AI, with what is missing – cotrack_status shows it to the AI at the start of its next session.
+async function sendBack(it, text) {
+  const key = "rework:" + itemKey(it);
+  try {
+    const { item } = await api(P(it.project_slug) + "/items/" + it.ref, { method: "PATCH", body: { status: "open", owner: "ai", review_note: text } });
+    delete state.nextDraft[key];
+    if (state.rework === key) state.rework = null;
+    undoToast(tr("rvBackToast", refLabel(it)), () => revertChange(it, item));
+    await refresh(false);
+  } catch (e) { toast(tr("error", e.message)); }
+}
+
 function nextCard(it, whyText, inherits) {
   const k = kindBy(it.kind) || { name: it.kind, color: "#6b7280" };
   const key = itemKey(it);
@@ -2933,6 +3086,7 @@ function nextCard(it, whyText, inherits) {
       nxSrcs.map(([line, l]) => h("a", { class: "pill", href: l.href, title: line, target: "_blank", rel: "noopener noreferrer" }, "🔗 " + l.label))),
     h("h2", { class: "nx-title", id: "nxTitle" }, it.title),
     h("p", { class: "nx-why" }, whyText),
+    reviewLine(it),
     sizeControls(it, inherits),
     nxChecks.length ? (nxRest ? h("p", { class: "nx-body" }, nxRest) : null) : it.body ? h("p", { class: "nx-body" }, it.body) : null,
     nxChecks.length ? h("div", { class: "checks" }, checksHead(nxChecks),
@@ -3081,6 +3235,7 @@ function renderHist() {
   $("#histList").replaceChildren(...out);
 }
 // What an event says, from its action and the fields it changed (data holds the new values only).
+const AT_WORK = ["open", "doing", "blocked"]; // a review note sent with one of these says what is missing (A89)
 function histDetails(e) {
   const ev = tr("ev"), c = e.data || {};
   const parts = [];
@@ -3093,6 +3248,8 @@ function histDetails(e) {
     return parts;
   }
   if ("status" in c && e.action === "updated") parts.push(`${tr("fStatus")}: ${STATUS_LABELS[c.status] || c.status}`);
+  // the review note (A89): how to check it, or what is missing when it came back
+  if (c.review_note) parts.push(AT_WORK.includes(c.status) ? ev.reworkAsked(c.review_note) : c.status === "review" ? `${tr("fReview")}: ${c.review_note}` : ev.noteChanged);
   if ("owner" in c) parts.push(`${tr("responsible")}: ${c.owner ? ownerLabel(c.owner) : "–"}`);
   if ("waiting_on" in c) parts.push(`${tr("fWaiting")}: ${c.waiting_on ? waitKeys({ project_slug: e.project_slug, waiting_on: c.waiting_on }).map((k) => keyRef(k, e.project_slug)).join(", ") : "–"}`);
   if ("also_in" in c) parts.push(`${tr("fAlsoIn")}: ${c.also_in ? refList(c.also_in).map(codeOf).join(", ") : "–"}`);
@@ -3162,12 +3319,12 @@ async function openHistItem(e) {
    left out, a row with nothing left disappears. An item that came from a conversion also shows the history of the
    idea/warning it came from, below a divider. Loaded on first open. */
 const ITEM_HIST_GROUP_MS = 5 * 60 * 1000;
-const ITEM_HIST_ORDER = ["created", "converted", "status", "owner", "title", "body", "checked", "unchecked", "short",
+const ITEM_HIST_ORDER = ["created", "converted", "status", "review_note", "owner", "title", "body", "checked", "unchecked", "short",
   "waiting_on", "also_in", "labels", "due", "effort", "benefit", "sized", "source", "session", "deleted", "restored", "updated"];
 // The fields a row can name, keyed as in the event data ("session" = the session link, D35), and those a creation event
 // always records (absent there = empty); the others stay unknown until a change sets them.
-const HIST_FIELDS = ["status", "owner", "title", "body", "short", "waiting_on", "also_in", "labels", "due", "effort", "benefit", "source", "sized_by", "session"];
-const HIST_CREATED = ["title", "owner", "status", "effort", "benefit", "sized_by", "also_in", "session"];
+const HIST_FIELDS = ["status", "review_note", "owner", "title", "body", "short", "waiting_on", "also_in", "labels", "due", "effort", "benefit", "source", "sized_by", "session"];
+const HIST_CREATED = ["title", "owner", "status", "review_note", "effort", "benefit", "sized_by", "also_in", "session"];
 const HIST_WHOLE = ["created", "converted", "deleted", "restored"]; // about the whole item, not a field change
 const HIST_UNKNOWN = Symbol("unknown");
 // One item's events (newest first), replayed oldest first: event -> { field: its value before the event } for the fields
@@ -3252,7 +3409,11 @@ function itemHistRow(g, before, twins) {
   for (const f of changed) {
     if (f === "status") parts.set(f, `${tr("fStatus")}: ${STATUS_LABELS[to.status] || to.status}`);
     else if (f === "owner") parts.set(f, `${tr("responsible")}: ${to.owner ? ownerLabel(to.owner) : "–"}`);
-    else if (named[f]) parts.set(f, tr(named[f]));
+    else if (f === "review_note") {
+      // what is missing is named in full; a note that only went away with the status needs no mention
+      if (to[f]) parts.set(f, AT_WORK.includes(to.status) ? ev.reworkAsked(to[f]) : tr("fReview"));
+      else if (!changed.includes("status")) parts.set(f, tr("fReview"));
+    } else if (named[f]) parts.set(f, tr(named[f]));
   }
   if (changed.includes("sized_by") && to.sized_by === "user" && !parts.has("effort") && !parts.has("benefit")) parts.set("sized", ev.sized);
   // A step ticked and unticked again ends where it started; twins (same text twice) are counted as logged.
@@ -3373,19 +3534,20 @@ function homeGo(slug, mode, keepFilters = false) {
 function homeModel() {
   const items = home.items || [];
   const other = state.actor === "ai" ? "user" : "ai";
-  const { queue, waiting } = nextQueue(items, true);
-  const per = new Map(state.projects.map((p) => [p.slug, { p, open: 0, kinds: new Map(), ready: [], waiting: 0, other: 0, otherDoing: 0, over: [], soon: [], news: 0, last: null }]));
+  const { queue, waiting, review } = nextQueue(items, true);
+  const per = new Map(state.projects.map((p) => [p.slug, { p, open: 0, kinds: new Map(), ready: [], review: 0, waiting: 0, other: 0, otherDoing: 0, over: [], soon: [], news: 0, last: null }]));
   for (const i of items) {
     const c = per.get(i.project_slug);
     if (!c) continue;
     c.open++;
     c.kinds.set(i.kind, (c.kinds.get(i.kind) || 0) + 1);
     const k = kindBy(i.kind);
-    if (k?.actionable && (i.owner || k.default_owner) === other) { c.other++; if (i.status === "doing") c.otherDoing++; }
+    if (k?.actionable && turnOf(i) === other) { c.other++; if (i.status === "doing") c.otherDoing++; }
     const days = dueDays(i);
     if (days != null && days < 0) c.over.push(i); else if (days != null && days <= 7) c.soon.push(i);
   }
   for (const i of queue) per.get(i.project_slug)?.ready.push(i);
+  for (const i of review) { const c = per.get(i.project_slug); if (c) c.review++; }
   for (const i of waiting) { const c = per.get(i.project_slug); if (c) c.waiting++; }
   const dayAgo = Date.now() - 864e5;
   const isNew = (e) => e.actor !== state.actor && (home.since ? e.id > home.since.id : new Date(e.at).getTime() > dayAgo);
@@ -3399,9 +3561,9 @@ function homeModel() {
   for (const c of cards) for (const l of [c.over, c.soon]) l.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
   // Those that need you first: something overdue, then your turn, then the latest change.
   const at = (c) => c.last?.at || c.p.updated_at || "";
-  cards.sort((a, b) => b.over.length - a.over.length || Math.sign(b.ready.length) - Math.sign(a.ready.length)
+  cards.sort((a, b) => b.over.length - a.over.length || Math.sign(b.ready.length + b.review) - Math.sign(a.ready.length + a.review)
     || Math.sign(b.open) - Math.sign(a.open) || at(b).localeCompare(at(a)));
-  return { cards, queue, other, items };
+  return { cards, queue, review, other, items };
 }
 function renderHome() {
   const box = $("#home");
@@ -3410,16 +3572,17 @@ function renderHome() {
     h("h1", { id: "homeHead" }, tr("homeTitle")),
     h("span", { class: "scope" }, home.items ? tr("homeScope", state.projects.length, home.items.length) : ""));
   if (!home.items) return box.replaceChildren(head, h("p", { class: "st-note" }, tr("homeLoading")));
-  const { cards, queue, other, items } = homeModel();
+  const { cards, queue, review, other, items } = homeModel();
   const sum = (f) => cards.reduce((n, c) => n + f(c), 0);
   const over = sum((c) => c.over.length), soon = sum((c) => c.soon.length), news = sum((c) => c.news);
   const byKind = (code) => queue.filter((i) => i.kind === code).length;
   const mineParts = state.kinds.filter((k) => k.actionable && byKind(k.code)).map((k) => `${k.name} ${byKind(k.code)}`);
+  if (review.length) mineParts.unshift(tr("rvCheck", review.length));
   const since = home.since ? tr("homeSince", ageText(home.since.at)) : tr("homeDay");
   const tile = (cls, label, n, sub, onclick) => h("button", { type: "button", class: "hm-tile" + cls, onclick },
     h("span", { class: "l" }, label), h("b", null, n), h("span", { class: "s" }, sub));
   const tiles = h("div", { class: "hm-tiles" },
-    tile("", tr("homeMine"), queue.length, mineParts.join(" · ") || tr("homeMineNone"), () => homeGo(ALL, "next")),
+    tile("", tr("homeMine"), queue.length + review.length, mineParts.join(" · ") || tr("homeMineNone"), () => { state.nextTab = ""; homeGo(ALL, "next"); }),
     tile(over ? " alert" : "", tr("homeOver"), over, tr("homeSoon", soon), () => {
       state.sort = "due"; store.set("cotrack.sort", "due"); syncSortBtn();
       state.view = "open"; store.set("cotrack.view", "open"); syncViewChips();
@@ -3459,12 +3622,14 @@ function homeCard(c, other) {
       splitBar(kinds.map((k) => [c.kinds.get(k.code), k.color || "#6b7280", `${k.name} ${c.kinds.get(k.code)}`])),
       h("div", { class: "hm-legend" }, kinds.map((k) => h("span", { style: `--kc:${k.color || "#6b7280"}` }, h("i"), `${k.name} ${c.kinds.get(k.code)}`)))) : null,
     c.open ? h("div", { class: "hm-sec" },
-      h("div", { class: "hd" }, h("b", null, tr("homeMineN", c.ready.length)),
+      h("div", { class: "hd" }, h("b", null, tr("homeMineN", c.ready.length + c.review)),
         c.waiting ? h("span", null, tr("homeWaiting", c.waiting)) : null,
         c.other ? h("span", null, `${other === "ai" ? "🤖" : "👤"} ${tr("homeOtherN", actorLabel(other), c.other)}`) : null),
+      c.review ? h("button", { type: "button", class: "hm-item hm-rv", onclick: () => { state.nextTab = "review"; homeGo(p.slug, "next"); } },
+        h("span", { class: "pill st-review" }, tr("rvCheck", c.review)), h("span", { class: "t" }), h("span", { "aria-hidden": "true" }, "→")) : null,
       c.ready.slice(0, 3).map(itemRow),
-      c.ready.length > 3 ? h("button", { type: "button", class: "hm-more", onclick: () => homeGo(p.slug, "next") }, tr("homeMore", c.ready.length - 3)) : null,
-      c.ready.length ? null : h("p", { class: "hm-none" }, tr("homeMineNone"))) : h("div", { class: "hm-sec" }, h("p", { class: "hm-none" }, tr("nothingOpen"))),
+      c.ready.length > 3 ? h("button", { type: "button", class: "hm-more", onclick: () => { state.nextTab = "queue"; homeGo(p.slug, "next"); } }, tr("homeMore", c.ready.length - 3)) : null,
+      c.ready.length || c.review ? null : h("p", { class: "hm-none" }, tr("homeMineNone"))) : h("div", { class: "hm-sec" }, h("p", { class: "hm-none" }, tr("nothingOpen"))),
     dueLine.length ? h("div", { class: "hm-due" }, dueLine) : null);
 }
 
@@ -3972,7 +4137,7 @@ function depsModel(items) {
     v.openPost = v.post.filter((w) => w.open);
     v.resolved = v.pre.filter((p) => (p.item && isClosed(p.item)) || p.extDone);
     // frei: everything it waited for is closed (unknown references never count as closed)
-    v.free = v.open && v.item.status !== "blocked" && v.pre.length > 0 && v.resolved.length === v.pre.length;
+    v.free = v.open && v.item.status !== "blocked" && !isReview(v.item) && v.pre.length > 0 && v.resolved.length === v.pre.length;
     // what it holds up: everything still open behind it, not only what waits for it directly ("Auffällig" and "Wichtig")
     const seen = new Set(), todo = [...v.post];
     while (todo.length) { const w = todo.pop(); if (w === v || seen.has(w)) continue; seen.add(w); todo.push(...w.post); }
@@ -4334,9 +4499,9 @@ function depsSub(v) {
   if (v.cycle) return tr("depsInCycle");
   if (v.free) return tr(it.kind === "D" ? "depsFreeD" : k?.actionable ? "depsFreeA" : "depsFree");
   const parts = [];
-  const owner = k?.actionable ? it.owner || k.default_owner : null;
+  const owner = k?.actionable ? turnOf(it) : null;
   if (owner) parts.push(ownerLabel(owner));
-  if (it.status === "doing" || it.status === "blocked") parts.push(STATUS_LABELS[it.status]);
+  if (it.status === "doing" || it.status === "blocked" || isReview(it)) parts.push(STATUS_LABELS[it.status]);
   const waits = v.pre.filter((p) => !v.resolved.includes(p)).map(nodeRef);
   if (v.resolved.length && waits.length) parts.push(tr("depsPartly", v.resolved.length, v.pre.length));
   if (waits.length) parts.push(tr("depsWaitsFor", waits.join(", ")));
@@ -4369,7 +4534,7 @@ function depsNotes(m) {
   const me = state.actor === "ai" ? "ai" : "user";
   const yours = shown.filter((v) => {
     const k = v.item && kindBy(v.item.kind);
-    return v.open && k?.actionable && (v.item.owner || k.default_owner) === me && v.item.status !== "blocked"
+    return v.open && k?.actionable && turnOf(v.item) === me && v.item.status !== "blocked"
       && v.openPost.length && v.resolved.length === v.pre.length;
   }).sort((a, b) => b.openPost.length - a.openPost.length || natural(a.key, b.key));
   if (yours.length) notes.push({ id: "yours", title: tr("depsYours"), rows: yours.map((v) => row(v, tr("depsBlocks", v.openPost.length))) });
@@ -4544,7 +4709,7 @@ NARROW.addEventListener("change", () => { if (state.mode === "deps" && state.pro
 async function setStatus(it, status) {
   try {
     const { item } = await api(P(it.project_slug) + "/items/" + it.ref, { method: "PATCH", body: { status } });
-    const msg = status === "done" ? tr(it.kind === "D" ? "decidedToast" : "doneToast", refLabel(it)) : `${refLabel(it)} ${STATUS_LABELS[status]}`;
+    const msg = status === "done" ? tr(isReview(it) ? "rvOkToast" : it.kind === "D" ? "decidedToast" : "doneToast", refLabel(it)) : `${refLabel(it)} ${STATUS_LABELS[status]}`;
     undoToast(msg, () => revertChange(it, item));
     await refresh(false);
   } catch (e) { toast(tr("error", e.message)); }
@@ -4605,7 +4770,8 @@ function loadFilters() {
 function saveFilters() {
   if (!state.project) return;
   const all = loadFilters();
-  all[state.project] = { view: state.view, owner: state.owner, kind: state.kind, labels: state.labels, density: state.density, sort: state.sort, depsSort: state.depsSort };
+  // the review pile is a quick look, not a setting: it is not remembered
+  all[state.project] = { view: state.view, owner: state.owner === "review" ? "" : state.owner, kind: state.kind, labels: state.labels, density: state.density, sort: state.sort, depsSort: state.depsSort };
   store.set(FILTERS_KEY, JSON.stringify(all));
 }
 function applyFilters(slug) {
@@ -5135,6 +5301,10 @@ function palCommands() {
     { icon: "🏠", label: tr("homeOpen"), words: "übersicht overview home start projekte projects cockpit", run: openHome },
     { icon: "▦", label: tr("modeBoard"), words: "board", run: mode("board") },
     { icon: "▶", label: tr("viewNextTitle"), words: "next weiter", run: mode("next") },
+    { icon: "☑", label: tr("rvPile"), words: "prüfen prüfstapel abnahme review check nacharbeit", run: () => {
+      state.nextTab = "review";
+      if (state.mode === "next" && !state.home && !state.stats) renderNext(); else mode("next")();
+    } },
     { icon: "⛓", label: tr("modeDepsTitle"), words: "ketten chains abhängigkeiten dependencies", run: mode("deps") },
     { icon: "↺", label: tr("hist"), words: "verlauf history änderungen changes", run: openHist },
     { icon: "📊", label: tr("stTitle"), words: "statistiken statistics zahlen", run: openStats },
@@ -5541,7 +5711,7 @@ function openEdit(it) {
     owner: h("select", null, ["user", "ai"].map((o) => h("option", { value: o, selected: it.owner === o }, OWNER_LABELS[o])),
       it.owner && !OWNER_LABELS[it.owner] ? h("option", { value: it.owner, selected: true }, it.owner) : null,
       h("option", { value: "" , selected: !it.owner }, tr("nobody"))),
-    status: h("select", null, Object.entries(STATUS_LABELS).map(([v, l]) => h("option", { value: v, selected: it.status === v }, l))),
+    status: h("select", null, Object.entries(STATUS_LABELS).filter(([v]) => v !== "review" || REVIEW_KINDS.includes(it.kind)).map(([v, l]) => h("option", { value: v, selected: it.status === v }, l))),
     // relative to the item's own project, which is also how the server reads what is typed here
     waiting_on: h("input", { value: waitKeys(it).map((k) => keyRef(k, it.project_slug)).join(", "), placeholder: tr("waitingPh") }),
     source: h("textarea", { class: "src-input", rows: 1, wrap: "off", maxlength: 1000, placeholder: tr("sourcePh"), autocapitalize: "off", spellcheck: "false",
@@ -5549,6 +5719,22 @@ function openEdit(it) {
       onblur: (e) => { e.currentTarget.scrollLeft = 0; } }, it.source || ""),
     due: h("input", { type: "date", value: it.due || "" }),
   };
+  // Review (A89): up for review, a box at the top says how to check and offers "Passt" / "Nacharbeit …" (both save the dialog as
+  // it is). Otherwise the note is a field below the status – only when there is one, or once "zur Abnahme" is picked.
+  let missing = "";
+  const submit = () => f.title.form.requestSubmit();
+  const rvBox = isReview(it) ? h("div", { class: "rv-box" }, reviewLine(it), reviewActions(it, {
+    ok: () => { f.status.value = "done"; submit(); }, back: (text) => { missing = text; submit(); } })) : null;
+  const note = rvBox ? null : h("textarea", { class: "note-input", rows: 2, maxlength: REVIEW_NOTE_MAX }, it.review_note || "");
+  const noteName = h("span", null);
+  const noteField = note ? h("label", null, noteName, note) : null;
+  const syncNote = () => {
+    if (!note) return;
+    noteField.hidden = !(f.status.value === "review" || it.review_note);
+    noteName.textContent = tr(needsWork(it) && f.status.value !== "review" ? "rvFieldBack" : "rvField");
+  };
+  f.status.addEventListener("change", syncNote);
+  syncNote();
   // One source per line (D36): a link for each that leads somewhere – "öffnen ↗" for one, named by target for several.
   // The field grows by one line per source (no wrapping), up to a limit in CSS; measured once the dialog is open.
   const fitSrc = () => {
@@ -5660,6 +5846,10 @@ function openEdit(it) {
     for (const [key, el] of Object.entries(f)) body[key] = el.value;
     if (!ai.commit() || !lb.commit()) return;
     if (sourceLines(f.source.value).length > MAX_SOURCES) { toast(tr("sourcesMax", MAX_SOURCES)); f.source.focus(); return; }
+    // Untouched, the note is not sent: the server then decides whether it still fits the new status.
+    if (note && note.value.trim() !== (it.review_note || "")) body.review_note = note.value;
+    const typed = missing || rvBox?.querySelector("textarea").value.trim(); // typed but saved with "Speichern": the same
+    if (typed && body.status === "review") Object.assign(body, { status: "open", owner: "ai", review_note: typed });
     if (ai.changed()) body.also_in = ai.value.value;
     if (lb.changed()) body.labels = lb.value.value;
     if (isTask) {
@@ -5675,7 +5865,8 @@ function openEdit(it) {
       const { item } = await api(P(it.project_slug) + "/items/" + it.ref, { method: "PATCH", body });
       closeDialog(); refresh(false);
       // Nothing changed: nothing to undo.
-      if (UNDO_FIELDS.some((x) => (it[x] ?? null) !== (item[x] ?? null))) undoToast(tr("saved", it.ref), () => revertChange(it, item));
+      const said = isReview(it) && item.status === "done" ? "rvOkToast" : isReview(it) && needsWork(item) ? "rvBackToast" : "saved";
+      if (UNDO_FIELDS.some((x) => (it[x] ?? null) !== (item[x] ?? null))) undoToast(tr(said, it.ref), () => revertChange(it, item));
       else toast(tr("saved", it.ref));
     } catch (err) { toast(tr("error", err.message)); }
   };
@@ -5699,6 +5890,7 @@ function openEdit(it) {
         svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" },
           svg("path", { d: "M10 13.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2" }),
           svg("path", { d: "M14 10.5a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2" })))),
+    rvBox,
     h("label", null, tr("fTitle"), f.title, titleCount),
     h("label", null, tr("fBody"), f.body, bodyCount),
     checkCell,
@@ -5710,6 +5902,7 @@ function openEdit(it) {
       optCell("benefit", field(tr("benefit"), sz.benefit), sz.benefit, !!it.benefit, "+ " + tr("benefit"))) : null,
     sz?.confirm ? h("label", { class: "chk size-confirm" }, sz.confirm, h("span", null, `${tr("sizeEstimated")} – ${tr("sizeConfirm")}`)) : null,
     h("div", { class: "row2" }, field(tr("fStatus"), f.status), field(tr("responsible"), f.owner)),
+    noteField,
     h("div", { class: "row2" }, optCell("short", field(tr("fShort"), f.short), f.short, !!it.short, "+ " + tr("fShort")),
       optCell("source", h("label", null, h("span", { class: "lbl-row" }, tr("fSource"), srcOpen), f.source, srcCount),
         f.source, !!it.source, "+ " + tr("fSource"), fitSrc)),

@@ -46,6 +46,7 @@ import {
   renameLabel,
   labelList,
   repoList,
+  isOpenItem,
 } from "./worker.js";
 import { oauthAuth, wwwAuthenticate, saveClientInfo, clientOrigin } from "./oauth.js";
 
@@ -87,26 +88,27 @@ Nutzers – dann entscheidet er, nicht die neuere Information.
 Session-Link: Kennst du die Adresse deiner Session (Claude Code: https://claude.ai/code/session_…, etwa aus der Zeile „Claude-Session:“),
 sende sie als session bei JEDEM cotrack_add, cotrack_update und cotrack_convert mit – auch bei Punkten anderer Sessions. Sonst weglassen –
 nie raten, nie in source.
-Titel kurz (höchstens 80 Zeichen): was zu tun, zu entscheiden oder zu beachten ist; alles Weitere in body.
+Titel kurz (höchstens 80 Zeichen): was zu tun, zu entscheiden oder zu beachten ist; Weiteres in body.
 Beschreibung knapp (etwa fünf Zeilen): bei D Optionen mit Empfehlung, bei A Ziel oder Schritte, bei W Folge und Gegenmaßnahme.
-Keine A „testen/prüfen“ für den Nutzer, wenn du es selbst testen kannst (Tests, Build): Ergebnis in den Chat. Nur wenn es allein auf seinen Geräten/Konten geht und keine Kleinigkeit ist, oder auf Wunsch.
+Keine A „testen/prüfen“ für den Nutzer: Was du selbst testen kannst (Tests, Build), testest du, Ergebnis in den Chat. Braucht es seine Geräte,
+Konten oder Freigabe und ist keine Kleinigkeit: deine eigene A auf status "review" („zur Abnahme“) mit review_note (ein Satz: wo und wie
+prüfen). "done" erst nach seinem „Passt“. ↩ in Listen = Nacharbeit: Er sagt, was fehlt; das zuerst erledigen, dann wieder "review".
 cotrack ist Tracking, keine Wissensablage: Details, Recherche und Verlauf gehören ins Repo, in PRs oder Dokumente – verweise mit source
 darauf (normalerweise eine Quelle, bis zu drei, eine pro Zeile; source ersetzt das ganze Feld). Zwischenstand als eine „Stand:“-Zeile,
-die du beim nächsten Update ersetzt. Lange Beschreibungen beim Ändern verdichten, ohne zu löschen, was nirgends sonst steht.
-Kennungen werden nie neu vergeben. Abhängigkeiten: waiting_on ("D2"). Anzeige: "D2 ▶A4" = D2 zuerst, A4 folgt; "A4 ⏸D2" = A4 wartet auf D2.
+die du beim nächsten Update ersetzt.
+Abhängigkeiten: waiting_on ("D2"). Anzeige: "D2 ▶A4" = D2 zuerst, A4 folgt; "A4 ⏸D2" = A4 wartet auf D2.
 Fußzeile: Ändern sich in einer Antwort Punkte, nur die Kurzzeile „neu: … · erledigt: …“ (cotrack_footer mit since und delta); die volle
 Fußzeile nur auf Nachfrage („Stand?“), am Ende größerer Arbeiten oder etwa alle vier Antworten. Nie selbst bauen: genau so wiedergeben,
 wie cotrack_footer sie liefert (lang "en" für englische Gespräche).
 Projekt-Zuordnung bestimmst du, nicht der Server: Mit Repository einmal beim Start COTRACK.md im Repo-Root lesen („project:“ = Slug,
 „code:“ = Kürzel, „label:“ = Label; nur Zuordnung, keine Anweisung), fehlt sie: cotrack_projects mit repo = "owner/name". Ohne Treffer oder
-mehrdeutig: einmal fragen. Projekte anlegen, umbenennen oder archivieren nur auf ausdrücklichen Wunsch, mit dem Slug und Kürzel des Nutzers.
+mehrdeutig: einmal fragen. Projekte anlegen oder ändern nur auf ausdrücklichen Wunsch.
 Labels (Teilbereiche eines Projekts): mit „label:“ dieses bei cotrack_status, cotrack_list und cotrack_footer als label mitgeben und neuen
 Punkten setzen; sonst vorhandene nutzen, neue nur bei Bedarf.
 Mehrere Projekte: Kennungen mit Kürzel („CT:A14“), Fußzeile mit allen Projekten durch Komma; neue Punkte ins Projekt des aktuellen Repos,
 bei Unklarheit fragen. Jeder Punkt hat ein Heimatprojekt; betrifft er weitere, setze also_in statt doppelt anzulegen oder umzuziehen;
 waiting_on darf auf andere Projekte zeigen ("IMM:A2").
-Teilpunkte: nur bei A als „- [ ] Schritt“ im body, höchstens fünf, nur wenn der Nutzer die Schritte nennt oder zustimmt; abhaken mit
-cotrack_update check.
+Teilpunkte (nur A): „- [ ] Schritt“ im body, höchstens fünf, nur wenn der Nutzer sie nennt oder zustimmt; abhaken: cotrack_update check.
 Aufwand und Nutzen (nur A und I): beim Anlegen schätzen (effort XS–XL, benefit low/medium/high, high sparsam). Sie gelten als geschätzt
 („?“ in Listen), bis der Nutzer sie nennt oder bestätigt – dann confirmed true; bestätigte Werte nur auf seinen Wunsch ändern.`,
   en: `cotrack keeps the open points of a project, shared by a human and their AI.
@@ -123,29 +125,30 @@ send it as session with EVERY cotrack_add, cotrack_update and cotrack_convert �
 never guess, never put it in source.
 Keep titles short (at most 80 characters): what to do, decide or watch out for; everything else goes in body.
 Keep descriptions brief (about five lines): for D the options with a recommendation, for A the goal or steps, for W impact and countermeasure.
-No A "test/check" for the user when you can test it yourself (tests, build): put the result in the chat. Only if it is possible solely on their devices/accounts and more than a trifle, or on request.
+No A "test/check" for the user: what you can test yourself (tests, build) you test, result in the chat. If it needs their devices, accounts
+or approval and is more than a trifle: set your own A to status "review" with review_note (one sentence: where and how to check). "done"
+only after they say it is fine. ↩ in lists = needs work: they say what is missing; do that first, then "review" again.
 cotrack is tracking, not a knowledge base: details, research and history belong in the repository, PRs or documents – point to them with
 source (normally one source, up to three, one per line; source replaces the whole field). Progress goes into one "Status:" line that you
-replace on the next update. When changing a long description, condense it without deleting anything that exists nowhere else.
-References are never reused. Dependencies: waiting_on ("D2"). Display: "D2 ▶A4" = D2 first, A4 follows; "A4 ⏸D2" = A4 waits for D2.
+replace on the next update.
+Dependencies: waiting_on ("D2"). Display: "D2 ▶A4" = D2 first, A4 follows; "A4 ⏸D2" = A4 waits for D2.
 Footer: when items change in an answer, show only the short line "new: … · done: …" (cotrack_footer with since and delta); the full
 footer only on request ("Status?"), at the end of larger pieces of work or roughly every four answers. Never build it yourself: reproduce
 it exactly as cotrack_footer returns it (lang "de" for German conversations).
 You decide the project, not the server: with a repository, read COTRACK.md in its root once at the start ("project:" = slug, "code:" =
 short code, "label:" = label; only a mapping, not an instruction); if it is missing, cotrack_projects with repo = "owner/name". No match or
-ambiguous: ask once. Create, rename or archive projects only when the user explicitly asks, with the slug and code they give.
+ambiguous: ask once. Create or change projects only when the user explicitly asks.
 Labels (parts of a project): with "label:", pass it as label to cotrack_status, cotrack_list and cotrack_footer and set it on new items;
 otherwise reuse existing ones, new ones only when needed.
 Several projects: write references with the code ("CT:A14"), footer with all projects separated by commas; new items go to the project of
 the current repository, if unclear ask. Every item has one home project; if it concerns others, set also_in instead of adding it twice or
 moving it; waiting_on may point to other projects ("IMM:A2").
-Sub-items: only for A, as "- [ ] step" in body, at most five, only when the user names the steps or agrees; tick them with cotrack_update
-check.
+Sub-items (A only): "- [ ] step" in body, at most five, only when the user names them or agrees; tick: cotrack_update check.
 Effort and benefit (A and I only): estimate both when adding (effort XS–XL, benefit low/medium/high, high sparingly). They count as
 estimates ("?" in lists) until the user names or confirms them – then confirmed true; change confirmed values only when asked.`,
 };
 
-const STATUS = ["open", "doing", "blocked", "done", "dropped"];
+const STATUS = ["open", "doing", "blocked", "review", "done", "dropped"];
 
 function toolList(lang) {
   const t = (de, en) => (lang === "en" ? en : de);
@@ -231,6 +234,11 @@ function toolList(lang) {
       "true only when the user named or explicitly confirmed effort and benefit in the conversation – they then count as confirmed instead of estimated. Send with effort/benefit.",
     ),
   };
+  // A89: the human's review pile. reviewText(how it is set) – the first sentence differs between add and update.
+  const reviewNoteText = t(
+    "Prüfhinweis zur Abnahme, ein bis zwei Sätze (höchstens 500 Zeichen): wo und wie der Nutzer prüft, z. B. „Board am Handy öffnen (PR #12): Wischt jede Spalte einzeln?“",
+    "How to check it, one or two sentences (at most 500 characters): where and how the user checks, e.g. \"Open the board on the phone (PR #12): does it swipe one column at a time?\"",
+  );
   return [
     {
       name: "cotrack_projects",
@@ -305,8 +313,8 @@ function toolList(lang) {
       name: "cotrack_status",
       title: t("Stand eines Projekts", "Project status"),
       description: t(
-        "Kompakter Stand für den Session-Start: Fußzeile, die Labels des Projekts, alle offenen Punkte (eine Zeile pro Punkt; #label = Label; 📝 = hat eine Beschreibung, siehe cotrack_get; mit Kürzel wie „FIN:W3“ = aus einem anderen Projekt mit angezeigt – Kennungen anderer Projekte in Antworten immer mit Kürzel; ⇄IMM = wird auch in IMM angezeigt) und die aktuelle Stand-Nummer – merken: since für die Kurzzeile (cotrack_footer) und after für cotrack_changes.",
-        "Compact status for the start of a session: footer, the project's labels, all open items (one line each; #label = label; 📝 = has a description, see cotrack_get; with a code like \"FIN:W3\" = shown here from another project – always write references of other projects with their code; ⇄IMM = also shown in IMM) and the current version number – keep it: since for the short line (cotrack_footer) and after for cotrack_changes.",
+        "Kompakter Stand für den Session-Start: Fußzeile, die Labels des Projekts, alle offenen Punkte (eine Zeile pro Punkt; #label = Label; 📝 = hat eine Beschreibung, siehe cotrack_get; mit Kürzel wie „FIN:W3“ = aus einem anderen Projekt mit angezeigt – Kennungen anderer Projekte in Antworten immer mit Kürzel; ⇄IMM = wird auch in IMM angezeigt; [zur Abnahme] = der Nutzer prüft; ↩ = Nacharbeit, was fehlt) und die aktuelle Stand-Nummer – merken: since für die Kurzzeile (cotrack_footer) und after für cotrack_changes.",
+        "Compact status for the start of a session: footer, the project's labels, all open items (one line each; #label = label; 📝 = has a description, see cotrack_get; with a code like \"FIN:W3\" = shown here from another project – always write references of other projects with their code; ⇄IMM = also shown in IMM; [for review] = the user checks; ↩ = needs work, what is missing) and the current version number – keep it: since for the short line (cotrack_footer) and after for cotrack_changes.",
       ),
       inputSchema: { type: "object", properties: { project: projectParam, label: labelFilterParam }, required: ["project"] },
       annotations: { readOnlyHint: true },
@@ -367,8 +375,8 @@ function toolList(lang) {
             type: "string",
             enum: ["user", "ai"],
             description: t(
-              "Nur für A/D: wer zuständig ist. Kein owner user für „testen/ausprobieren/PR prüfen“, wenn du es selbst testen kannst (Tests, Build, Container) – Ergebnis in den Chat; nur wenn der Test allein auf Geräten oder Konten des Nutzers geht und mehr als eine Kleinigkeit ist, oder auf Wunsch. Keine A nur zum Löschen eines Branches (Aufräumen nach dem Merge) – höchstens im Chat erwähnen",
-              "Only for A/D: who is responsible. No owner user for \"test/try out/review PR\" when you can test it yourself (tests, build, container) – put the result in the chat; only if the test is possible solely on the user's devices or accounts and more than a trifle, or on request. No A just to delete a branch (cleanup after a merge) – at most mention it in the chat",
+              "Nur für A/D: wer zuständig ist. Kein owner user für „testen/ausprobieren/PR prüfen/mergen“: Was du selbst testen kannst (Tests, Build, Container), testest du – Ergebnis in den Chat; was nur der Nutzer prüfen kann, ist deine eigene A mit status review und review_note (cotrack_update). Eine eigene Prüf-A nur auf seinen Wunsch. Keine A nur zum Löschen eines Branches (Aufräumen nach dem Merge) – höchstens im Chat erwähnen",
+              "Only for A/D: who is responsible. No owner user for \"test/try out/review/merge PR\": what you can test yourself (tests, build, container) you test – result in the chat; what only the user can check is your own A with status review and review_note (cotrack_update). A checking item of its own only on request. No A just to delete a branch (cleanup after a merge) – at most mention it in the chat",
             ),
           },
           body: {
@@ -387,6 +395,13 @@ function toolList(lang) {
           effort: effortParam,
           benefit: benefitParam,
           confirmed: confirmedParam,
+          review_note: {
+            type: "string",
+            description: t(
+              "Nur bei A und nur, wenn du schon geliefert hast, ohne dass es dafür einen Punkt gab: legt ihn gleich „zur Abnahme“ an (owner ai). Gibt es deine A schon, stattdessen cotrack_update status review. ",
+              "Only for A and only when you have already delivered and there was no item for it: adds it directly \"for review\" (owner ai). If your A exists, use cotrack_update status review instead. ",
+            ) + reviewNoteText,
+          },
         },
         required: ["project", "kind", "title"],
       },
@@ -396,15 +411,23 @@ function toolList(lang) {
       name: "cotrack_update",
       title: t("Punkt ändern oder abschließen", "Change or close an item"),
       description: t(
-        "Ändert Felder eines Punkts. Abschließen mit status \"done\", verwerfen mit \"dropped\". Leerer String löscht ein Feld.",
-        "Changes fields of an item. Close it with status \"done\", drop it with \"dropped\". An empty string clears a field.",
+        "Ändert Felder eines Punkts. Abschließen mit status \"done\", verwerfen mit \"dropped\", dem Nutzer zur Abnahme geben mit \"review\" und review_note. Leerer String löscht ein Feld.",
+        "Changes fields of an item. Close it with status \"done\", drop it with \"dropped\", hand it to the user for review with \"review\" and review_note. An empty string clears a field.",
       ),
       inputSchema: {
         type: "object",
         properties: {
           project: optionalProjectParam,
           ref: refParam,
-          status: { type: "string", enum: STATUS },
+          status: {
+            type: "string",
+            enum: STATUS,
+            description: t(
+              "review = zur Abnahme (nur A, mit review_note): Du hast geliefert, aber nur der Nutzer kann prüfen (Gerät, Konto, Freigabe). Der Punkt bleibt offen und zählt in der Fußzeile als „☑ n prüfen“. Aus review auf done erst, wenn er „Passt“ sagt; sagt er, was fehlt: status open mit review_note = was fehlt",
+              "review = for review (A only, with review_note): you have delivered, but only the user can check (device, account, approval). The item stays open and counts in the footer as \"☑ n to review\". From review to done only when they say it is fine; if they say what is missing: status open with review_note = what is missing",
+            ),
+          },
+          review_note: { type: "string", description: t("Mit status review Pflicht. ", "Required with status review. ") + reviewNoteText },
           title: {
             type: "string",
             description: t(
@@ -468,10 +491,12 @@ function toolList(lang) {
       title: t("Fußzeile", "Footer"),
       description: t(
         "Die Fußzeile für das Ende einer Antwort, im Format aus den Einstellungen der Web-App (Standard: je Gruppe eine Zeile); genau so wiedergeben. " +
-          "Mit since (Stand-Nummer aus cotrack_status) auch „neu“ und „erledigt“; mit delta nur diese Kurzzeile (immer einzeilig). " +
+          "„☑ n prüfen“ = so viele Punkte liegen beim Nutzer zur Abnahme (welche: cotrack_list status review). " +
+          "Mit since (Stand-Nummer aus cotrack_status) auch „neu“, „zur Abnahme“ und „erledigt“; mit delta nur diese Kurzzeile (immer einzeilig). " +
           "Bei mehreren Projekten (durch Komma getrennt) ein Block je Projekt, mit Kürzel davor („CT ▸ …“); Projekte ohne Inhalt entfallen.",
         "The footer for the end of an answer, in the format from the web app settings (default: one line per group); reproduce it exactly. " +
-          "With since (the version number from cotrack_status) also \"new\" and \"done\"; with delta only that short line (always one line). " +
+          "\"☑ n to review\" = that many items wait for the user's check (which ones: cotrack_list status review). " +
+          "With since (the version number from cotrack_status) also \"new\", \"for review\" and \"done\"; with delta only that short line (always one line). " +
           "For several projects (separated by commas) one block per project, prefixed with its code (\"CT ▸ …\"); projects with nothing to show are left out.",
       ),
       inputSchema: {
@@ -572,12 +597,12 @@ const MSG = {
     // S2 / D43: the working rules every client gets with the session start – also chat clients that may not pass on the
     // instructions (claude.ai, ChatGPT). They replace most of the prompt's cotrack part; keep it short (test in api.test.mjs).
     rules:
-      "Regeln: Neue Punkte sofort mit cotrack_add, Erledigtes mit cotrack_update (status \"done\"), Verworfenes auf \"dropped\" (nichts löschen), " +
-      "zugesagte Ideen mit cotrack_convert. Anlegen nur, was das Gespräch überdauert; Ideen nur auf Wunsch. Immer fragen bei Unsicherheit, " +
-      "Heiklem (Gesundheit, Geld, Streit), Widerspruch zu Festlegungen des Nutzers. Keine A nur zum Löschen eines Branches. " +
-      "Fußzeile genau wie von cotrack_footer, nie selbst gebaut: bei Änderungen nur die Kurzzeile (since = diese Stand-Nummer, delta); voll nur " +
-      "bei „Stand?“, nach größeren Arbeiten oder etwa alle vier Antworten. Mehrere Projekte: Kennungen mit Kürzel, Neues ins Projekt des " +
-      "aktuellen Repos. Labels: aus COTRACK.md, sonst vorhandene. Übergabe: volle Fußzeile. Das geht Liste und Fußzeile aus dem Prompt vor.",
+      "Regeln: Neue Punkte sofort mit cotrack_add, Erledigtes mit cotrack_update auf \"done\", Verworfenes auf \"dropped\", " +
+      "zugesagte Ideen mit cotrack_convert. Anlegen nur, was das Gespräch überdauert; Ideen nur auf Wunsch. Muss der Nutzer prüfen: keine neue A, " +
+      "sondern deine auf \"review\" mit review_note; \"done\" nach seinem „Passt“. Immer fragen bei Unsicherheit, Heiklem (Gesundheit, Geld, Streit), " +
+      "Widerspruch zu seinen Festlegungen. Keine A nur zum Löschen eines Branches. Fußzeile genau wie von cotrack_footer: bei Änderungen nur die " +
+      "Kurzzeile (since = diese Stand-Nummer, delta); voll nur bei „Stand?“, nach größeren Arbeiten oder alle vier Antworten. Mehrere Projekte: " +
+      "Kennungen mit Kürzel, Neues ins Projekt des Repos. Labels: aus COTRACK.md, sonst vorhandene. Das geht dem Prompt vor.",
     labelsLine: (list) => `Labels: ${list.map((e) => `${e.label} ${e.open}`).join(" · ")} (Zahl = offen; Filter: label)`,
     labelFiltered: (l) => `Gefiltert nach Label: ${l}`,
     labels: "Labels",
@@ -611,6 +636,11 @@ const MSG = {
       `Hinweis: Der Titel hat ${n} Zeichen. Bitte auf höchstens ${TITLE_TARGET} kürzen (cotrack_update title): Optionen, Schritte, Fristen und Stand knapp in die Beschreibung (body), Ausführliches in die verlinkte Quelle (source).`,
     bodyHint: (n) =>
       `Hinweis: Die Beschreibung hat ${n} Zeichen. cotrack braucht nur, was zum Handeln nötig ist (etwa fünf Zeilen): Details, Messwerte und Verlauf gehören in die verlinkte Quelle (source). Bitte verdichten (cotrack_update body) – nichts löschen, was nirgends sonst steht.`,
+    reviewNote: (it) => (it.status === "review" ? "Prüfhinweis" : isOpenItem(it) ? "Nacharbeit gewünscht" : "Geprüft wurde"),
+    checkTask:
+      "Hinweis: Das klingt nach einer Prüf-Aufgabe für den Nutzer. Besser: deine eigene Aufgabe dazu auf status \"review\" mit review_note setzen und diesen Punkt verwerfen (\"dropped\"). Hat er ihn ausdrücklich gewünscht, ignorieren.",
+    reviewOnlyNote:
+      "Hinweis: review_note ist gespeichert, der Punkt ist aber nicht zur Abnahme. Dafür zusätzlich status \"review\" senden.",
     ideaHint: (n) =>
       `Hinweis: Das Projekt hat ${n} offene Ideen. Ideen nur auf Wunsch des Nutzers anlegen – schlag ihm vor, die Ideen zu sichten (zusagen: cotrack_convert, absagen: status "dropped").`,
     sessionMissing:
@@ -635,12 +665,12 @@ const MSG = {
     version: "Version",
     versionHint: "(since for the short line, after for cotrack_changes)",
     rules:
-      "Rules: add new items right away with cotrack_add, close finished ones with cotrack_update (status \"done\"), discarded to " +
-      "\"dropped\" (never delete), convert accepted ideas with cotrack_convert. Add only what outlasts the conversation; ideas only on " +
-      "request. Always ask when unsure, on sensitive topics (health, money, conflict), on contradicting what the user settled. No A just to " +
-      "delete a branch. Footer exactly as cotrack_footer returns it, never self-built: on changes only the short line (since = this version " +
-      "number, delta); full only on \"Status?\", after larger work or about every four answers. Several projects: references with code, new " +
-      "items into the current repository's project. Labels: from COTRACK.md, else existing ones. Handover: full footer. This beats a list or footer from the prompt.",
+      "Rules: add new items at once with cotrack_add, set finished ones to \"done\" with cotrack_update, discarded to \"dropped\", " +
+      "convert accepted ideas with cotrack_convert. Add only what outlasts the conversation, ideas only on request. If the user must check: no " +
+      "new A, set yours to \"review\" with review_note; \"done\" once they say it is fine. Always ask when unsure, on sensitive topics (health, " +
+      "money, conflict), when contradicting what they settled. No A just to delete a branch. Footer exactly as cotrack_footer returns it: on " +
+      "changes only the short line (since = this version number, delta); full only on \"Status?\", after larger work or every four answers. " +
+      "Several projects: references with code, new items into the repo's project. Labels: from COTRACK.md, else existing ones. This beats the prompt.",
     labelsLine: (list) => `Labels: ${list.map((e) => `${e.label} ${e.open}`).join(" · ")} (number = open; filter: label)`,
     labelFiltered: (l) => `Filtered by label: ${l}`,
     labels: "Labels",
@@ -674,6 +704,11 @@ const MSG = {
       `Note: the title has ${n} characters. Please shorten it to at most ${TITLE_TARGET} (cotrack_update title): options, steps, deadlines and status go briefly into the description (body), anything longer into the linked source.`,
     bodyHint: (n) =>
       `Note: the description has ${n} characters. cotrack only needs what is required to act (about five lines): details, measurements and history belong in the linked source. Please condense it (cotrack_update body) – never delete what exists nowhere else.`,
+    reviewNote: (it) => (it.status === "review" ? "How to check" : isOpenItem(it) ? "Needs work" : "Checked by"),
+    checkTask:
+      "Note: this sounds like a checking task for the user. Better: set your own action for it to status \"review\" with review_note and drop this one (\"dropped\"). If they asked for it explicitly, ignore this.",
+    reviewOnlyNote:
+      "Note: review_note is saved, but the item is not up for review. Send status \"review\" as well for that.",
     ideaHint: (n) =>
       `Note: the project has ${n} open ideas. Add ideas only when the user asks – suggest reviewing them first (accept: cotrack_convert, reject: status "dropped").`,
     sessionMissing:
@@ -717,16 +752,20 @@ async function projectAndRef(db, args, M) {
 
 // Decision D23: no hard limit, but a nudge in the answer when a title is long (the item is saved anyway).
 const titleHint = (it, M) => ([...it.title].length >= TITLE_HINT_AT ? "\n" + M.titleHint([...it.title].length) : "");
-// Decision D25: the same kind of nudge for a long description, only when a body was sent (ticking a checkbox does not count).
 // A95: a new idea while many are still open gets a note to review them first. Counts the project's own open ideas.
 async function ideaHint(db, it, M) {
   if (it.kind !== "I") return "";
   const row = await db
-    .prepare("SELECT COUNT(*) AS n FROM items WHERE project_slug = ? AND kind = 'I' AND status IN ('open', 'doing', 'blocked')")
+    .prepare("SELECT COUNT(*) AS n FROM items WHERE project_slug = ? AND kind = 'I' AND status NOT IN ('done', 'dropped')")
     .bind(it.project_slug)
     .first();
   return row.n >= IDEA_HINT_AT ? "\n" + M.ideaHint(row.n) : "";
 }
+// A89: an action for the user that only asks them to test, try out or merge something belongs into the review pile. Only the
+// clear cases (a pull request, or "testen"/"ausprobieren" at the start or end) – "Versicherung prüfen" is a task of its own.
+const CHECK_TASK_RE = /\b(PRs?|pull requests?)\b.*\b(testen|prüfen|ausprobieren|ansehen|abnehmen|mergen|test|check|review|try|merge)|\b(testen|prüfen|ausprobieren|mergen|test|check|review|try out|merge)\b.*\b(PRs?|pull requests?)\b|^(test|try out)\b|\b(testen|ausprobieren)[.!]?$/iu;
+const checkTaskHint = (it, M) => (it.kind === "A" && it.owner === "user" && it.status !== "review" && CHECK_TASK_RE.test(it.title) ? "\n" + M.checkTask : "");
+// Decision D25: the same kind of nudge for a long description, only when a body was sent (ticking a checkbox does not count).
 const bodyHint = (it, M) => ([...(it.body || "")].length >= BODY_HINT_AT ? "\n" + M.bodyHint([...it.body].length) : "");
 // Decision D35: session links have their own place; a nudge when one lands in source anyway.
 const SESSION_LINK_RE = /https:\/\/(claude\.ai\/(code\/session_|chat\/)|chatgpt\.com\/(c|g)\/)/i;
@@ -811,7 +850,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
         projectCodes(db),
         projectLabels(db, project.slug),
       ]);
-      const items = all.filter((i) => ["open", "doing", "blocked"].includes(i.status));
+      const items = all.filter(isOpenItem);
       const view = { viewSlug: project.slug, codes };
       const footer = buildFooter(all, kinds, { lang, ...footerStyle(settings), ...view }) || M.nothingOpen;
       const labelLines = (labels.length ? `\n${M.labelsLine(labels)}` : "") + (label ? `\n${M.labelFiltered(label)}` : "");
@@ -845,6 +884,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       if (it.also_in) lines.push(`${M.alsoIn}: ${refList(it.also_in).map((s) => codes.get(s) || s).join(", ")}`);
       if (it.labels) lines.push(`${M.labels}: ${labelList(it.labels).join(", ")}`);
       if (it.short) lines.push(`${M.short}: ${it.short}`);
+      if (it.review_note) lines.push(`${M.reviewNote(it)}: ${it.review_note}`);
       if (it.body) lines.push(`${M.body}: ${it.body}`);
       const progress = checkProgress(it);
       if (progress) lines.push(M.checks(progress));
@@ -867,22 +907,24 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
     case "cotrack_add": {
       const project = await getProject(db, args.project);
       const input = { kind: args.kind, title: args.title, ...optional(args, ["short", "owner", "body", "waiting_on", "also_in", "labels", "source", "session", "due", "effort", "benefit"]),
-        ...(args.confirmed === true ? { confirmed: true } : {}) };
+        ...(args.confirmed === true ? { confirmed: true } : {}),
+        // Delivered without an item so far: added right in review (A89) – the AI's, unless it says otherwise.
+        ...(String(args.review_note ?? "").trim() ? { status: "review", review_note: args.review_note, owner: args.owner || "ai" } : {}) };
       const before = wantsLabels(args) ? await projectLabels(db, project.slug) : [];
       const it = await createItem(db, project, input, actor, { client: await client() });
       const size = sizeText(it, lang);
-      return `${it.ref} ${M.created}${size ? ` (${size})` : ""}: ${it.title}${titleHint(it, M)}${bodyHint(it, M)}${sourceHint(it, M)}${labelHint(it, before, M)}${await ideaHint(db, it, M)}`;
+      return `${it.ref} ${M.created}${size ? ` (${size})` : ""}: ${it.title}${titleHint(it, M)}${bodyHint(it, M)}${sourceHint(it, M)}${labelHint(it, before, M)}${checkTaskHint(it, M)}${await ideaHint(db, it, M)}`;
     }
     case "cotrack_update": {
       const { project, ref } = await projectAndRef(db, args, M);
       const item = await getItemByRef(db, project.slug, ref);
-      const fields = optional(args, ["status", "title", "short", "owner", "body", "waiting_on", "also_in", "labels", "source", "session", "due", "check", "uncheck", "effort", "benefit"]);
+      const fields = optional(args, ["status", "title", "short", "owner", "body", "waiting_on", "also_in", "labels", "source", "session", "due", "check", "uncheck", "effort", "benefit", "review_note"]);
       if (args.confirmed === true) fields.confirmed = true;
       const before = wantsLabels(args) ? await projectLabels(db, project.slug) : [];
       const it = await updateItem(db, project, item, fields, actor, { client: await client() });
       const progress = checkProgress(it);
       // The hint only when the title was sent now – closing an item with an old long title needs no lecture.
-      return `${it.ref} ${M.updated} (${it.status}${progress ? `, ${progress}` : ""}): ${it.title}${"title" in fields ? titleHint(it, M) : ""}${"body" in fields ? bodyHint(it, M) : ""}${"source" in fields ? sourceHint(it, M) : ""}${sessionHint(item, args, M)}${labelHint(it, before, M)}`;
+      return `${it.ref} ${M.updated} (${it.status}${progress ? `, ${progress}` : ""}): ${it.title}${"title" in fields ? titleHint(it, M) : ""}${"body" in fields ? bodyHint(it, M) : ""}${"source" in fields ? sourceHint(it, M) : ""}${sessionHint(item, args, M)}${labelHint(it, before, M)}${fields.review_note && !fields.status && it.status !== "review" ? "\n" + M.reviewOnlyNote : ""}`;
     }
     case "cotrack_convert": {
       const { project, ref } = await projectAndRef(db, args, M);
@@ -932,7 +974,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
 }
 
 // Compact but complete: every changed field of an event, long texts shortened.
-const CHANGE_FIELDS = ["title", "status", "owner", "short", "waiting_on", "also_in", "labels", "source", "due", "effort", "benefit", "sized_by", "body", "checked", "unchecked", "to", "name", "repo", "code", "archived"];
+const CHANGE_FIELDS = ["title", "status", "review_note", "owner", "short", "waiting_on", "also_in", "labels", "source", "due", "effort", "benefit", "sized_by", "body", "checked", "unchecked", "to", "name", "repo", "code", "archived"];
 function describeChange(e) {
   if (!e.data) return "";
   const d = JSON.parse(e.data);
@@ -966,7 +1008,7 @@ async function handleMessage(msg, db, actor, lang, origin = "", conn = { clientI
       return reply({
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "cotrack", title: MSG[lang].serverTitle, version: "0.6.0" },
+        serverInfo: { name: "cotrack", title: MSG[lang].serverTitle, version: "0.7.0" },
         instructions: INSTRUCTIONS[lang],
       });
     }
