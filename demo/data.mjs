@@ -2,7 +2,7 @@
  * Demo data for a cotrack instance: four invented projects (German content) with a history of several weeks – changes by
  * you and the AI, dependencies (also across projects and one deliberate cycle), sub-items, effort and benefit (estimated
  * and confirmed), converted ideas, items shown in two projects, due dates, labels (the concert), blocked and reopened items,
- * items up for review and one that came back (A89).
+ * items up for review and one that came back (A89), warnings with a measure, one accepted (A91).
  *
  * Used by demo/seed.mjs (SQL file for wrangler, `node demo/seed.mjs > /tmp/demo-seed.sql`) and by the demo worker's nightly
  * reset (`resetDemo` in src/worker.js, decision for an open demo: A114). Pure module: no Node APIs, so the Worker can bundle it.
@@ -112,14 +112,14 @@ project("website", { name: "Website-Relaunch", code: "WEB", created: "user@40 08
     body: "Folge: Besucher landen auf 404, Suchtreffer gehen verloren.\nGegenmaßnahme: 301-Weiterleitungen (A10) vor dem Go-Live, danach Search Console prüfen." }),
   it("W2", "ai@33 08:50", { title: "Stockfotos der alten Seite sind nur für die alte Domain lizenziert", short: "Bildrechte",
     body: "Folge: Abmahnrisiko, wenn wir sie übernehmen.\nGegenmaßnahme: eigene Fotos (A6)." },
-    ["user@8 18:25", { status: "done", body: "Erledigt durch das eigene Fotoshooting (A6)." }]),
+    ["user@8 18:25", { status: "done", resolution: "mitigated", result: "Eigene Fotos aus dem Fotoshooting (A6)." }]),
   it("A8", "ai@28 09:00", { title: "Fotos auswählen und fürs Web zuschneiden", short: "Fotos auswählen", owner: "user", effort: "M",
     benefit: "medium", waiting_on: "A6" }),
   it("I3", "ai@29 21:10", { title: "Englische Version der Website", short: "Englisch", effort: "XL", benefit: "low" }),
   it("A9", "ai@27 08:40", { title: "Impressum und Datenschutzerklärung an die neue Adresse anpassen", short: "Impressum", owner: "ai",
     effort: "S", benefit: "high", waiting_on: "umzug:A4" }),
   it("A10", "ai@27 08:45", { title: "301-Weiterleitungen von alten auf neue URLs einrichten", short: "Weiterleitungen", owner: "ai",
-    effort: "M", benefit: "high", waiting_on: "A11", source: "docs/bestandsaufnahme.md" }),
+    effort: "M", benefit: "high", waiting_on: "A11", source: "docs/bestandsaufnahme.md", mitigates: "W1" }),
   it("A11", "ai@27 08:50", { title: "Inhalte ins neue CMS übertragen", short: "Inhalte übertragen", owner: "ai", effort: "L", benefit: "high",
     waiting_on: "A5,A8" }),
   later("I2",
@@ -223,10 +223,11 @@ project("adventskonzert", { name: "Adventskonzert Musikverein", code: "AK", crea
   it("I1", "user@18 21:00", { labels: "musik", title: "Kinderchor der Grundschule als Gast einladen", short: "Kinderchor" },
     ["user@11 19:00", { status: "dropped", body: "Zu kurzfristig – fürs Frühjahrskonzert merken." }]),
   it("W1", "ai@20 08:30", { labels: "vor-ort", title: "Kirche ist nur auf etwa 14 °C beheizt", short: "Kälte",
-    body: "Folge: Publikum friert, Instrumente verstimmen sich.\nGegenmaßnahme: Hinweis auf Plakat („warm anziehen“), Stimmpause einplanen." }),
+    body: "Folge: Publikum friert, Instrumente verstimmen sich.\nGegenmaßnahme: Hinweis auf Plakat („warm anziehen“), Stimmpause einplanen." },
+    ["user@10 20:10", { status: "done", resolution: "accepted", result: "Eine Stunde geht das – das Plakat bittet um warme Kleidung.", due: due(3) }]),
   it("W2", "ai@16 19:10", { labels: "musik", title: "Zwei Hornisten sind im Dezember im Urlaub", short: "Hornisten",
     body: "Folge: Stücke 3 und 7 ohne Hornsatz.\nGegenmaßnahme: Aushilfe aus dem Nachbarverein fragen." },
-    ["user@6 21:00", { status: "done", body: "Aushilfe aus dem Musikverein Grünau hat zugesagt." }]),
+    ["user@6 21:00", { status: "done", resolution: "mitigated", result: "Aushilfe aus dem Musikverein Grünau hat zugesagt." }]),
   it("D3", "ai@12 21:20", { labels: "musik", title: "Programmfolge freigeben", short: "Programm freigeben", waiting_on: "A3", source: "Programm_v2.pdf",
     body: "Entwurf: 9 Stücke, 75 Minuten, Pause nach Stück 5.\nOffen: Zugabe „Feliz Navidad“ oder „Stille Nacht“ mit Publikum?" }),
   it("A4", "ai@12 21:25", { labels: "werbung", title: "Plakat und Flyer gestalten", short: "Plakat", owner: "ai", effort: "M", benefit: "high",
@@ -282,6 +283,7 @@ project("workshop", { name: "Workshop „KI im Büro“", code: "WS", created: "
     waiting_on: "A3" }),
   it("W1", "ai@16 18:50", { title: "Datenschutz: keine Kundendaten in KI-Tools eingeben", short: "Datenschutz",
     body: "Folge: Teilnehmende üben mit echten Daten, Verstoß gegen DSGVO möglich.\nGegenmaßnahme: Übungen nur mit Beispieldaten, Hinweis gleich zu Beginn." }),
+  later("A4", ["ai@16 18:55", { mitigates: "W1" }]),
   it("A5", "ai@15 10:00", { title: "Landingpage mit Anmeldeformular", short: "Landingpage", owner: "ai", effort: "M", benefit: "high",
     waiting_on: "D2", also_in: "website" }),
   it("D2", "ai@15 10:05", { title: "Preis pro Person festlegen", short: "Preis",
@@ -303,6 +305,8 @@ project("workshop", { name: "Workshop „KI im Büro“", code: "WS", created: "
   it("I3", "ai@5 16:00", { title: "Teilnahmezertifikat", short: "Zertifikat", effort: "S", benefit: "low" }),
   it("W2", "ai@2 12:00", { title: "Termin liegt kurz nach den Ferien – Anmeldungen könnten schleppend laufen", short: "Ferien",
     body: "Folge: Mindestzahl von 6 Personen wird knapp.\nGegenmaßnahme: Frühbucherpreis bis 15.12., Ankündigung im Newsletter." }),
+  it("A10", "ai@2 12:10", { title: "Frühbucherpreis in die Ankündigung aufnehmen", short: "Frühbucher", owner: "ai", effort: "XS", benefit: "medium", mitigates: "W2" },
+    ["ai@1 09:30", { status: "done" }]),
 );
 }
 
@@ -331,6 +335,7 @@ function createItem(p, ref, f, actor, t, sizedBy = null) {
     waiting_on: f.waiting_on ?? null, source: f.source ?? null, due: f.due ?? null, converted_to: null,
     created_by: actor, updated_by: actor, created_at: iso(t), updated_at: iso(t), closed_at: null,
     effort: null, benefit: null, sized_by: null, also_in: null, labels: null, review_note: null,
+    mitigates: null, resolution: null, result: null,
   };
   if (f.effort || f.benefit) {
     if (!SIZED.includes(kind)) throw new Error(`${p.slug}:${ref}: effort/benefit only for A and I`);
@@ -338,11 +343,13 @@ function createItem(p, ref, f, actor, t, sizedBy = null) {
   }
   if (f.also_in) row.also_in = f.also_in;
   if (f.labels) row.labels = f.labels;
+  if (f.mitigates) row.mitigates = f.mitigates;
   if (kind === "A" && row.body && row.body.split("\n").filter((l) => CHECK_LINE_RE.test(l)).length > 8) throw new Error(`${ref}: too many checks`);
   items.set(key(p.slug, ref), row);
   event(p, ref, "created", actor, { title: row.title, owner: row.owner, status: row.status,
     ...(row.sized_by ? { effort: row.effort, benefit: row.benefit, sized_by: row.sized_by } : {}),
-    ...(row.also_in ? { also_in: row.also_in } : {}), ...(row.labels ? { labels: row.labels } : {}) }, t);
+    ...(row.also_in ? { also_in: row.also_in } : {}), ...(row.labels ? { labels: row.labels } : {}),
+    ...(row.mitigates ? { mitigates: row.mitigates } : {}) }, t);
   return row;
 }
 
@@ -354,7 +361,7 @@ function updateItem(p, item, input, actor, t) {
     ticks = applyChecks(item, input.check);
     set("body", ticks.body);
   }
-  for (const col of ["title", "short", "body", "owner", "waiting_on", "also_in", "labels", "source", "due"]) if (col in input) set(col, input[col] || null);
+  for (const col of ["title", "short", "body", "owner", "waiting_on", "also_in", "labels", "source", "due", "mitigates", "resolution", "result"]) if (col in input) set(col, input[col] || null);
   // The review note (A89): sent with the status, otherwise kept or cleared as in the worker (keepsNote).
   const phase = (s) => (s === "review" ? "review" : CLOSED.includes(s) ? "closed" : "work");
   if ("review_note" in input) set("review_note", input.review_note || null);
@@ -412,7 +419,7 @@ function convertItem(p, src, input, actor, t) {
   const { ref, kind, ...over } = input;
   const target = createItem(p, ref, {
     title: over.title ?? src.title, short: over.short ?? src.short, body: over.body ?? src.body, source: src.source,
-    waiting_on: src.waiting_on, also_in: src.also_in, labels: src.labels,
+    waiting_on: src.waiting_on, also_in: src.also_in, labels: src.labels, ...(kind === "A" ? { mitigates: over.mitigates ?? src.mitigates } : {}),
     ...(SIZED.includes(kind) ? { effort: over.effort ?? src.effort, benefit: over.benefit ?? src.benefit } : {}),
     ...("owner" in over ? { owner: over.owner } : {}),
   }, actor, t, src.sized_by);

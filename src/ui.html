@@ -957,6 +957,22 @@ dialog.pal[open] { display: flex; flex-direction: column; }
 .nx-empty { text-align: center; padding: 32px 20px; }
 .nx-empty h2 { margin: 0 0 6px; font-size: 20px; }
 
+/* warnings (A91): what has no answer yet stands out, a measure under way calms it down */
+.pill.w-open, .mini .pill.w-open { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); font-weight: 600; }
+.pill.w-idea { color: var(--amber); border-color: color-mix(in srgb, #d97706 40%, var(--line)); }
+.pill.w-check, .mini .pill.w-check { color: var(--accent); border-color: var(--accent); font-weight: 650; }
+.w-box { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: 14px; }
+.w-box.ask { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.w-box p { margin: 0; overflow-wrap: anywhere; }
+.w-box ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.w-box [hidden], .opt[hidden] { display: none; }
+.w-box ul:empty { display: none; }
+.dlg .w-box .ai-field { font-size: 13px; }
+.w-box .nx-actions .primary, .w-box .nx-actions .btn { height: 40px; padding: 0 14px; }
+.dlg .w-box textarea { min-height: 60px; }
+.w-form { display: grid; gap: 10px; }
+.w-form input[type="date"] { width: 12em; }
+
 /* Next → review pile (A89): every item up for review with how to check it, side by side where there is room */
 .nx-review { grid-column: 1 / -1; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-items: start; }
 .rv-card { padding: 16px; gap: 10px; }
@@ -1356,6 +1372,18 @@ const STRINGS = {
     rvTabs: "Next oder Prüfstapel", rvTabNext: "Als Nächstes", rvTabReview: "Prüfen",
     rvHead: (scope) => `Geliefert – du bestätigst nur noch · ${scope}`,
     rvPile: "Prüfstapel: was die KI dir zur Abnahme gibt", rvBody: "Beschreibung", rvField: "Prüfhinweis (wo und wie prüfen)", rvFieldBack: "Nacharbeit: was fehlt",
+    // Warnungen: Maßnahme, Ausgang (A91)
+    resolutions: { accepted: "akzeptiert", mitigated: "entschärft", occurred: "eingetreten" },
+    wOpen: "ungeklärt", wOpenTitle: "Keine Maßnahme verknüpft und nicht akzeptiert", wIdea: "nur Idee", wCheck: "entschärft?",
+    wMeasure: "Maßnahme gegen diese Warnung", wAgainst: "Maßnahme gegen",
+    wBoxOpen: "Ungeklärt – was ist die Antwort auf diese Warnung?", wBoxIdea: "Maßnahme gibt es bisher nur als Idee:", wBoxMeasure: "Maßnahme läuft:",
+    wBoxCheck: "Maßnahme erledigt – ist die Warnung damit entschärft?",
+    wMitigated: "Entschärft", wAccept: "Akzeptieren …", wAcceptNow: "Akzeptieren", wLink: "Maßnahme verknüpfen …",
+    wLinkLabel: "Aufgabe oder Idee, die dagegen hilft", wLinkPh: "Kennung oder Stichwort …", wLinkNone: "Keine passende offene Aufgabe oder Idee",
+    wLinked: (m, w) => `${m} ist jetzt Maßnahme gegen ${w}`, wLinkUnknown: (t) => `„${t}“ passt nicht eindeutig – bitte aus der Liste wählen`,
+    wReason: "Begründung", wReasonPh: "Warum ist das Risiko vertretbar?", wAgain: "Erneut prüfen am (freiwillig)", wAgainOn: (d) => `Erneut prüfen am ${d}`,
+    wDone: (ref, how) => `${ref} ${how}`, wOccurred: "Eingetreten →", wOutcome: "Ausgang", wRemove: (r) => `${r} entfernen`, wNoWarnings: "Keine offenen Warnungen",
+    wFull: (n) => `Höchstens ${n}`,
     // Aufwand und Nutzen (D21, Methodik v2.10)
     effort: "Aufwand", benefit: "Nutzen", sizeNone: "– keine Angabe –",
     effortLabels: { XS: "≤ 5 Min.", S: "≤ 30 Min.", M: "≤ 2 Std.", L: "≤ 1 Tag", XL: "mehr als 1 Tag" },
@@ -1637,6 +1665,18 @@ const STRINGS = {
     rvTabs: "Next or review pile", rvTabNext: "Up next", rvTabReview: "To check",
     rvHead: (scope) => `Delivered – you only confirm · ${scope}`,
     rvPile: "Review pile: what the AI hands you to check", rvBody: "Description", rvField: "How to check it (where and how)", rvFieldBack: "Needs work: what is missing",
+    // Warnings: measure, outcome (A91)
+    resolutions: { accepted: "accepted", mitigated: "settled", occurred: "occurred" },
+    wOpen: "no answer yet", wOpenTitle: "No measure linked and not accepted", wIdea: "idea only", wCheck: "settled?",
+    wMeasure: "Measure against this warning", wAgainst: "Measure against",
+    wBoxOpen: "No answer yet – what will you do about this warning?", wBoxIdea: "The measure is only an idea so far:", wBoxMeasure: "Measure under way:",
+    wBoxCheck: "The measure is done – does that settle the warning?",
+    wMitigated: "Settled", wAccept: "Accept …", wAcceptNow: "Accept", wLink: "Link a measure …",
+    wLinkLabel: "Action or idea that helps against it", wLinkPh: "Reference or keyword …", wLinkNone: "No matching open action or idea",
+    wLinked: (m, w) => `${m} is now a measure against ${w}`, wLinkUnknown: (t) => `"${t}" does not match exactly one – please pick from the list`,
+    wReason: "Reason", wReasonPh: "Why is the risk acceptable?", wAgain: "Look again on (optional)", wAgainOn: (d) => `Look again on ${d}`,
+    wDone: (ref, how) => `${ref} ${how}`, wOccurred: "It happened →", wOutcome: "Outcome", wRemove: (r) => `Remove ${r}`, wNoWarnings: "No open warnings",
+    wFull: (n) => `At most ${n}`,
     // Effort and benefit (D21, methodology v2.10)
     effort: "Effort", benefit: "Benefit", sizeNone: "– not set –",
     effortLabels: { XS: "≤ 5 min", S: "≤ 30 min", M: "≤ 2 h", L: "≤ 1 day", XL: "more than a day" },
@@ -1987,7 +2027,8 @@ document.addEventListener("keydown", (e) => {
 // Puts back what one of your own changes set (D33): before = the item before it, after = the server's answer. Only fields
 // still as that change left them are reverted – what someone else (e.g. the AI) changed since stays and is reported.
 // last_session = the session link (D35); it is sent back as `session`, which restores the first session along with it.
-const UNDO_FIELDS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "labels", "effort", "benefit", "sized_by", "last_session", "review_note"];
+const UNDO_FIELDS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "labels", "effort", "benefit", "sized_by", "last_session", "review_note",
+  "mitigates", "resolution", "result"];
 async function revertChange(before, after) {
   const path = P(before.project_slug) + "/items/" + before.ref;
   const label = refLabel(before);
@@ -2210,6 +2251,30 @@ function reviewLine(it) {
   if (isReview(it)) return h("p", { class: "rv-how" }, h("b", null, tr("rvHow")), " ", it.review_note || tr("rvNoHow"));
   return needsWork(it) ? h("p", { class: "rv-how back" }, h("b", null, "↩ " + tr("rvMissing")), " ", it.review_note) : null;
 }
+/* Warnings get an answer (A91): an action or idea names the warnings it is a measure against (mitigates), the server adds a
+   warning's `measures`; closed, a warning says how it ended (resolution, result; accepted: due = when to look again).
+   MEASURE_KINDS, RESOLUTIONS and warningState as in src/worker.js. */
+const MEASURE_KINDS = ["A", "I"];
+const RESOLUTIONS = ["accepted", "mitigated", "occurred"];
+function warningState(it) {
+  if (it.kind !== "W" || !isOpen(it) || !it.measures) return null;
+  if (!it.measures.length) return "open";
+  const live = it.measures.filter(isOpen);
+  return !live.length ? "check" : live.every((m) => m.kind === "I") ? "idea" : "measure";
+}
+// The sign on a card: no answer yet, its measures (✓ = done), or on an action or idea the warnings it is against.
+function measurePill(it, short) {
+  const at = (ref) => it.project_slug + ":" + ref;
+  if (it.mitigates) return short ? null : h("span", { class: "pill", title: tr("wAgainst") }, "🛡 ", refLinks(refList(it.mitigates).map(at)));
+  const st = warningState(it);
+  if (!st) return null;
+  if (st === "open") return h("span", { class: "pill w-open", title: `${tr("wOpen")}: ${tr("wOpenTitle")}` }, short ? "!" : tr("wOpen"));
+  const done = st === "check" ? "✓ " : "";
+  if (short) return h("span", { class: "pill w-" + st, title: `${tr("wMeasure")}: ${it.measures.map((m) => m.ref).join(", ")}${done ? " ✓ – " + tr("wCheck") : ""}` }, "🛡" + (done ? "✓" : ""));
+  return h("span", { class: "pill w-" + st, title: tr("wMeasure") }, "🛡 " + done, refLinks(it.measures.filter((m) => done || isOpen(m)).map((m) => at(m.ref))),
+    st === "idea" ? " · " + tr("wIdea") : done ? " · " + tr("wCheck") : "");
+}
+const statusLabel = (it) => (it.resolution && it.status === "done" ? tr("resolutions." + it.resolution) : STATUS_LABELS[it.status]);
 const stillOpen = (it, key) => openKeys.has(key) || (it.ext_open || []).includes(key);
 function render(before) {
   successors = new Map();
@@ -2670,10 +2735,13 @@ function renderItem(it, k, before) {
   const next = successors.get(itemKey(it));
   if (next) meta.push(h("span", { class: "pill follows", title: tr("followedBy") }, "▶ ", refLinks(next)));
   if (isReview(it)) meta.unshift(h("span", { class: "pill st-review" }, STATUS_LABELS.review));
+  else if (it.resolution && closed) meta.push(h("span", { class: "pill" }, statusLabel(it)));
   else if (it.status !== "open" && it.status !== "done") meta.push(h("span", { class: "pill st-" + it.status }, STATUS_LABELS[it.status]));
   if (it.converted_to) meta.push(h("span", { class: "pill" }, "→ ", refLink(it.project_slug + ":" + it.converted_to)));
   const owned = k.actionable && it.owner && it.owner !== k.default_owner && !isReview(it); // up for review: your turn, whoever did it
   if (owned) meta.push(h("span", { class: "pill" }, (it.owner === "ai" ? "🤖 " : "👤 ") + ownerLabel(it.owner)));
+  const shield = measurePill(it, !!state.density);
+  if (shield) meta.push(shield);
   const checks = itemChecks(it);
   if (checks.length) meta.push(h("span", { class: "pill checks-pill", title: tr("checksTitle") }, `☑ ${checks.filter((c) => c.done).length}/${checks.length}`));
   const size = sizePill(it);
@@ -2685,7 +2753,8 @@ function renderItem(it, k, before) {
       ? h("a", { href: src.href, title: line, target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, "🔗 " + src.label)
       : "📄 " + line));
   }
-  const preview = checks.length ? splitBody(it.body).rest : it.body; // the checklist itself shows as the ☑ counter
+  // the checklist itself shows as the ☑ counter; a closed warning says why (A91)
+  const preview = checks.length ? splitBody(it.body).rest : closed && it.result ? `${tr("wReason")}: ${it.result}` : it.body;
   const key = it.project_slug + ":" + it.ref + ":" + it.updated_at;
   const changed = before && !before.has(key);
   // Sorted by time, each card says when (who: in the tooltip) – the order alone would not tell.
@@ -2708,7 +2777,8 @@ function renderItem(it, k, before) {
     if (isReview(it)) mini.push(h("span", { class: "pill rv", title: it.review_note || tr("rvNoHow") }, tr("rvSign")));
     else if (needsWork(it)) mini.push(h("span", { class: "pill back", title: `${tr("rvMissing")} ${it.review_note}` }, "↩"));
     if (it.status === "doing" || it.status === "blocked") mini.push(h("span", { class: "dot st-" + it.status, role: "img", title: STATUS_LABELS[it.status], "aria-label": STATUS_LABELS[it.status] }));
-    else if (it.status === "dropped") mini.push(h("span", { class: "pill" }, STATUS_LABELS[it.status]));
+    else if (it.status === "dropped" || (closed && it.resolution)) mini.push(h("span", { class: "pill" }, statusLabel(it)));
+    if (shield) mini.push(shield);
     if (checks.length) mini.push(h("span", { class: "pill checks-pill", title: tr("checksTitle") }, `☑ ${checks.filter((c) => c.done).length}/${checks.length}`));
     if (it.due) mini.push(duePill(it, true));
     if (owned) mini.push(h("span", { class: "pill", title: ownerLabel(it.owner) }, it.owner === "ai" ? "🤖" : "👤"));
@@ -2751,6 +2821,10 @@ const dueRel = (days) => (days < 0 ? tr("dueOver", -days) : days === 0 ? tr("due
 const dueUrgent = (it) => { const d = isOpen(it) ? dueDays(it) : null; return d != null && d <= DUE_SOON; };
 function duePill(it, short) {
   const days = dueDays(it), open = isOpen(it), date = dueDate(it);
+  if (it.resolution === "accepted" && !open) { // when to look again (A91): amber once the day has come
+    return h("span", { class: "pill due" + (days <= 0 ? " due-soon" : ""), title: tr("wAgainOn", date.toLocaleDateString(LOCALE, { dateStyle: "full" })) },
+      "↻ " + date.toLocaleDateString(LOCALE, { day: "numeric", month: "numeric", year: "2-digit" }));
+  }
   const day = date.toLocaleDateString(LOCALE, short ? { day: "numeric", month: "numeric" } : { weekday: "short", day: "numeric", month: "numeric" });
   const rel = open && days <= 14 ? dueRel(days) : "";
   const text = short ? (rel && days >= 0 && days <= 1 ? rel : day) : day + (rel ? " · " + rel : "");
@@ -3251,6 +3325,9 @@ function histDetails(e) {
   if ("status" in c && e.action === "updated") parts.push(`${tr("fStatus")}: ${STATUS_LABELS[c.status] || c.status}`);
   // the review note (A89): how to check it, or what is missing when it came back
   if (c.review_note) parts.push(AT_WORK.includes(c.status) ? ev.reworkAsked(c.review_note) : c.status === "review" ? `${tr("fReview")}: ${c.review_note}` : ev.noteChanged);
+  if (c.resolution) parts.push(`${tr("wOutcome")}: ${tr("resolutions." + c.resolution)}${c.result ? ` – ${c.result}` : ""}`);
+  else if (c.result) parts.push(`${tr("wReason")}: ${c.result}`);
+  if ("mitigates" in c) parts.push(`${tr("wAgainst")}: ${c.mitigates || "–"}`);
   if ("owner" in c) parts.push(`${tr("responsible")}: ${c.owner ? ownerLabel(c.owner) : "–"}`);
   if ("waiting_on" in c) parts.push(`${tr("fWaiting")}: ${c.waiting_on ? waitKeys({ project_slug: e.project_slug, waiting_on: c.waiting_on }).map((k) => keyRef(k, e.project_slug)).join(", ") : "–"}`);
   if ("also_in" in c) parts.push(`${tr("fAlsoIn")}: ${c.also_in ? refList(c.also_in).map(codeOf).join(", ") : "–"}`);
@@ -3320,12 +3397,12 @@ async function openHistItem(e) {
    left out, a row with nothing left disappears. An item that came from a conversion also shows the history of the
    idea/warning it came from, below a divider. Loaded on first open. */
 const ITEM_HIST_GROUP_MS = 5 * 60 * 1000;
-const ITEM_HIST_ORDER = ["created", "converted", "status", "review_note", "owner", "title", "body", "checked", "unchecked", "short",
-  "waiting_on", "also_in", "labels", "due", "effort", "benefit", "sized", "source", "session", "deleted", "restored", "updated"];
+const ITEM_HIST_ORDER = ["created", "converted", "status", "resolution", "result", "review_note", "owner", "title", "body", "checked", "unchecked", "short",
+  "waiting_on", "mitigates", "also_in", "labels", "due", "effort", "benefit", "sized", "source", "session", "deleted", "restored", "updated"];
 // The fields a row can name, keyed as in the event data ("session" = the session link, D35), and those a creation event
 // always records (absent there = empty); the others stay unknown until a change sets them.
-const HIST_FIELDS = ["status", "review_note", "owner", "title", "body", "short", "waiting_on", "also_in", "labels", "due", "effort", "benefit", "source", "sized_by", "session"];
-const HIST_CREATED = ["title", "owner", "status", "review_note", "effort", "benefit", "sized_by", "also_in", "session"];
+const HIST_FIELDS = ["status", "review_note", "resolution", "result", "owner", "title", "body", "short", "waiting_on", "mitigates", "also_in", "labels", "due", "effort", "benefit", "source", "sized_by", "session"];
+const HIST_CREATED = ["title", "owner", "status", "review_note", "mitigates", "resolution", "result", "effort", "benefit", "sized_by", "also_in", "session"];
 const HIST_WHOLE = ["created", "converted", "deleted", "restored"]; // about the whole item, not a field change
 const HIST_UNKNOWN = Symbol("unknown");
 // One item's events (newest first), replayed oldest first: event -> { field: its value before the event } for the fields
@@ -3406,10 +3483,12 @@ function itemHistRow(g, before, twins) {
   }
   const changed = Object.keys(to).filter((f) => from[f] === HIST_UNKNOWN || (from[f] ?? null) !== to[f]);
   const named = { title: "fTitle", body: "fBody", short: "fShort", waiting_on: "fWaiting", also_in: "fAlsoIn", labels: "fLabels", due: "fDue",
-    effort: "effort", benefit: "benefit", source: "fSource" };
+    effort: "effort", benefit: "benefit", source: "fSource", mitigates: "wAgainst", result: "wReason" };
   for (const f of changed) {
     if (f === "status") parts.set(f, `${tr("fStatus")}: ${STATUS_LABELS[to.status] || to.status}`);
     else if (f === "owner") parts.set(f, `${tr("responsible")}: ${to.owner ? ownerLabel(to.owner) : "–"}`);
+    else if (f === "resolution") { if (to[f]) parts.set(f, `${tr("wOutcome")}: ${tr("resolutions." + to[f])}`); }
+    else if (f === "result" && !to[f]) continue; // goes with the outcome when the warning is reopened
     else if (f === "review_note") {
       // what is missing is named in full; a note that only went away with the status needs no mention
       if (to[f]) parts.set(f, AT_WORK.includes(to.status) ? ev.reworkAsked(to[f]) : tr("fReview"));
@@ -5604,6 +5683,7 @@ function chipPicker(o) {
   }
   const pick = (key) => {
     if (!key || chosen.includes(key) || chosen.length >= o.max) return;
+    if (o.onPick) { input.value = ""; close(); return o.onPick(key); } // acts right away instead of collecting chips
     chosen.push(key);
     input.value = ""; st.active = 0; st.nav = false;
     sync();
@@ -5700,6 +5780,96 @@ function labelPicker(it, known) {
   });
 }
 
+// The open items of a project, for the two pickers below: what is on screen when that is all of them, otherwise loaded.
+function openItemsOf(slug, loaded) {
+  const pool = { list: state.items.filter((i) => i.project_slug === slug && isOpen(i)) };
+  const complete = !state.q && (state.mode !== "board" || state.view !== "closed") && (state.project === slug || state.project === ALL) && state.items.length;
+  if (!complete) api(P(slug) + "/items?status=open&shared=0").then(({ items }) => { pool.list = items; loaded?.(); }).catch(() => {});
+  return pool;
+}
+// A search field over some of these items (chipPicker): by reference or words of the title.
+function itemPicker(id, pool, kinds, o) {
+  const fits = (q, chosen) => {
+    const t = fold(q).trim(), all = pool.list.filter((i) => kinds.includes(i.kind) && !chosen.includes(i.ref) && !o.skip?.(i));
+    const exact = all.filter((i) => fold(i.ref) === t);
+    return exact.length ? exact : all.filter((i) => !t || fold(`${i.ref} ${i.title} ${i.short || ""}`).includes(t));
+  };
+  const find = (ref) => pool.list.find((i) => i.ref === ref);
+  return chipPicker({
+    id, listLabel: o.label, placeholder: tr("wLinkPh"), unknownText: (t) => tr("wLinkUnknown", t), fullText: tr("wFull", o.max),
+    chip: (ref) => h("span", { class: "ai-chip-code" }, ref), chipTitle: (ref) => find(ref)?.title || ref, removeText: (ref) => tr("wRemove", ref),
+    options: (q, chosen) => fits(q, chosen).slice(0, 30).map((i) => ({ key: i.ref, el: [h("span", { class: "psel-code" }, i.ref), h("span", { class: "psel-name" }, i.title)] })),
+    resolve: (q, chosen) => { const hit = fits(q, chosen); return hit.length === 1 ? hit[0].ref : null; },
+    ...o,
+  });
+}
+// Measure against (A91), in the dialog of an action or idea: the open warnings of its project. Hidden while there are none.
+const MAX_MEASURES = 8;
+function againstPicker(it) {
+  const cell = h("div", { class: "opt", "data-field": "mitigates" });
+  const sync = () => { cell.hidden = !it.mitigates && !pool.list.some((i) => i.kind === "W"); };
+  const pool = openItemsOf(it.project_slug, () => sync());
+  const picker = itemPicker("against", pool, ["W"], { label: tr("wAgainst"), addTitle: tr("wAgainst"), max: MAX_MEASURES,
+    initial: refList(it.mitigates), emptyText: () => tr("wNoWarnings") });
+  cell.append(picker.field, picker.add);
+  sync();
+  return { ...picker, cell };
+}
+// What is the answer to a warning (A91)? The box at the top of its dialog: where it stands, and the three answers – settled,
+// accepted with a reason, a measure linked. close(fields) saves the dialog with them; linking writes to the other item right away.
+function warningBox(it, close) {
+  const box = h("div", { class: "w-box" });
+  if (!isOpen(it)) {
+    if (!it.resolution) return null;
+    box.append(h("p", null, h("b", null, tr("resolutions." + it.resolution).replace(/^./u, (c) => c.toUpperCase())), it.result ? `: ${it.result}` : ""));
+    if (it.resolution === "accepted" && it.due) box.append(h("p", { class: "small" }, tr("wAgainOn", dueDate(it).toLocaleDateString(LOCALE, { dateStyle: "medium" }))));
+    return box;
+  }
+  if (!it.measures) return null; // database without migration 0016
+  const path = P(it.project_slug) + "/items/";
+  const pool = openItemsOf(it.project_slug, () => draw());
+  const reason = h("textarea", { rows: 2, maxlength: 1000, placeholder: tr("wReasonPh") });
+  const again = h("input", { type: "date" });
+  const where = h("div", { class: "w-form" }), actions = h("div", { class: "nx-actions" });
+  const button = (cls, text, onclick) => h("button", { type: "button", class: cls, onclick }, text);
+  const accept = h("div", { class: "w-form" }, h("label", null, tr("wReason"), reason), h("label", null, tr("wAgain"), again),
+    h("div", { class: "nx-actions" }, button("primary", tr("wAcceptNow"), () => {
+      if (!reason.value.trim()) return reason.focus();
+      close({ status: "done", resolution: "accepted", result: reason.value.trim(), due: again.value });
+    }), button("btn", tr("cancel"), () => { reason.value = again.value = ""; show(null); })));
+  const search = itemPicker("measure", pool, MEASURE_KINDS, { label: tr("wLinkLabel"), addTitle: tr("wLink"), max: 1, initial: [],
+    skip: (i) => it.measures.some((m) => m.ref === i.ref), emptyText: () => tr("wLinkNone"), onPick: (ref) => link(ref) });
+  search.field.hidden = false;
+  const linking = h("div", { class: "w-form" }, search.field, h("div", { class: "nx-actions" }, button("btn", tr("cancel"), () => show(null))));
+  const show = (form) => {
+    actions.hidden = !!form; accept.hidden = form !== accept; linking.hidden = form !== linking;
+    if (form === accept) reason.focus();
+    if (form === linking) search.field.querySelector("[role=combobox]").focus();
+  };
+  async function link(ref) {
+    try {
+      const { item: m } = await api(path + ref);
+      const { item } = await api(path + ref, { method: "PATCH", body: { mitigates: [...refList(m.mitigates), it.ref].join(",") } });
+      it.measures = (await api(path + it.ref)).item.measures;
+      draw(); show(null);
+      undoToast(tr("wLinked", ref, it.ref), () => revertChange(m, item));
+      refresh(false);
+    } catch (err) { toast(tr("error", err.message)); }
+  }
+  const draw = () => {
+    const st = warningState(it), title = (ref) => pool.list.find((i) => i.ref === ref)?.title || "";
+    box.classList.toggle("ask", st === "check"); // not "check": that is the round button's class
+    where.replaceChildren(h("p", null, h("b", null, tr("wBox" + st[0].toUpperCase() + st.slice(1)))),
+      h("ul", null, it.measures.map((m) => h("li", null, isOpen(m) ? "🛡 " : "✓ ", refLink(it.project_slug + ":" + m.ref),
+        ` ${[title(m.ref), STATUS_LABELS[m.status]].filter(Boolean).join(" · ")}`))));
+  };
+  actions.append(button(warningState(it) === "check" ? "primary" : "btn", tr("wMitigated"), () => close({ status: "done", resolution: "mitigated" })),
+    button("btn", tr("wAccept"), () => show(accept)), button("btn", tr("wLink"), () => show(linking)));
+  draw(); show(null);
+  box.append(where, actions, accept, linking);
+  return box;
+}
+
 function openEdit(it) {
   const k = kindBy(it.kind) || { name: it.kind, color: "#6b7280" };
   // Tasks get their checklist as checkboxes; the text field then holds the rest of the description.
@@ -5726,6 +5896,10 @@ function openEdit(it) {
   const submit = () => f.title.form.requestSubmit();
   const rvBox = isReview(it) ? h("div", { class: "rv-box" }, reviewLine(it), reviewActions(it, {
     ok: () => { f.status.value = "done"; submit(); }, back: (text) => { missing = text; submit(); } })) : null;
+  // Warnings (A91): how to answer them, at the top; actions and ideas name the warnings they are against.
+  let answer = null;
+  const wBox = it.kind === "W" ? warningBox(it, (fields) => { answer = fields; submit(); }) : null;
+  const against = MEASURE_KINDS.includes(it.kind) ? againstPicker(it) : null;
   const note = rvBox ? null : h("textarea", { class: "note-input", rows: 2, maxlength: REVIEW_NOTE_MAX }, it.review_note || "");
   const noteName = h("span", null);
   const noteField = note ? h("label", null, noteName, note) : null;
@@ -5845,12 +6019,14 @@ function openEdit(it) {
     e.preventDefault();
     const body = {};
     for (const [key, el] of Object.entries(f)) body[key] = el.value;
-    if (!ai.commit() || !lb.commit()) return;
+    if (!ai.commit() || !lb.commit() || (against && !against.commit())) return;
     if (sourceLines(f.source.value).length > MAX_SOURCES) { toast(tr("sourcesMax", MAX_SOURCES)); f.source.focus(); return; }
     // Untouched, the note is not sent: the server then decides whether it still fits the new status.
     if (note && note.value.trim() !== (it.review_note || "")) body.review_note = note.value;
     const typed = missing || rvBox?.querySelector("textarea").value.trim(); // typed but saved with "Speichern": the same
     if (typed && body.status === "review") Object.assign(body, { status: "open", owner: "ai", review_note: typed });
+    if (against?.changed()) body.mitigates = against.value.value;
+    if (answer) Object.assign(body, answer);
     if (ai.changed()) body.also_in = ai.value.value;
     if (lb.changed()) body.labels = lb.value.value;
     if (isTask) {
@@ -5866,10 +6042,11 @@ function openEdit(it) {
       const { item } = await api(P(it.project_slug) + "/items/" + it.ref, { method: "PATCH", body });
       closeDialog(); refresh(false);
       // Nothing changed: nothing to undo.
-      const said = isReview(it) && item.status === "done" ? "rvOkToast" : isReview(it) && needsWork(item) ? "rvBackToast" : "saved";
-      if (UNDO_FIELDS.some((x) => (it[x] ?? null) !== (item[x] ?? null))) undoToast(tr(said, it.ref), () => revertChange(it, item));
+      const said = item.resolution && item.resolution !== it.resolution ? tr("wDone", it.ref, tr("resolutions." + item.resolution)) : null;
+      const how = isReview(it) && item.status === "done" ? "rvOkToast" : isReview(it) && needsWork(item) ? "rvBackToast" : "saved";
+      if (UNDO_FIELDS.some((x) => (it[x] ?? null) !== (item[x] ?? null))) undoToast(said || tr(how, it.ref), () => revertChange(it, item));
       else toast(tr("saved", it.ref));
-    } catch (err) { toast(tr("error", err.message)); }
+    } catch (err) { answer = null; toast(tr("error", err.message)); }
   };
   // No confirmation (D33): the toast offers to undo, and Verlauf can restore it later.
   const del = async () => {
@@ -5891,7 +6068,7 @@ function openEdit(it) {
         svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" },
           svg("path", { d: "M10 13.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2" }),
           svg("path", { d: "M14 10.5a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2" })))),
-    rvBox,
+    rvBox, wBox,
     h("label", null, tr("fTitle"), f.title, titleCount),
     h("label", null, tr("fBody"), f.body, bodyCount),
     checkCell,
@@ -5911,13 +6088,14 @@ function openEdit(it) {
       optCell("due", field(tr("fDue"), f.due), f.due, !!it.due, "+ " + tr("fDue"))),
     h("div", { class: "row2" }, h("div", { class: "opt", "data-field": "labels" }, lb.field, lb.add),
       h("div", { class: "opt", "data-field": "also_in" }, ai.field, ai.add)),
+    against?.cell,
     sessLine,
     // never changed since it was created (both times are set together): only "Angelegt …"
     itemHistory(it, it.updated_at && it.updated_at !== it.created_at
       ? tr("history", fmt(it.created_at), actorLabel(it.created_by), fmt(it.updated_at), actorLabel(it.updated_by))
       : tr("history", fmt(it.created_at), actorLabel(it.created_by))),
     !it.converted_to && convertTargets.length ? h("div", { class: "actions", style: "justify-content:flex-start" },
-      h("span", { class: "small", style: "align-self:center" }, tr("accept")),
+      h("span", { class: "small", style: "align-self:center" }, tr(it.kind === "W" ? "wOccurred" : "accept")),
       convertTargets.map((x) => h("button", { type: "button", class: "btn", onclick: () => convert(x.code) }, tr("asKind", x.code, x.name)))) : null,
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn danger", onclick: del }, tr("del")),

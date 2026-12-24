@@ -140,6 +140,17 @@ describe("copies of the same rule agree", () => {
     assert.deepEqual(table.split(",").map((x) => x.trim().replace(/'/g, "")).sort(), [...statuses].sort());
   });
 
+  it("warnings: which kinds are measures, how a warning ends, and where an open one stands", () => {
+    same("MEASURE_KINDS", "worker", "ui");
+    same("RESOLUTIONS", "worker", "ui");
+    for (const [file, name] of [["worker", "TEXT"], ["ui", "STRINGS"]]) {
+      assert.deepEqual(Object.keys(valueOf(src[file], name, file).de.resolutions), valueOf(src.worker, "RESOLUTIONS", "worker"), `${file}: ${name}.resolutions`);
+    }
+    // warningState: the same steps, apart from how each file names "open" and the warning's letter
+    const body = (code) => /function warningState\(it\) \{\n([\s\S]*?)\n\}/.exec(code)[1].replace(/WARNING_KIND/g, '"W"').replace(/isOpenItem/g, "isOpen");
+    assert.equal(body(src.ui), body(src.worker));
+  });
+
   it("sub-items: worker and web app read the same lines", () => {
     // The worker keeps more groups (it rewrites the line); what matches is the same.
     const plain = (re) => re.source.replace(/(?<!\\)[()]/g, "") + "/" + re.flags;
