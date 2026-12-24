@@ -234,7 +234,7 @@ function toolList(lang) {
       "true only when the user named or explicitly confirmed effort and benefit in the conversation – they then count as confirmed instead of estimated. Send with effort/benefit.",
     ),
   };
-  // A89: the human's review pile. reviewText(how it is set) – the first sentence differs between add and update.
+  // A89: the note for the review pile; add and update each put a sentence of their own in front.
   const reviewNoteText = t(
     "Prüfhinweis zur Abnahme, ein bis zwei Sätze (höchstens 500 Zeichen): wo und wie der Nutzer prüft, z. B. „Board am Handy öffnen (PR #12): Wischt jede Spalte einzeln?“",
     "How to check it, one or two sentences (at most 500 characters): where and how the user checks, e.g. \"Open the board on the phone (PR #12): does it swipe one column at a time?\"",
