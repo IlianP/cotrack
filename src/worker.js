@@ -21,6 +21,13 @@ export const isOpenItem = (i) => OPEN.includes(i.status);
 // REVIEW_KINDS and REVIEW_NOTE_MAX exist in src/ui.html too – keep them in sync.
 const REVIEW_KINDS = ["A"];
 const REVIEW_NOTE_MAX = 500;
+// Warnings get an answer (A91, D28, migration 0016): an action or idea names the warnings it is a measure against (mitigates);
+// a closed warning says how it ended (resolution) and why (result). See warningState. MEASURE_KINDS and RESOLUTIONS exist in
+// src/ui.html too – keep them in sync.
+const WARNING_KIND = "W";
+const MEASURE_KINDS = ["A", "I"];
+const RESOLUTIONS = ["accepted", "mitigated", "occurred"];
+const RESULT_MAX = 1000;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const KIND_RE = /^[A-Z]{1,4}$/;
 const REF_RE = /^([A-Z]{1,4})(\d{1,6})$/;
@@ -44,6 +51,7 @@ const TEXT = {
   de: {
     owners: { user: "Du", ai: "KI" },
     statuses: { open: "offen", doing: "in Arbeit", blocked: "blockiert", review: "zur Abnahme", done: "erledigt", dropped: "verworfen" },
+    resolutions: { accepted: "akzeptiert", mitigated: "entschärft", occurred: "eingetreten" },
     none: "(keine)",
     statusHeading: "## Offene Punkte",
     statusAsOf: "Stand",
@@ -54,6 +62,7 @@ const TEXT = {
   en: {
     owners: { user: "You", ai: "AI" },
     statuses: { open: "open", doing: "in progress", blocked: "blocked", review: "for review", done: "done", dropped: "dropped" },
+    resolutions: { accepted: "accepted", mitigated: "mitigated", occurred: "occurred" },
     none: "(none)",
     statusHeading: "## Open points",
     statusAsOf: "As of",
@@ -74,6 +83,8 @@ const groupMark = (label) => (/[\p{L}\p{N}]$/u.test(label) ? `${label}:` : label
 // Footer wording per language (`lang=de|en`, default de): the short line "new / for review / done" and the review counter at
 // the end of the human's group ("☑ 9 prüfen", A89) – one number instead of nine entries.
 const FOOTER_DELTA_LABELS = { de: { created: "neu", review: "zur Abnahme", done: "erledigt" }, en: { created: "new", review: "for review", done: "done" } };
+// Warnings with a measure under way are only counted as well (A91): "⚠️ W4 Zuordnung (+1 mit Maßnahme)".
+const FOOTER_COVERED = { de: (n) => `${n} mit Maßnahme`, en: (n) => `${n} with a measure` };
 const FOOTER_REVIEW = { de: (n) => `☑ ${n} prüfen`, en: (n) => `☑ ${n} to review` };
 // Footer layout (decided 2026-11-06): "multi" = one line per group (👤 / 🤖 / 💡 / ⚠️),
 // "single" = everything in one line. Built-in default only: since v2.7 the human picks the default in the
@@ -400,7 +411,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
       }
       const item = await getItemByRef(db, project.slug, seg[3]);
       if (seg.length === 4) {
-        if (method === "GET") return json({ item });
+        if (method === "GET") return json({ item: (await annotateMeasures(db, [item]))[0] });
         if (method === "PATCH") return json({ item: await updateItem(db, project, item, await readJson(req), actor) });
         if (method === "DELETE") return json({ deleted: await deleteItem(db, project, item, actor) });
       }
@@ -1240,7 +1251,37 @@ export async function annotateLinks(db, items) {
     it.ext_open = waitKeys(it).filter((k) => !inList.has(k) && (!status.has(k) || OPEN.includes(status.get(k))));
     it.ext_next = next.get(itemKey(it)) || [];
   }
+  return annotateMeasures(db, items);
+}
+
+// measures of a warning (A91) = the actions and ideas of its project that name it in `mitigates` – not the dropped ones, and not
+// a converted idea (the action it became carries the link on). [{ ref, kind, status }]; left out before migration 0016.
+export async function annotateMeasures(db, items) {
+  const warnings = items.filter((i) => i.kind === WARNING_KIND && i.mitigates !== undefined);
+  if (!warnings.length) return items;
+  const { results } = await db
+    .prepare(
+      `SELECT project_slug, kind, kind || seq AS ref, status, mitigates FROM items
+       WHERE mitigates IS NOT NULL AND converted_to IS NULL AND status != 'dropped' AND project_slug IN (SELECT value FROM json_each(?))
+       ORDER BY kind, seq`,
+    )
+    .bind(JSON.stringify([...new Set(warnings.map((i) => i.project_slug))]))
+    .all();
+  for (const w of warnings) {
+    w.measures = results
+      .filter((m) => m.project_slug === w.project_slug && refList(m.mitigates).includes(w.ref))
+      .map(({ ref, kind, status }) => ({ ref, kind, status }));
+  }
   return items;
+}
+
+// Where an open warning stands (A91): "open" = no measure yet, "idea" = only ideas, "measure" = an action is under way,
+// "check" = its measures are done – is it settled? null: closed, no warning, or not known. Same function in src/ui.html.
+export function warningState(it) {
+  if (it.kind !== WARNING_KIND || !isOpenItem(it) || !it.measures) return null;
+  if (!it.measures.length) return "open";
+  const live = it.measures.filter(isOpenItem);
+  return !live.length ? "check" : live.every((m) => m.kind === "I") ? "idea" : "measure";
 }
 
 function parseRef(ref) {
@@ -1313,6 +1354,10 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
   // … and labels (migration 0014, D48).
   const labels = normLabels(input.labels);
   if (labels) row.labels = labels;
+  // … and the warnings it is a measure against (migration 0016, A91); an accepted idea hands them on.
+  const mitigates = inherit?.mitigates && MEASURE_KINDS.includes(kind.code) ? inherit.mitigates : await normMitigates(db, input.mitigates, project.slug, kind.code);
+  if (mitigates) row.mitigates = mitigates;
+  if (input.resolution || input.result) throw new HttpError(400, "invalid_field", "resolution and result belong to closing a warning (PATCH)");
   // Where it was created (D35, migration 0011); a conversion keeps where the idea came from.
   const session = normSession(input.session);
   const firstSession = inherit?.first_session ?? session, lastSession = session ?? inherit?.last_session ?? null;
@@ -1367,7 +1412,7 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
       .bind(project.slug, actor, JSON.stringify({ title: row.title, owner: row.owner, status: row.status,
         ...(row.sized_by ? { effort: row.effort, benefit: row.benefit, sized_by: row.sized_by } : {}),
         ...(row.also_in ? { also_in: row.also_in } : {}), ...(row.labels ? { labels: row.labels } : {}),
-        ...(row.review_note ? { review_note: row.review_note } : {}),
+        ...(row.review_note ? { review_note: row.review_note } : {}), ...(row.mitigates ? { mitigates: row.mitigates } : {}),
         ...(session ? { session } : {}), ...clientNote(client) }), t, row.id),
   );
   stmts.push(touchProject(db, project.slug, t));
@@ -1377,7 +1422,7 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
 
 // expect (optional, e.g. from undo in the web app): { field: value } the item must still hold when the update is written;
 // compared in the UPDATE itself, so a change by someone else in between is not overwritten (409 conflict instead).
-const EXPECT_COLS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "labels", "effort", "benefit", "sized_by", "last_session", "review_note"];
+const EXPECT_COLS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "labels", "effort", "benefit", "sized_by", "last_session", "review_note", "mitigates", "resolution", "result"];
 const SESSION_COLS = ["first_session", "last_session"];
 function expectPredicate(input, item) {
   const e = input.expect;
@@ -1401,6 +1446,8 @@ export async function updateItem(db, project, item, input, actor, { client } = {
   // Sub-item texts in order when the request arrived: a retry may only re-apply the selectors if they still mean the same lines.
   const layout = (it) => JSON.stringify(parseChecks(it.body).map((c) => c.text));
   const firstLayout = ticking ? layout(item) : null;
+  // A resolution closes the warning (A91), so the status may be left out.
+  if (input.resolution && !("status" in input)) input = { ...input, status: "done" };
   // Ticking rewrites the body on the server; if it changed in between (another client), read again and retry.
   for (let attempt = 0; ; attempt++) {
     const t = now();
@@ -1464,6 +1511,11 @@ export async function updateItem(db, project, item, input, actor, { client } = {
       if (note !== had) changes.review_note = note;
       if (changes.status === "review") assertReview(item.kind, note, actor);
     }
+    if ("mitigates" in input) {
+      const mitigates = await normMitigates(db, input.mitigates, item.project_slug, item.kind, { known: item.mitigates, undo: input.undo });
+      if (mitigates !== (item.mitigates ?? null)) changes.mitigates = mitigates; // undefined before migration 0016
+    }
+    Object.assign(changes, resolutionChanges(item, input, changes));
     if ("body" in changes && !ticks) assertCheckLimit(item.kind, changes.body);
     const cols = Object.keys(changes);
     if (!cols.length) return item;
@@ -1525,6 +1577,57 @@ export async function updateItem(db, project, item, input, actor, { client } = {
   }
 }
 
+// How a warning ended (A91). Given only with the status "done"; reopened or dropped, it goes – and with an accepted one the date
+// to look again, which would read as overdue. "accepted" needs a reason. Returns the changes to make.
+function resolutionChanges(item, input, changes) {
+  const given = (c) => c in input && input[c] !== null && input[c] !== "";
+  if (item.kind !== WARNING_KIND) {
+    if (given("resolution") || given("result")) throw new HttpError(400, "invalid_field", "resolution and result are only for warnings (W)");
+    return {};
+  }
+  const out = {};
+  const had = { resolution: item.resolution ?? null, result: item.result ?? null }; // undefined before migration 0016
+  const closed = (changes.status ?? item.status) === "done";
+  const resolution = "resolution" in input ? normResolution(input.resolution) : closed ? had.resolution : null;
+  const result = "result" in input ? text(input.result, "result", RESULT_MAX) : closed ? had.result : null;
+  if ((resolution || given("result")) && !closed) throw new HttpError(400, "invalid_field", "resolution and result need status done (a closed warning)");
+  if (resolution === "accepted" && !result) throw new HttpError(400, "missing_field", "result (one sentence: why the risk is acceptable)");
+  if (resolution !== had.resolution) out.resolution = resolution;
+  if (result !== had.result) out.result = result;
+  if (!closed && had.resolution === "accepted" && item.due && !("due" in input)) out.due = null;
+  return out;
+}
+function normResolution(v) {
+  const s = String(v ?? "").trim().toLowerCase();
+  if (!s) return null;
+  if (!RESOLUTIONS.includes(s)) throw new HttpError(400, "invalid_field", `resolution (${RESOLUTIONS.join("|")})`);
+  return s;
+}
+// mitigates: "W1, W6" – warnings of the same project that exist (a typo would silently cover nothing). known: what the item
+// already names – that may stay, and an undo may bring anything back.
+async function normMitigates(db, v, ownSlug, kind, { known = null, undo = false } = {}) {
+  const list = (Array.isArray(v) ? v : String(v ?? "").split(/[\s,;]+/)).map((x) => String(x).trim()).filter(Boolean);
+  if (!list.length) return null;
+  if (!MEASURE_KINDS.includes(kind)) throw new HttpError(400, "invalid_field", `mitigates is only for ${MEASURE_KINDS.join(", ")}`);
+  const refs = [];
+  for (const raw of list) {
+    const { qualifier, ref } = splitRef(raw);
+    const m = ref.toUpperCase().match(REF_RE);
+    if (!m || m[1] !== WARNING_KIND) throw new HttpError(400, "invalid_field", `mitigates (${raw}: only warnings, e.g. "W1")`);
+    if (qualifier && (await projectSlugFor(db, qualifier, "mitigates")) !== ownSlug) {
+      throw new HttpError(400, "invalid_field", `mitigates (${raw}: only warnings of the same project)`);
+    }
+    if (!refs.includes(m[0])) refs.push(m[0]);
+  }
+  const fresh = undo ? [] : refs.filter((r) => !refList(known).includes(r));
+  if (fresh.length) {
+    const { results } = await db.prepare("SELECT kind || seq AS ref FROM items WHERE project_slug = ? AND kind = ?").bind(ownSlug, WARNING_KIND).all();
+    const missing = fresh.filter((r) => !results.some((x) => x.ref === r));
+    if (missing.length) throw new HttpError(400, "invalid_field", `mitigates (${missing.join(", ")} does not exist in this project)`);
+  }
+  return refs.join(",");
+}
+
 // The review note (A89): one short text, a sentence or two.
 const reviewNote = (v) => text(v, "review_note", REVIEW_NOTE_MAX);
 // Does the note still fit after a status change that sends none? In review it says how to check – that stays with the item when it
@@ -1578,11 +1681,13 @@ async function undoStamp(db, project, item, changes, actor) {
 
 // also_in needs migration 0010, the review status and its note 0015; without them, say so instead of failing with an internal error.
 const missingReview = (err) => /(no such column:?\s*(\w+\.)?|has no column named )review_note|CHECK constraint failed:\s*status/i.test(String(err?.message ?? err));
+const missingWarnings = (err) => /(no such column:?\s*(\w+\.)?|has no column named )(mitigates|resolution|result)\b/i.test(String(err?.message ?? err)); // 0016
 async function batchSharing(db, stmts) {
   try {
     return await db.batch(stmts);
   } catch (err) {
     if (missingReview(err)) throw new HttpError(503, "review_unavailable", "apply migration 0015 first (npm run db:migrate)");
+    if (missingWarnings(err)) throw new HttpError(503, "warnings_unavailable", "apply migration 0016 first (npm run db:migrate)");
     if (missingAlsoIn(err)) throw new HttpError(503, "also_in_unavailable", "apply migration 0010 first (npm run db:migrate)");
     throw err;
   }
@@ -1603,7 +1708,8 @@ async function deleteItem(db, project, item, actor) {
 // the item's latest one (nothing was restored or created under the reference since); refs are never reused, so the
 // reference is still free. Items that waited on it keep their waiting_on, so the links come back by themselves.
 const RESTORE_COLS = ["kind", "seq", "title", "short", "body", "owner", "status", "waiting_on", "source", "due", "converted_to",
-  "created_by", "created_at", "closed_at", "effort", "benefit", "sized_by", "also_in", "labels", "first_session", "last_session", "review_note"];
+  "created_by", "created_at", "closed_at", "effort", "benefit", "sized_by", "also_in", "labels", "first_session", "last_session", "review_note",
+  "mitigates", "resolution", "result"];
 export async function restoreItem(db, project, ref, actor) {
   const { qualifier, ref: plainRef } = splitRef(ref);
   if (qualifier && (await getProject(db, qualifier)).slug !== project.slug) {
@@ -1660,13 +1766,15 @@ export async function convertItem(db, project, item, input, actor, { client } = 
   const t = now();
   // The idea was last worked on where it was accepted (D35).
   const sessionSql = session && (await sessionColumns(db)) ? ", last_session = ?, first_session = COALESCE(first_session, ?)" : "";
+  // A warning turned into an action or decision has occurred (A91; the column exists since migration 0016).
+  const occurred = item.kind === WARNING_KIND && item.resolution !== undefined;
   await db.batch([
     db
       .prepare(
-        `UPDATE items SET status = 'done', converted_to = ?, closed_at = ?, updated_at = ?, updated_by = ?${sessionSql} WHERE id = ?`,
+        `UPDATE items SET status = 'done', converted_to = ?, closed_at = ?, updated_at = ?, updated_by = ?${occurred ? ", resolution = 'occurred'" : ""}${sessionSql} WHERE id = ?`,
       )
       .bind(target.ref, t, t, actor, ...(sessionSql ? [session, session] : []), item.id),
-    eventStmt(db, project.slug, item.ref, "converted", actor, { to: target.ref, ...(session ? { session } : {}), ...clientNote(client) }, t),
+    eventStmt(db, project.slug, item.ref, "converted", actor, { to: target.ref, ...(occurred ? { resolution: "occurred" } : {}), ...(session ? { session } : {}), ...clientNote(client) }, t),
   ]);
   return { from: await getItemByRef(db, project.slug, item.ref), to: target };
 }
@@ -1828,8 +1936,10 @@ export function buildFooter(
       label = k.footer_label || groupMark(k.name);
       weight = 10 + k.sort_order;
     }
-    if (!groups.has(key)) groups.set(key, { key, label, weight, items: [] });
-    groups.get(key).items.push(it);
+    if (!groups.has(key)) groups.set(key, { key, label, weight, items: [], covered: 0 });
+    // a warning someone is working on needs no line of its own (A91)
+    if (["measure", "idea"].includes(warningState(it))) groups.get(key).covered++;
+    else groups.get(key).items.push(it);
   }
   const ordered = [...groups.values()].sort((a, b) => a.weight - b.weight);
   // Round-robin so every group gets at least one visible entry before any gets a second.
@@ -1855,16 +1965,20 @@ export function buildFooter(
   const review = toReview ? (FOOTER_REVIEW[lang] || FOOTER_REVIEW.de)(toReview) : "";
   const parts = ordered
     .map((g, i) => {
-      if (!shown[i]) return null;
+      if (!shown[i] && !g.covered) return null;
       const entries = g.items.slice(0, shown[i]).map((it) => {
         const next = succ.get(itemKey(it)) || [];
         const waits = waitKeys(it).filter((k) => stillOpen(it, k) && !shownKeys.has(k));
-        const marks = [next.length ? `▶${next.map(lbl).join(",")}` : "", waits.length ? `⏸${waits.map(lbl).join(",")}` : ""].filter(Boolean);
+        // its measures are done: is it settled?
+        const settled = warningState(it) === "check" ? `✓${it.measures.map((m) => m.ref).join(",")}` : "";
+        const marks = [settled, next.length ? `▶${next.map(lbl).join(",")}` : "", waits.length ? `⏸${waits.map(lbl).join(",")}` : ""].filter(Boolean);
         const progress = checkProgress(it);
         return `${lbl(itemKey(it))}${marks.length ? " " + marks.join(" ") : ""} ${shortLabel(it)}${progress ? " " + progress : ""}`;
       });
       const hidden = g.items.length - shown[i];
-      return `${g.label} ${entries.join(" · ")}${hidden ? ` (+${hidden})` : ""}${review && g.key === "o:user" ? ` · ${review}` : ""}`;
+      const covered = g.covered ? (FOOTER_COVERED[lang] || FOOTER_COVERED.de)(g.covered) : "";
+      const rest = [hidden ? `+${hidden}` : "", covered && entries.length ? `+${covered}` : ""].filter(Boolean).join(", ");
+      return `${g.label} ${entries.join(" · ") || covered}${rest ? ` (${rest})` : ""}${review && g.key === "o:user" ? ` · ${review}` : ""}`;
     })
     .filter(Boolean);
   // Nothing else of the human's in the line: the counter gets their marker for itself.
@@ -2147,7 +2261,10 @@ export function itemsAsText(items, kinds, { withProject = false, lang = "de", vi
     if (it.also_in && (withProject || it.project_slug === viewSlug)) {
       parts.push(`⇄${refList(it.also_in).map((s) => codes?.get(s) || s).join(",")}`);
     }
-    if (it.status !== "open") parts.push(`[${T.statuses[it.status]}]`);
+    // 🛡 = measure (A91): on a warning its measures (✓ = done), on an action or idea the warnings it is against
+    if (warningState(it) && it.measures.length) parts.push(`🛡${it.measures.map((m) => (isOpenItem(m) ? "" : "✓") + m.ref).join(",")}`);
+    if (it.mitigates) parts.push(`🛡${it.mitigates}`);
+    if (it.status !== "open") parts.push(`[${T.resolutions[it.resolution] || T.statuses[it.status]}]`);
     // came back from the review: what is missing, so the AI sees it at the start of a session
     if (it.review_note && isOpenItem(it) && it.status !== "review") parts.push(`↩ ${clip(it.review_note, 100)}`);
     if (it.owner && (!k || it.owner !== k.default_owner)) parts.push(`@${T.owners[it.owner] || it.owner}`);

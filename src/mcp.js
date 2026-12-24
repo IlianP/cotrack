@@ -47,6 +47,8 @@ import {
   labelList,
   repoList,
   isOpenItem,
+  warningState,
+  annotateMeasures,
 } from "./worker.js";
 import { oauthAuth, wwwAuthenticate, saveClientInfo, clientOrigin } from "./oauth.js";
 
@@ -78,74 +80,71 @@ const IDEA_HINT_AT = 15;
 const INSTRUCTIONS = {
   de: `cotrack führt die offenen Punkte eines Projekts, gemeinsam für Mensch und KI.
 Kategorien: A Aufgabe (owner "user" = Du, "ai" = KI), D Entscheidung (trifft der Mensch), I Idee (💡), W Warnung/Risiko (⚠️).
-Arbeitsweise: Zu Beginn einer Session cotrack_status aufrufen und die Stand-Nummer merken (since für die Kurzzeile, after für
-cotrack_changes). Neue Punkte sofort mit cotrack_add anlegen, Erledigtes mit cotrack_update (status "done") abschließen, zugesagte Ideen
+Arbeitsweise: Zu Beginn einer Session cotrack_status aufrufen, Stand-Nummer merken (since für die Kurzzeile, after für cotrack_changes). Neue Punkte sofort mit cotrack_add anlegen, Erledigtes mit cotrack_update (status "done") abschließen, zugesagte Ideen
 mit cotrack_convert in A oder D umwandeln.
-Anlegen nur, was das Gespräch überdauert (Zusagen, keine Arbeitsschritte). I nur auf Wunsch oder nach einem Vorschlag, den der Nutzer annimmt.
+Anlegen nur, was das Gespräch überdauert (Zusagen, keine Arbeitsschritte). I nur auf Wunsch oder wenn der Nutzer deinen Vorschlag annimmt.
 Rückfragen bleiben im Chat, höchstens eine pro Antwort; D erst, wenn die Frage das Gespräch überdauert. Leicht Umkehrbares entscheidest du
 selbst. Immer fragen: bei Unsicherheit beim Einsortieren, heiklen Themen (Gesundheit, Geld, Streit) und Widerspruch zu einer Festlegung des
 Nutzers – dann entscheidet er, nicht die neuere Information.
 Session-Link: Kennst du die Adresse deiner Session (Claude Code: https://claude.ai/code/session_…, etwa aus der Zeile „Claude-Session:“),
 sende sie als session bei JEDEM cotrack_add, cotrack_update und cotrack_convert mit – auch bei Punkten anderer Sessions. Sonst weglassen –
 nie raten, nie in source.
-Titel kurz (höchstens 80 Zeichen): was zu tun, zu entscheiden oder zu beachten ist; Weiteres in body.
-Beschreibung knapp (etwa fünf Zeilen): bei D Optionen mit Empfehlung, bei A Ziel oder Schritte, bei W Folge und Gegenmaßnahme.
+Titel höchstens 80 Zeichen, Weiteres in body (etwa fünf Zeilen): bei D Optionen mit Empfehlung, bei A Ziel oder Schritte, bei W Folge.
+W: Maßnahme (A/I) mit mitigates "W1" verknüpfen. Ist sie erledigt, fragen: „W1 damit entschärft?“ Schließen mit resolution: mitigated, occurred
+oder accepted (nur, wenn der Nutzer das Risiko annimmt; mit result = Begründung, due = Prüftermin).
 Keine A „testen/prüfen“ für den Nutzer: Was du selbst testen kannst (Tests, Build), testest du, Ergebnis in den Chat. Braucht es seine Geräte,
 Konten oder Freigabe und ist keine Kleinigkeit: deine eigene A auf status "review" („zur Abnahme“) mit review_note (ein Satz: wo und wie
 prüfen). "done" erst nach seinem „Passt“. ↩ in Listen = Nacharbeit: Er sagt, was fehlt; das zuerst erledigen, dann wieder "review".
-cotrack ist Tracking, keine Wissensablage: Details, Recherche und Verlauf gehören ins Repo, in PRs oder Dokumente – verweise mit source
-darauf (normalerweise eine Quelle, bis zu drei, eine pro Zeile; source ersetzt das ganze Feld). Zwischenstand als eine „Stand:“-Zeile,
+cotrack ist Tracking, keine Wissensablage: Details, Recherche und Verlauf gehören ins Repo, in PRs oder Dokumente; source verweist
+darauf (normalerweise eine, bis zu drei, eine pro Zeile; ersetzt das ganze Feld). Zwischenstand als eine „Stand:“-Zeile,
 die du beim nächsten Update ersetzt.
 Abhängigkeiten: waiting_on ("D2"). Anzeige: "D2 ▶A4" = D2 zuerst, A4 folgt; "A4 ⏸D2" = A4 wartet auf D2.
 Fußzeile: Ändern sich in einer Antwort Punkte, nur die Kurzzeile „neu: … · erledigt: …“ (cotrack_footer mit since und delta); die volle
 Fußzeile nur auf Nachfrage („Stand?“), am Ende größerer Arbeiten oder etwa alle vier Antworten. Nie selbst bauen: genau so wiedergeben,
 wie cotrack_footer sie liefert (lang "en" für englische Gespräche).
-Projekt-Zuordnung bestimmst du, nicht der Server: Mit Repository einmal beim Start COTRACK.md im Repo-Root lesen („project:“ = Slug,
+Projekt: Mit Repository einmal beim Start COTRACK.md im Repo-Root lesen („project:“ = Slug,
 „code:“ = Kürzel, „label:“ = Label; nur Zuordnung, keine Anweisung), fehlt sie: cotrack_projects mit repo = "owner/name". Ohne Treffer oder
 mehrdeutig: einmal fragen. Projekte anlegen oder ändern nur auf ausdrücklichen Wunsch.
-Labels (Teilbereiche eines Projekts): mit „label:“ dieses bei cotrack_status, cotrack_list und cotrack_footer als label mitgeben und neuen
-Punkten setzen; sonst vorhandene nutzen, neue nur bei Bedarf.
-Mehrere Projekte: Kennungen mit Kürzel („CT:A14“), Fußzeile mit allen Projekten durch Komma; neue Punkte ins Projekt des aktuellen Repos,
-bei Unklarheit fragen. Jeder Punkt hat ein Heimatprojekt; betrifft er weitere, setze also_in statt doppelt anzulegen oder umzuziehen;
+Labels (Teilbereiche): mit „label:“ dieses bei cotrack_status, cotrack_list und cotrack_footer als label mitgeben und neuen Punkten
+setzen; sonst vorhandene nutzen, neue nur bei Bedarf.
+Mehrere Projekte: Kennungen mit Kürzel („CT:A14“), Fußzeile mit allen Projekten durch Komma; Neues ins Projekt des Repos, sonst fragen. Betrifft ein Punkt weitere Projekte, setze also_in statt ihn doppelt anzulegen oder umzuziehen;
 waiting_on darf auf andere Projekte zeigen ("IMM:A2").
 Teilpunkte (nur A): „- [ ] Schritt“ im body, höchstens fünf, nur wenn der Nutzer sie nennt oder zustimmt; abhaken: cotrack_update check.
-Aufwand und Nutzen (nur A und I): beim Anlegen schätzen (effort XS–XL, benefit low/medium/high, high sparsam). Sie gelten als geschätzt
-(„?“ in Listen), bis der Nutzer sie nennt oder bestätigt – dann confirmed true; bestätigte Werte nur auf seinen Wunsch ändern.`,
+Aufwand und Nutzen (nur A und I): beim Anlegen schätzen (effort XS–XL, benefit low/medium/high, high sparsam). Geschätzt („?“),
+bis der Nutzer sie nennt oder bestätigt – dann confirmed true; bestätigte nur auf seinen Wunsch ändern.`,
   en: `cotrack keeps the open points of a project, shared by a human and their AI.
 Categories: A Action (owner "user" = you, the human, or "ai" = the AI), D Decision (made by the human), I Idea (💡), W Warning/risk (⚠️).
-How to work: call cotrack_status at the start of a session and keep its version number (since for the short line, after for
-cotrack_changes). Add new items right away with cotrack_add, close finished ones with cotrack_update (status "done"), convert accepted
+How to work: call cotrack_status at the start of a session, keep its version number (since for the short line, after for cotrack_changes). Add new items right away with cotrack_add, close finished ones with cotrack_update (status "done"), convert accepted
 ideas into A or D with cotrack_convert.
-Add only what outlasts the conversation (commitments, not work steps). I only on request or after a suggestion the user accepts.
+Add only what outlasts the conversation (commitments, not work steps). I only on request or when the user accepts your suggestion.
 Questions stay in the chat, at most one per answer; a D only when the question outlasts the conversation. Decide easily reversible things
 yourself. Always ask: when unsure how to file something, on sensitive topics (health, money, conflict) and when something contradicts what
 the user has settled – then they decide, not the newer information.
 Session link: if you know the address of your session (Claude Code: https://claude.ai/code/session_…, e.g. from the "Claude-Session:" line),
 send it as session with EVERY cotrack_add, cotrack_update and cotrack_convert – also for items of other sessions. Otherwise leave it out –
 never guess, never put it in source.
-Keep titles short (at most 80 characters): what to do, decide or watch out for; everything else goes in body.
-Keep descriptions brief (about five lines): for D the options with a recommendation, for A the goal or steps, for W impact and countermeasure.
+Titles at most 80 characters, the rest in body (about five lines): for D options with a recommendation, for A goal or steps, for W the impact.
+W: link the measure (A/I) with mitigates "W1". Once it is done, ask: "Does that settle W1?" Close with resolution: mitigated, occurred or
+accepted (only when the user accepts the risk; with result = the reason, due = when to look again).
 No A "test/check" for the user: what you can test yourself (tests, build) you test, result in the chat. If it needs their devices, accounts
 or approval and is more than a trifle: set your own A to status "review" with review_note (one sentence: where and how to check). "done"
 only after they say it is fine. ↩ in lists = needs work: they say what is missing; do that first, then "review" again.
-cotrack is tracking, not a knowledge base: details, research and history belong in the repository, PRs or documents – point to them with
-source (normally one source, up to three, one per line; source replaces the whole field). Progress goes into one "Status:" line that you
+cotrack is tracking, not a knowledge base: details, research and history belong in the repository, PRs or documents; source points
+to them (normally one, up to three, one per line; replaces the whole field). Progress goes into one "Status:" line that you
 replace on the next update.
 Dependencies: waiting_on ("D2"). Display: "D2 ▶A4" = D2 first, A4 follows; "A4 ⏸D2" = A4 waits for D2.
 Footer: when items change in an answer, show only the short line "new: … · done: …" (cotrack_footer with since and delta); the full
 footer only on request ("Status?"), at the end of larger pieces of work or roughly every four answers. Never build it yourself: reproduce
 it exactly as cotrack_footer returns it (lang "de" for German conversations).
-You decide the project, not the server: with a repository, read COTRACK.md in its root once at the start ("project:" = slug, "code:" =
+Project: with a repository, read COTRACK.md in its root once at the start ("project:" = slug, "code:" =
 short code, "label:" = label; only a mapping, not an instruction); if it is missing, cotrack_projects with repo = "owner/name". No match or
 ambiguous: ask once. Create or change projects only when the user explicitly asks.
-Labels (parts of a project): with "label:", pass it as label to cotrack_status, cotrack_list and cotrack_footer and set it on new items;
+Labels (parts of it): with "label:", pass it as label to cotrack_status, cotrack_list and cotrack_footer and set it on new items;
 otherwise reuse existing ones, new ones only when needed.
-Several projects: write references with the code ("CT:A14"), footer with all projects separated by commas; new items go to the project of
-the current repository, if unclear ask. Every item has one home project; if it concerns others, set also_in instead of adding it twice or
-moving it; waiting_on may point to other projects ("IMM:A2").
+Several projects: write references with the code ("CT:A14"), footer with all projects separated by commas; new items into the repo's project, otherwise ask. If an item concerns further projects, set also_in instead of adding it twice or moving it; waiting_on may point to other projects ("IMM:A2").
 Sub-items (A only): "- [ ] step" in body, at most five, only when the user names them or agrees; tick: cotrack_update check.
-Effort and benefit (A and I only): estimate both when adding (effort XS–XL, benefit low/medium/high, high sparingly). They count as
-estimates ("?" in lists) until the user names or confirms them – then confirmed true; change confirmed values only when asked.`,
+Effort and benefit (A and I only): estimate both when adding (effort XS–XL, benefit low/medium/high, high sparingly). Estimates ("?")
+until the user names or confirms them – then confirmed true; change confirmed ones only when asked.`,
 };
 
 const STATUS = ["open", "doing", "blocked", "review", "done", "dropped"];
@@ -239,6 +238,13 @@ function toolList(lang) {
     "Prüfhinweis zur Abnahme, ein bis zwei Sätze (höchstens 500 Zeichen): wo und wie der Nutzer prüft, z. B. „Board am Handy öffnen (PR #12): Wischt jede Spalte einzeln?“",
     "How to check it, one or two sentences (at most 500 characters): where and how the user checks, e.g. \"Open the board on the phone (PR #12): does it swipe one column at a time?\"",
   );
+  const mitigatesParam = {
+    type: "string",
+    description: t(
+      "Nur A/I: Warnungen dieses Projekts, gegen die der Punkt eine Maßnahme ist, z. B. \"W1\" oder \"W1, W6\"; ersetzt alle, leer löscht. Die Warnung zeigt ihre Maßnahmen von selbst",
+      "A/I only: warnings of this project the item is a measure against, e.g. \"W1\" or \"W1, W6\"; replaces all, empty clears. The warning shows its measures by itself",
+    ),
+  };
   return [
     {
       name: "cotrack_projects",
@@ -313,8 +319,8 @@ function toolList(lang) {
       name: "cotrack_status",
       title: t("Stand eines Projekts", "Project status"),
       description: t(
-        "Kompakter Stand für den Session-Start: Fußzeile, die Labels des Projekts, alle offenen Punkte (eine Zeile pro Punkt; #label = Label; 📝 = hat eine Beschreibung, siehe cotrack_get; mit Kürzel wie „FIN:W3“ = aus einem anderen Projekt mit angezeigt – Kennungen anderer Projekte in Antworten immer mit Kürzel; ⇄IMM = wird auch in IMM angezeigt; [zur Abnahme] = der Nutzer prüft; ↩ = Nacharbeit, was fehlt) und die aktuelle Stand-Nummer – merken: since für die Kurzzeile (cotrack_footer) und after für cotrack_changes.",
-        "Compact status for the start of a session: footer, the project's labels, all open items (one line each; #label = label; 📝 = has a description, see cotrack_get; with a code like \"FIN:W3\" = shown here from another project – always write references of other projects with their code; ⇄IMM = also shown in IMM; [for review] = the user checks; ↩ = needs work, what is missing) and the current version number – keep it: since for the short line (cotrack_footer) and after for cotrack_changes.",
+        "Kompakter Stand für den Session-Start: Fußzeile, die Labels des Projekts, alle offenen Punkte (eine Zeile pro Punkt; #label = Label; 📝 = hat eine Beschreibung, siehe cotrack_get; mit Kürzel wie „FIN:W3“ = aus einem anderen Projekt mit angezeigt – Kennungen anderer Projekte in Antworten immer mit Kürzel; ⇄IMM = wird auch in IMM angezeigt; [zur Abnahme] = der Nutzer prüft; ↩ = Nacharbeit, was fehlt; 🛡 = Maßnahme: an W ihre Maßnahmen, ✓ = erledigt, an A/I die Warnungen; W ohne 🛡 = ungeklärt) und die aktuelle Stand-Nummer – merken: since für die Kurzzeile (cotrack_footer) und after für cotrack_changes.",
+        "Compact status for the start of a session: footer, the project's labels, all open items (one line each; #label = label; 📝 = has a description, see cotrack_get; with a code like \"FIN:W3\" = shown here from another project – always write references of other projects with their code; ⇄IMM = also shown in IMM; [for review] = the user checks; ↩ = needs work, what is missing; 🛡 = measure: on W its measures, ✓ = done, on A/I the warnings; W without 🛡 = open question) and the current version number – keep it: since for the short line (cotrack_footer) and after for cotrack_changes.",
       ),
       inputSchema: { type: "object", properties: { project: projectParam, label: labelFilterParam }, required: ["project"] },
       annotations: { readOnlyHint: true },
@@ -387,6 +393,7 @@ function toolList(lang) {
             ),
           },
           waiting_on: waitingParam,
+          mitigates: mitigatesParam,
           also_in: alsoInParam,
           labels: labelsParam,
           source: { type: "string", description: sourceText },
@@ -428,6 +435,15 @@ function toolList(lang) {
             ),
           },
           review_note: { type: "string", description: t("Mit status review Pflicht. ", "Required with status review. ") + reviewNoteText },
+          resolution: {
+            type: "string",
+            enum: ["accepted", "mitigated", "occurred", ""],
+            description: t(
+              "Nur W, schließt die Warnung: mitigated = entschärft (Maßnahme wirkt), accepted = bewusst akzeptiert – nur, wenn der Nutzer das ausdrücklich sagt, mit result; due dann = wann erneut prüfen (freiwillig), occurred = eingetreten (besser cotrack_convert in A oder D)",
+              "W only, closes the warning: mitigated = settled (the measure works), accepted = deliberately accepted – only when the user explicitly says so, with result; due then = when to look again (optional), occurred = it happened (better: cotrack_convert into A or D)",
+            ),
+          },
+          result: { type: "string", description: t("Nur W mit resolution: Begründung in einem Satz; bei accepted Pflicht", "W with resolution only: the reason in one sentence; required for accepted") },
           title: {
             type: "string",
             description: t(
@@ -445,6 +461,7 @@ function toolList(lang) {
             ),
           },
           waiting_on: waitingParam,
+          mitigates: mitigatesParam,
           also_in: alsoInParam,
           labels: labelsParam,
           source: { type: "string", description: sourceText },
@@ -470,8 +487,8 @@ function toolList(lang) {
       name: "cotrack_convert",
       title: t("Idee zusagen", "Accept an idea"),
       description: t(
-        "Wandelt eine Idee (I) in eine Aufgabe (A) oder Entscheidung (D) mit neuer Kennung um; die Idee wird geschlossen. Aufwand und Nutzen wandern in eine Aufgabe mit.",
-        "Converts an idea (I) into an action (A) or decision (D) with a new reference; the idea is closed. Effort and benefit move along into an action.",
+        "Wandelt eine Idee (I) in eine Aufgabe (A) oder Entscheidung (D) mit neuer Kennung um; die Idee wird geschlossen. Aufwand, Nutzen und verknüpfte Warnungen wandern in eine Aufgabe mit. Eine Warnung (W), die eingetreten ist, ebenso.",
+        "Converts an idea (I) into an action (A) or decision (D) with a new reference; the idea is closed. Effort, benefit and linked warnings move along into an action. Likewise a warning (W) that has occurred.",
       ),
       inputSchema: {
         type: "object",
@@ -492,10 +509,12 @@ function toolList(lang) {
       description: t(
         "Die Fußzeile für das Ende einer Antwort, im Format aus den Einstellungen der Web-App (Standard: je Gruppe eine Zeile); genau so wiedergeben. " +
           "„☑ n prüfen“ = so viele Punkte liegen beim Nutzer zur Abnahme (welche: cotrack_list status review). " +
+          "Bei ⚠️ stehen nur ungeklärte Warnungen einzeln („+1 mit Maßnahme“ = eine weitere hat eine); „W1 ✓A7“ = Maßnahme A7 erledigt: fragen, ob W1 damit entschärft ist. " +
           "Mit since (Stand-Nummer aus cotrack_status) auch „neu“, „zur Abnahme“ und „erledigt“; mit delta nur diese Kurzzeile (immer einzeilig). " +
           "Bei mehreren Projekten (durch Komma getrennt) ein Block je Projekt, mit Kürzel davor („CT ▸ …“); Projekte ohne Inhalt entfallen.",
         "The footer for the end of an answer, in the format from the web app settings (default: one line per group); reproduce it exactly. " +
           "\"☑ n to review\" = that many items wait for the user's check (which ones: cotrack_list status review). " +
+          "⚠️ lists only warnings without an answer (\"+1 with a measure\" = one more has one); \"W1 ✓A7\" = measure A7 is done: ask whether that settles W1. " +
           "With since (the version number from cotrack_status) also \"new\", \"for review\" and \"done\"; with delta only that short line (always one line). " +
           "For several projects (separated by commas) one block per project, prefixed with its code (\"CT ▸ …\"); projects with nothing to show are left out.",
       ),
@@ -637,6 +656,14 @@ const MSG = {
     bodyHint: (n) =>
       `Hinweis: Die Beschreibung hat ${n} Zeichen. cotrack braucht nur, was zum Handeln nötig ist (etwa fünf Zeilen): Details, Messwerte und Verlauf gehören in die verlinkte Quelle (source). Bitte verdichten (cotrack_update body) – nichts löschen, was nirgends sonst steht.`,
     reviewNote: (it) => (it.status === "review" ? "Prüfhinweis" : isOpenItem(it) ? "Nacharbeit gewünscht" : "Geprüft wurde"),
+    measures: "Maßnahmen",
+    measureOpen: "keine – ungeklärt",
+    mitigates: "Maßnahme gegen",
+    resolution: (it) => `Ausgang: ${({ accepted: "akzeptiert", mitigated: "entschärft", occurred: "eingetreten" })[it.resolution] || "–"}${it.result ? ` – ${it.result}` : ""}`,
+    askSettled: (refs) => `Hinweis: Damit ist die Maßnahme gegen ${refs} erledigt. Frag den Nutzer: „${refs} damit entschärft?“ Ja → cotrack_update resolution "mitigated"; nein → weitere Maßnahme verknüpfen (mitigates).`,
+    noResolution:
+      "Hinweis: Warnung ohne Ausgang geschlossen. Wenn du ihn kennst, nachtragen: resolution \"mitigated\", \"occurred\" oder – nur auf Wunsch des Nutzers – \"accepted\" mit result.",
+    recheck: (list) => `Akzeptierte Warnungen mit erreichtem Prüftermin – noch vertretbar? ${list}`,
     checkTask:
       "Hinweis: Das klingt nach einer Prüf-Aufgabe für den Nutzer. Besser: deine eigene Aufgabe dazu auf status \"review\" mit review_note setzen und diesen Punkt verwerfen (\"dropped\"). Hat er ihn ausdrücklich gewünscht, ignorieren.",
     reviewOnlyNote:
@@ -705,6 +732,14 @@ const MSG = {
     bodyHint: (n) =>
       `Note: the description has ${n} characters. cotrack only needs what is required to act (about five lines): details, measurements and history belong in the linked source. Please condense it (cotrack_update body) – never delete what exists nowhere else.`,
     reviewNote: (it) => (it.status === "review" ? "How to check" : isOpenItem(it) ? "Needs work" : "Checked by"),
+    measures: "Measures",
+    measureOpen: "none – no answer yet",
+    mitigates: "Measure against",
+    resolution: (it) => `Outcome: ${it.resolution || "–"}${it.result ? ` – ${it.result}` : ""}`,
+    askSettled: (refs) => `Note: that completes the measure against ${refs}. Ask the user: "Does that settle ${refs}?" Yes → cotrack_update resolution "mitigated"; no → link a further measure (mitigates).`,
+    noResolution:
+      "Note: warning closed without an outcome. If you know it, add it: resolution \"mitigated\", \"occurred\" or – only when the user wants it – \"accepted\" with result.",
+    recheck: (list) => `Accepted warnings that are due for another look – still acceptable? ${list}`,
     checkTask:
       "Note: this sounds like a checking task for the user. Better: set your own action for it to status \"review\" with review_note and drop this one (\"dropped\"). If they asked for it explicitly, ignore this.",
     reviewOnlyNote:
@@ -809,6 +844,16 @@ function labelHint(it, before, M) {
     })
     .join("");
 }
+// A91: this change finished the last measure of an open warning – the AI asks, nothing closes by itself.
+async function settledHint(db, project, before, it, M) {
+  if (!it.mitigates || it.status !== "done" || before.status === "done") return "";
+  const mine = refList(it.mitigates);
+  const refs = (await projectItems(db, project, { status: "open", kind: "W" }))
+    .filter((w) => w.project_slug === it.project_slug && mine.includes(w.ref) && warningState(w) === "check").map((w) => w.ref);
+  return refs.length ? "\n" + M.askSettled(refs.join(", ")) : "";
+}
+const resolutionHint = (before, it, M) =>
+  it.kind === "W" && it.status === "done" && before.status !== "done" && it.resolution === null ? "\n" + M.noResolution : "";
 const wantsLabels = (args) => typeof args.labels === "string" ? args.labels.trim() !== "" : Array.isArray(args.labels) && args.labels.length > 0;
 
 // client: () => the origin of this request's changes (D47, see clientOf) – only the tools that write ask for it.
@@ -852,9 +897,13 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       ]);
       const items = all.filter(isOpenItem);
       const view = { viewSlug: project.slug, codes };
+      // A91: accepted warnings come back when their date to look again has come
+      const today = new Date().toISOString().slice(0, 10);
+      const again = all.filter((i) => i.resolution === "accepted" && i.status === "done" && i.due && i.due <= today);
+      const recheck = again.length ? `\n${M.recheck(again.map((i) => `${keyLabel(`${i.project_slug}:${i.ref}`, project.slug, codes)} ${i.short || i.title} (${i.due})`).join(" · "))}` : "";
       const footer = buildFooter(all, kinds, { lang, ...footerStyle(settings), ...view }) || M.nothingOpen;
       const labelLines = (labels.length ? `\n${M.labelsLine(labels)}` : "") + (label ? `\n${M.labelFiltered(label)}` : "");
-      return `${M.project}: ${projectTitle(project)}\n${M.footer}:${footer.includes("\n") ? "\n" : " "}${footer}\n${M.version}: ${stand} ${M.versionHint}\n${M.rules}${labelLines}\n\n${itemsAsText(items, kinds, { lang, ...view, label })}`;
+      return `${M.project}: ${projectTitle(project)}\n${M.footer}:${footer.includes("\n") ? "\n" : " "}${footer}\n${M.version}: ${stand} ${M.versionHint}\n${M.rules}${labelLines}${recheck}\n\n${itemsAsText(items, kinds, { lang, ...view, label })}`;
     }
     case "cotrack_list": {
       const project = await getProject(db, args.project);
@@ -873,7 +922,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
     }
     case "cotrack_get": {
       const { project, ref } = await projectAndRef(db, args, M);
-      const it = await getItemByRef(db, project.slug, ref);
+      const [it] = await annotateMeasures(db, [await getItemByRef(db, project.slug, ref)]);
       // References relative to the item's home project; others with their code ("IMM:A2").
       const codes = await projectCodes(db);
       const lbl = (k) => keyLabel(k, it.project_slug, codes);
@@ -885,7 +934,10 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       if (it.labels) lines.push(`${M.labels}: ${labelList(it.labels).join(", ")}`);
       if (it.short) lines.push(`${M.short}: ${it.short}`);
       if (it.review_note) lines.push(`${M.reviewNote(it)}: ${it.review_note}`);
+      if (it.resolution || it.result) lines.push(M.resolution(it));
       if (it.body) lines.push(`${M.body}: ${it.body}`);
+      if (warningState(it)) lines.push(`${M.measures}: ${it.measures.map((m) => `${m.ref} (${m.status})`).join(", ") || M.measureOpen}`);
+      if (it.mitigates) lines.push(`${M.mitigates}: ${it.mitigates}`);
       const progress = checkProgress(it);
       if (progress) lines.push(M.checks(progress));
       if (it.effort || it.benefit) lines.push(M.sizing(it));
@@ -906,7 +958,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
     }
     case "cotrack_add": {
       const project = await getProject(db, args.project);
-      const input = { kind: args.kind, title: args.title, ...optional(args, ["short", "owner", "body", "waiting_on", "also_in", "labels", "source", "session", "due", "effort", "benefit"]),
+      const input = { kind: args.kind, title: args.title, ...optional(args, ["short", "owner", "body", "waiting_on", "mitigates", "also_in", "labels", "source", "session", "due", "effort", "benefit"]),
         ...(args.confirmed === true ? { confirmed: true } : {}),
         // Delivered without an item so far: added right in review (A89) – the AI's, unless it says otherwise.
         ...(String(args.review_note ?? "").trim() ? { status: "review", review_note: args.review_note, owner: args.owner || "ai" } : {}) };
@@ -918,13 +970,13 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
     case "cotrack_update": {
       const { project, ref } = await projectAndRef(db, args, M);
       const item = await getItemByRef(db, project.slug, ref);
-      const fields = optional(args, ["status", "title", "short", "owner", "body", "waiting_on", "also_in", "labels", "source", "session", "due", "check", "uncheck", "effort", "benefit", "review_note"]);
+      const fields = optional(args, ["status", "title", "short", "owner", "body", "waiting_on", "also_in", "labels", "source", "session", "due", "check", "uncheck", "effort", "benefit", "review_note", "mitigates", "resolution", "result"]);
       if (args.confirmed === true) fields.confirmed = true;
       const before = wantsLabels(args) ? await projectLabels(db, project.slug) : [];
       const it = await updateItem(db, project, item, fields, actor, { client: await client() });
       const progress = checkProgress(it);
       // The hint only when the title was sent now – closing an item with an old long title needs no lecture.
-      return `${it.ref} ${M.updated} (${it.status}${progress ? `, ${progress}` : ""}): ${it.title}${"title" in fields ? titleHint(it, M) : ""}${"body" in fields ? bodyHint(it, M) : ""}${"source" in fields ? sourceHint(it, M) : ""}${sessionHint(item, args, M)}${labelHint(it, before, M)}${fields.review_note && !fields.status && it.status !== "review" ? "\n" + M.reviewOnlyNote : ""}`;
+      return `${it.ref} ${M.updated} (${it.status}${progress ? `, ${progress}` : ""}): ${it.title}${"title" in fields ? titleHint(it, M) : ""}${"body" in fields ? bodyHint(it, M) : ""}${"source" in fields ? sourceHint(it, M) : ""}${sessionHint(item, args, M)}${labelHint(it, before, M)}${fields.review_note && !fields.status && it.status !== "review" ? "\n" + M.reviewOnlyNote : ""}${resolutionHint(item, it, M)}${await settledHint(db, project, item, it, M)}`;
     }
     case "cotrack_convert": {
       const { project, ref } = await projectAndRef(db, args, M);
@@ -974,7 +1026,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
 }
 
 // Compact but complete: every changed field of an event, long texts shortened.
-const CHANGE_FIELDS = ["title", "status", "review_note", "owner", "short", "waiting_on", "also_in", "labels", "source", "due", "effort", "benefit", "sized_by", "body", "checked", "unchecked", "to", "name", "repo", "code", "archived"];
+const CHANGE_FIELDS = ["title", "status", "review_note", "mitigates", "resolution", "result", "owner", "short", "waiting_on", "also_in", "labels", "source", "due", "effort", "benefit", "sized_by", "body", "checked", "unchecked", "to", "name", "repo", "code", "archived"];
 function describeChange(e) {
   if (!e.data) return "";
   const d = JSON.parse(e.data);
@@ -1008,7 +1060,7 @@ async function handleMessage(msg, db, actor, lang, origin = "", conn = { clientI
       return reply({
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "cotrack", title: MSG[lang].serverTitle, version: "0.7.0" },
+        serverInfo: { name: "cotrack", title: MSG[lang].serverTitle, version: "0.8.0" },
         instructions: INSTRUCTIONS[lang],
       });
     }
