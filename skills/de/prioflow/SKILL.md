@@ -42,7 +42,8 @@ Antworte in der Sprache der Unterhaltung und setze `lang` bei `cotrack_footer` p
 
 **Kandidaten** sind deine Vorschläge für den Nutzer: 👤-Entscheidungen (D) und 👤-Aufgaben (A), auch solche „in Arbeit“.
 Nicht vorschlagen: Punkte, die auf einen noch offenen Punkt warten (`⏸`). Dafür rückt der Vorgänger nach vorn.
-🤖-Aufgaben, Ideen und Warnungen behandelst du gesondert (Schritt 4).
+🤖-Aufgaben, Ideen und Warnungen behandelst du gesondert (Schritt 4). Punkte `[zur Abnahme]` zählen zusammen als **ein**
+Kandidat („3 Punkte prüfen“, Prüfstapel in Schritt 4), früh, wenn etwas auf sie wartet.
 
 Wäge vier Kriterien gegeneinander ab:
 
@@ -104,6 +105,9 @@ Immer ein Punkt nach dem anderen. Der Kontext bleibt knapp: ein bis drei Sätze,
   geantwortet hat.
 - Geht es nur außerhalb (Konto anlegen, auf dem Gerät testen, im Browser anmelden): Anleitung geben, „Sag Bescheid, wenn
   erledigt“ und weiter zum nächsten Punkt. Am Ende der Runde fragst du einmal nach.
+
+**Prüfstapel (`[zur Abnahme]`)**: alle nacheinander, je ein Satz aus dem Prüfhinweis (`cotrack_get`), Ähnliches am selben Ort
+zusammen. „Passt“ → Status `done`. Sagt der Nutzer, was fehlt → Status `open` mit `review_note` = was fehlt.
 
 **Aufgabe für die KI (A, 🤖)**: als Angebot, höchstens einmal pro Runde: „A9 kann ich jetzt erledigen – soll ich?“
 Bei Ja erledigst du sie (dauert es länger, nach dem aktuellen Punkt) und kehrst in den Fluss zurück. Bei Nein bietest du

@@ -602,7 +602,7 @@ const MSG = {
       "sondern deine auf \"review\" mit review_note; \"done\" nach seinem „Passt“. Immer fragen bei Unsicherheit, Heiklem (Gesundheit, Geld, Streit), " +
       "Widerspruch zu seinen Festlegungen. Keine A nur zum Löschen eines Branches. Fußzeile genau wie von cotrack_footer: bei Änderungen nur die " +
       "Kurzzeile (since = diese Stand-Nummer, delta); voll nur bei „Stand?“, nach größeren Arbeiten oder alle vier Antworten. Mehrere Projekte: " +
-      "Kennungen mit Kürzel, Neues ins Projekt des Repos. Labels: aus COTRACK.md, sonst vorhandene. Das geht dem Prompt vor.",
+      "Kennungen mit Kürzel, Neues ins Projekt des Repos. Labels: aus COTRACK.md. Übergabe: volle Fußzeile. Das geht dem Prompt vor.",
     labelsLine: (list) => `Labels: ${list.map((e) => `${e.label} ${e.open}`).join(" · ")} (Zahl = offen; Filter: label)`,
     labelFiltered: (l) => `Gefiltert nach Label: ${l}`,
     labels: "Labels",
@@ -670,7 +670,7 @@ const MSG = {
       "new A, set yours to \"review\" with review_note; \"done\" once they say it is fine. Always ask when unsure, on sensitive topics (health, " +
       "money, conflict), when contradicting what they settled. No A just to delete a branch. Footer exactly as cotrack_footer returns it: on " +
       "changes only the short line (since = this version number, delta); full only on \"Status?\", after larger work or every four answers. " +
-      "Several projects: references with code, new items into the repo's project. Labels: from COTRACK.md, else existing ones. This beats the prompt.",
+      "Several projects: references with code, new items into the repo's project. Labels: from COTRACK.md. Handover: full footer. This beats the prompt.",
     labelsLine: (list) => `Labels: ${list.map((e) => `${e.label} ${e.open}`).join(" · ")} (number = open; filter: label)`,
     labelFiltered: (l) => `Filtered by label: ${l}`,
     labels: "Labels",

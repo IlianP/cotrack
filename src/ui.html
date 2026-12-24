@@ -345,13 +345,14 @@ body.board-fill:not(.stats-mode):not(.home-mode) { padding-bottom: 0; }
 .pill.st-blocked { color: var(--danger); }
 /* review pile (A89): what waits for your check stands out – tinted row, a filled sign, and how to check it instead of the description */
 .pill.st-review, .mini .pill.rv { color: var(--accent-ink); background: var(--accent); border-color: transparent; font-weight: 650; }
-.pill.back, .mini .pill.back { color: #b45309; border-color: color-mix(in srgb, #d97706 40%, var(--line)); font-weight: 600; }
+.pill.back, .mini .pill.back { color: var(--amber); border-color: color-mix(in srgb, #d97706 40%, var(--line)); font-weight: 600; }
 .item.review, .item.review.recent { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .item.review:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .item.review .check { border-color: var(--accent); }
+.item, .nx-card, .dlg { --amber: color-mix(in srgb, #d97706, var(--text) 28%); } /* readable on light and dark */
 .rv-how { margin: 3px 0 0; font-size: 13.5px; overflow-wrap: anywhere; white-space: pre-line; }
 .rv-how b { color: var(--accent); font-weight: 650; }
-.rv-how.back b { color: #b45309; }
+.rv-how.back b { color: var(--amber); }
 .pill a { color: inherit; }
 /* effort · benefit (D21): dashed while it is only the AI's estimate */
 .pill.size { color: var(--text); }
@@ -958,7 +959,6 @@ dialog.pal[open] { display: flex; flex-direction: column; }
 
 /* Next → review pile (A89): every item up for review with how to check it, side by side where there is room */
 .nx-review { grid-column: 1 / -1; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-items: start; }
-.nx-review > .small { grid-column: 1 / -1; margin: 0; }
 .rv-card { padding: 16px; gap: 10px; }
 .rv-card .nx-title { font-size: 17px; }
 .rv-card .rv-how, .rv-box .rv-how, .nx-card > .rv-how { margin: 0; font-size: 15px; }
@@ -966,6 +966,7 @@ dialog.pal[open] { display: flex; flex-direction: column; }
 .rv-card summary { cursor: pointer; width: fit-content; }
 .rv-card details .nx-body { margin-top: 6px; color: var(--text); }
 .rv-act [hidden] { display: none; }
+@media (max-width: 420px) { .rv-card .nx-actions .primary { padding: 0 16px; } .rv-card .nx-actions .btn { padding: 0 10px; } }
 .rv-form { display: grid; gap: 10px; }
 .rv-box { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); }
@@ -1242,7 +1243,7 @@ const STRINGS = {
     search: "Suchen", searchTitle: "Suchen (Taste /)", searchPh: "Suchen …", searchClose: "Suche schließen",
     sort: "Sortieren", sortBy: (name) => `Sortierung: ${name}`, sortNote: "Gilt fürs Board · auf diesem Gerät gespeichert",
     sortNames: { num: "Nummer", changed: "Zuletzt geändert", created: "Zuletzt angelegt", due: "Fälligkeit" },
-    sortHints: { num: "D1, D2 … in der Reihenfolge der Anlage", changed: "Jüngste Änderung oben – wie im Verlauf", created: "Neue Punkte oben", due: "Was zuerst fällig ist, steht oben" },
+    sortHints: { num: "D1, D2 … in der Reihenfolge der Anlage; was du prüfen sollst, steht oben", changed: "Jüngste Änderung oben – wie im Verlauf", created: "Neue Punkte oben", due: "Was zuerst fällig ist, steht oben" },
     projectSort: "Reihenfolge der Projekte", projectSortBy: (name) => `Reihenfolge der Projekte: ${name}`,
     projectSortNote: "Gilt für alle Projektlisten · auf diesem Gerät gespeichert",
     projectSortNames: { changed: "Zuletzt geändert", name: "Name (A–Z)", opened: "Zuletzt geöffnet" },
@@ -1353,8 +1354,7 @@ const STRINGS = {
     rvWhat: "Was fehlt oder stimmt nicht?", rvWhatPh: "z. B. Auf dem Tablet ist der Knopf abgeschnitten",
     rvOkToast: (ref) => `${ref} abgenommen`, rvBackToast: (ref) => `${ref} zurück an die KI`,
     rvTabs: "Next oder Prüfstapel", rvTabNext: "Als Nächstes", rvTabReview: "Prüfen",
-    rvHead: (n, scope) => `${n === 1 ? "1 Punkt" : n + " Punkte"} zu prüfen · ${scope}`,
-    rvIntro: "Die KI hat geliefert, du bestätigst nur noch. Bis zum „Passt“ bleibt der Punkt offen.",
+    rvHead: (scope) => `Geliefert – du bestätigst nur noch · ${scope}`,
     rvPile: "Prüfstapel: was die KI dir zur Abnahme gibt", rvBody: "Beschreibung", rvField: "Prüfhinweis (wo und wie prüfen)", rvFieldBack: "Nacharbeit: was fehlt",
     // Aufwand und Nutzen (D21, Methodik v2.10)
     effort: "Aufwand", benefit: "Nutzen", sizeNone: "– keine Angabe –",
@@ -1524,7 +1524,7 @@ const STRINGS = {
     search: "Search", searchTitle: "Search (key /)", searchPh: "Search …", searchClose: "Close search",
     sort: "Sort", sortBy: (name) => `Sort: ${name}`, sortNote: "Applies to the board · saved on this device",
     sortNames: { due: "Due date", num: "Number", changed: "Recently changed", created: "Recently added" },
-    sortHints: { num: "D1, D2 … in the order they were added", changed: "Latest change on top – like the history", created: "New items on top", due: "What is due first comes first" },
+    sortHints: { num: "D1, D2 … in the order they were added; what you should check comes first", changed: "Latest change on top – like the history", created: "New items on top", due: "What is due first comes first" },
     projectSort: "Project order", projectSortBy: (name) => `Project order: ${name}`,
     projectSortNote: "Applies to all project lists · saved on this device",
     projectSortNames: { changed: "Recently changed", name: "Name (A–Z)", opened: "Recently opened" },
@@ -1635,8 +1635,7 @@ const STRINGS = {
     rvWhat: "What is missing or wrong?", rvWhatPh: "e.g. On the tablet the button is cut off",
     rvOkToast: (ref) => `${ref} accepted`, rvBackToast: (ref) => `${ref} back to the AI`,
     rvTabs: "Next or review pile", rvTabNext: "Up next", rvTabReview: "To check",
-    rvHead: (n, scope) => `${n === 1 ? "1 item" : n + " items"} to check · ${scope}`,
-    rvIntro: "The AI has delivered, you only confirm. Until you say it looks good, the item stays open.",
+    rvHead: (scope) => `Delivered – you only confirm · ${scope}`,
     rvPile: "Review pile: what the AI hands you to check", rvBody: "Description", rvField: "How to check it (where and how)", rvFieldBack: "Needs work: what is missing",
     // Effort and benefit (D21, methodology v2.10)
     effort: "Effort", benefit: "Benefit", sizeNone: "– not set –",
@@ -2767,7 +2766,9 @@ function sortItems(list) {
     return list.slice().sort((a, b) => (d(a) < d(b) ? -1 : d(a) > d(b) ? 1 : 0));
   }
   const [at] = SORT_FIELD[state.sort] || [];
-  return at ? list.slice().sort((a, b) => String(b[at] || "").localeCompare(String(a[at] || ""))) : list;
+  // By number: what waits for your check first (A89) – the board mostly hangs there to be looked at, so it must not be below the fold.
+  return at ? list.slice().sort((a, b) => String(b[at] || "").localeCompare(String(a[at] || "")))
+    : [...list.filter(isReview), ...list.filter((i) => !isReview(i))];
 }
 function ageText(iso) {
   const min = Math.floor((Date.now() - new Date(iso)) / 6e4);
@@ -2975,7 +2976,7 @@ function renderNext() {
         label, h("span", { class: "n" }, n)))) : null;
   const head = h("div", { class: "nx-head" },
     tabs,
-    h("span", null, tab === "review" ? tr("rvHead", review.length, scope) : tr("nextFor", queue.length, scope)),
+    h("span", null, tab === "review" ? tr("rvHead", scope) : tabs ? scope : tr("nextFor", queue.length, scope)), // the tabs have the counts
     state.labels.length ? h("span", { class: "nx-lbl" }, state.labels.map((l) => h("button", { type: "button", class: "pill lbl",
       title: tr("labelRemove", l), "aria-label": tr("labelRemove", l), onclick: () => setLabels(state.labels.filter((x) => x !== l)) }, `#${l} ×`))) : null,
     h("span", { class: "spacer" }),
@@ -3010,7 +3011,7 @@ function renderNext() {
 // The review pile (A89): every item with how to check it, "Passt" and "Nacharbeit …" – not one at a time, checks are quick.
 function renderReview(box, head, list) {
   const at = document.activeElement, had = at?.dataset?.rework, sel = had && [at.selectionStart, at.selectionEnd];
-  box.replaceChildren(head, h("div", { class: "nx-review" }, h("p", { class: "small" }, tr("rvIntro")), list.map(reviewCard)));
+  box.replaceChildren(head, h("div", { class: "nx-review" }, list.map(reviewCard)));
   // a live update must not take the cursor out of the text about what is missing
   const again = had && [...box.querySelectorAll("textarea[data-rework]")].find((x) => x.dataset.rework === had);
   if (again) { again.focus({ preventScroll: true }); again.setSelectionRange(...sel); }
