@@ -60,7 +60,7 @@ describe("decision log (A92)", () => {
     assert.deepEqual(log(open), ["open", MADE.result, MADE.rationale, null, null]);
     const { text } = await mcp("cotrack_status", { project: p });
     const line = text.split("\n").find((l) => l.startsWith(d.ref + " "));
-    assert.match(line, /↩ Zu teuer/);
+    assert.match(line, /↩ (Einwand|objection): Zu teuer/);
     assert.doesNotMatch(line, /= Astro/, "no longer the outcome");
     assert.match((await mcp("cotrack_get", { project: p, ref: d.ref })).text, /(Bisheriges Ergebnis|Earlier outcome).*: Astro/);
     const back = (await patch(p, d.ref, { status: "done", decided_by: "ai", review_note: null, undo: true })).body.item;
@@ -87,6 +87,20 @@ describe("decision log (A92)", () => {
     assert.equal((await api(`/projects/${p}/items`, { method: "POST", body: { kind: "A", title: "x", ...MADE } })).status, 400);
     assert.equal((await api(`/projects/${p}/items`, { method: "POST", token: AI, body: { kind: "D", title: "x", decided_by: "ai", result: "x" } })).status, 400);
     assert.deepEqual(log(await item(p, d.ref)), ["open", null, null, null, null], "nothing half saved");
+    // the most likely slip of an AI is named: an outcome without who decided
+    const slip = await mcp("cotrack_add", { project: p, kind: "D", title: "Ohne Angabe", result: "x" });
+    assert.ok(slip.error && /missing_field: decided_by \(user or ai\)/.test(slip.text), slip.text);
+  });
+
+  it("the search finds an outcome and its rationale, which are no longer in the description", async () => {
+    const q = await freshProject("decsearch");
+    const d = await add(q, { kind: "D", title: "Framework", ...MADE }, AI), w = await add(q, { kind: "W", title: "Kosten" });
+    await patch(q, w.ref, { resolution: "accepted", result: "Astronomisch, aber einmalig" });
+    const find = async (text, more = "") => (await api(`/projects/${q}/items?status=all&q=${encodeURIComponent(text)}${more}`)).body.items.map((i) => i.ref).sort();
+    assert.deepEqual(await find("astro"), [d.ref, w.ref].sort());
+    assert.deepEqual(await find("ohne Server"), [d.ref]);
+    assert.deepEqual(await find("#astro"), [], "labels only");
+    assert.deepEqual((await api(`/projects/${q}/items?status=open&pile=1&q=astro`)).body.items.map((i) => i.ref), [d.ref], "together with the review pile");
   });
 
   it("deleted and restored it keeps its log; the short line names it in its latest state", async () => {
@@ -139,6 +153,19 @@ describe("decision log over MCP (A92)", () => {
     assert.doesNotMatch(yes.text, /Hinweis: .*vorläufig/);
     assert.match((await mcp("cotrack_get", { project: p, ref })).text, /Entschieden von: KI, vom Nutzer bestätigt/);
     assert.match((await mcp("cotrack_changes", { project: p, after: 0 })).text, /confirmed_by=user/);
+  });
+
+  it("an objection in the chat: open again for the user with their reason, which the lists name", async () => {
+    const ref = refOf((await mcp("cotrack_add", { project: p, kind: "D", title: "Hosting", ...MADE })).text);
+    const no = await mcp("cotrack_update", { project: p, ref, status: "open", owner: "user", review_note: "Lieber beim alten Anbieter" });
+    assert.equal(no.error, false, no.text);
+    const it1 = await item(p, ref);
+    assert.deepEqual([it1.status, it1.owner, it1.decided_by, it1.review_note], ["open", "user", null, "Lieber beim alten Anbieter"]);
+    assert.match((await mcp("cotrack_get", { project: p, ref })).text, /Einwand des Nutzers: Lieber beim alten Anbieter\nBisheriges Ergebnis \(gilt nicht mehr\): Astro/);
+    assert.match((await mcp("cotrack_list", { project: p })).text, /↩ Einwand: Lieber beim alten Anbieter/);
+    // decided anew in the chat: the objection is dealt with
+    await mcp("cotrack_update", { project: p, ref, result: "Beim alten Anbieter bleiben", rationale: "Kein Umzug nötig", decided_by: "user" });
+    assert.deepEqual([...log(await item(p, ref)), (await item(p, ref)).review_note], ["done", "Beim alten Anbieter bleiben", "Kein Umzug nötig", "user", null, null]);
   });
 
   it("closing one without an outcome gets a note, with it none", async () => {

@@ -155,6 +155,7 @@ describe("migrations on a database in use (A89)", () => {
       assert.equal((await w.call(path, { method: "POST", body: { kind: "D", title: "x", decided_by: "user" } })).body.error, "decisions_unavailable");
       for (const status of ["done", "open", "done"]) assert.equal((await w.call(d1, { method: "PATCH", body: { status } })).body.item?.status, status);
       assert.ok((await w.call(`${path}?status=open&pile=1`)).body.items.length > 2);
+      assert.deepEqual((await w.call(`${path}?status=all&q=wahl`)).body.items.map((i) => i.ref), [dec.ref], "the search, without the outcomes");
       assert.match((await w.call(`/api/projects/${COPIED}/decisions.md?lang=de`)).body, new RegExp(`## ${dec.ref} Wahl`));
       assert.match((await w.call(`/api/projects/${COPIED}/footer?format=text&lang=de&layout=changes&since=0`)).body, /Als Nächstes für dich|Nichts offen/);
       assert.equal((await w.call(at, { method: "DELETE" })).status, 200);

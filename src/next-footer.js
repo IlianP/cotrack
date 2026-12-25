@@ -164,8 +164,9 @@ export async function changesFooter(db, { projects, items: loaded, kinds, codes,
   const inLabel = (i) => !wanted.length || labelList(i.labels).some((l) => wanted.includes(l));
   const view = projects.length === 1 ? projects[0].slug : null; // several projects: every reference with its code
   const link = (text, hash) => `[${text}](${origin}/#${hash})`;
-  // brackets in a short label would end the link text early
-  const name = (i) => link(`${keyLabel(itemKey(i), view, codes)} ${shortLabel(i).replace(/[[\]\\]/g, (c) => ({ "[": "(", "]": ")" })[c] || "/")}`,
+  // brackets in a short label would end the link text early, a line break the line
+  const plain = (s) => s.replace(/\s+/g, " ").replace(/[[\]\\]/g, (c) => ({ "[": "(", "]": ")" })[c] || "/");
+  const name = (i) => link(`${keyLabel(itemKey(i), view, codes)} ${plain(shortLabel(i))}`,
     `${encodeURIComponent(i.project_slug)}/${i.ref}`);
   const place = view ? encodeURIComponent(view) : "*";
 

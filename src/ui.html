@@ -1359,6 +1359,7 @@ const STRINGS = {
     settingsNote: "Bittest du die KI im Gespräch ausdrücklich um ein anderes Format, geht das vor. Leeres Feld = Standard.",
     settingsMigration: "Noch nicht verfügbar: Die Datenbank braucht Migration 0006 (npm run db:migrate). Bis dahin gelten die Standards.",
     settingsAiToken: "Nur mit deinem eigenen Token änderbar, nicht mit dem KI-Token.",
+    settingsGuest: "In der Demo nur zum Ansehen – gespeichert wird nichts.",
     defaultsRestored: "Standard wiederhergestellt", defaults: "Standard", settingsSaved: "Fußzeile gespeichert",
     codeFor: (name) => "Kürzel für " + name,
     codeHelp: "Zwei Buchstaben, dann optional Buchstaben oder Ziffern. Einmal festgelegt, lässt es sich nicht mehr ändern.",
@@ -1399,7 +1400,7 @@ const STRINGS = {
     dNone: "Kein Ergebnis festgehalten.", dOld: "Bisher entschieden (gilt nicht mehr):",
     dDecide: "Entscheiden …", dChange: "Ändern …", dAddResult: "Ergebnis nachtragen …", dSaveNow: "Speichern",
     dObject: "Einspruch …", dObjectWhat: "Was spricht dagegen? (freiwillig)", dObjectPh: "z. B. Zu teuer, ich will beim alten Anbieter bleiben", dReopen: "Wieder öffnen",
-    dObjection: "Dein Einwand:", dObjectionField: "Einwand: was spricht gegen die bisherige Entscheidung",
+    dObjection: "Dein Einwand:", dObjectionField: "Einwand gegen die bisherige Entscheidung",
     dOkAria: (ref) => `${ref} bestätigen`, dOkToast: (ref) => `${ref} bestätigt`, dBackToast: (ref) => `${ref} ist wieder offen – du entscheidest`,
     dHist: { user: "entschieden von dir", ai: "entschieden von der KI", confirmed: "bestätigt" },
     menuDecisions: "⚖️ Entscheidungen", decTitle: "Entscheidungen", decEmpty: "Noch keine Entscheidungen.", decCopy: "Als Markdown kopieren", decCopied: "Entscheidungen kopiert",
@@ -1670,6 +1671,7 @@ const STRINGS = {
     settingsNote: "If you explicitly ask the AI for a different format in the conversation, that wins. Empty field = default.",
     settingsMigration: "Not available yet: the database needs migration 0006 (npm run db:migrate). Until then the defaults apply.",
     settingsAiToken: "Can only be changed with your own token, not with the AI token.",
+    settingsGuest: "In the demo just to look at – nothing is saved.",
     defaultsRestored: "Defaults restored", defaults: "Default", settingsSaved: "Footer saved",
     codeFor: (name) => "Code for " + name,
     codeHelp: "Two letters, then optionally letters or digits. Once set, it cannot be changed.",
@@ -1710,7 +1712,7 @@ const STRINGS = {
     dNone: "No outcome recorded.", dOld: "Decided before (no longer applies):",
     dDecide: "Decide …", dChange: "Change …", dAddResult: "Add the outcome …", dSaveNow: "Save",
     dObject: "Object …", dObjectWhat: "What speaks against it? (optional)", dObjectPh: "e.g. Too expensive, I want to stay with the old provider", dReopen: "Open again",
-    dObjection: "Your objection:", dObjectionField: "Objection: what speaks against the earlier decision",
+    dObjection: "Your objection:", dObjectionField: "Objection to the earlier decision",
     dOkAria: (ref) => `Confirm ${ref}`, dOkToast: (ref) => `${ref} confirmed`, dBackToast: (ref) => `${ref} is open again – you decide`,
     dHist: { user: "decided by you", ai: "decided by the AI", confirmed: "confirmed" },
     menuDecisions: "⚖️ Decisions", decTitle: "Decisions", decEmpty: "No decisions yet.", decCopy: "Copy as Markdown", decCopied: "Decisions copied",
@@ -3390,6 +3392,8 @@ function renderHist() {
 }
 // What an event says, from its action and the fields it changed (data holds the new values only).
 const AT_WORK = ["open", "doing", "blocked"]; // a review note sent with one of these says what is missing (A89)
+// … or, on a decision of the AI, what speaks against it (A92)
+const askedAgain = (ref, text) => (/^D\d/.test(ref) ? `${tr("dObjection")} ${text}` : tr("ev").reworkAsked(text));
 function histDetails(e) {
   const ev = tr("ev"), c = e.data || {};
   const parts = [];
@@ -3404,7 +3408,7 @@ function histDetails(e) {
   }
   if ("status" in c && e.action === "updated") parts.push(`${tr("fStatus")}: ${STATUS_LABELS[c.status] || c.status}`);
   // the review note (A89): how to check it, or what is missing when it came back
-  if (c.review_note) parts.push(AT_WORK.includes(c.status) ? ev.reworkAsked(c.review_note) : c.status === "review" ? `${tr("fReview")}: ${c.review_note}` : ev.noteChanged);
+  if (c.review_note) parts.push(AT_WORK.includes(c.status) ? askedAgain(e.item_ref, c.review_note) : c.status === "review" ? `${tr("fReview")}: ${c.review_note}` : ev.noteChanged);
   if (c.resolution) parts.push(`${tr("wOutcome")}: ${tr("resolutions." + c.resolution)}${c.result ? ` – ${c.result}` : ""}`);
   else if (c.result) parts.push(`${tr(/^D\d/.test(e.item_ref) ? "dResult" : "wReason")}: ${c.result}`);
   if (c.rationale) parts.push(`${tr("dRationale")}: ${c.rationale}`);
@@ -3576,7 +3580,7 @@ function itemHistRow(g, before, twins) {
     else if (f === "result" && !to[f]) continue; // goes with the outcome when the warning is reopened
     else if (f === "review_note") {
       // what is missing is named in full; a note that only went away with the status needs no mention
-      if (to[f]) parts.set(f, AT_WORK.includes(to.status) ? ev.reworkAsked(to[f]) : tr("fReview"));
+      if (to[f]) parts.set(f, AT_WORK.includes(to.status) ? askedAgain(evs[0].item_ref, to[f]) : tr("fReview"));
       else if (!changed.includes("status")) parts.set(f, tr("fReview"));
     } else if (named[f]) parts.set(f, tr(named[f]));
   }
@@ -4332,7 +4336,7 @@ function depsPrepare() {
   // as the server searches (queryItems): "#mega" looks in the labels only, any other text in the labels too
   const q = fold(state.q), tag = q.match(/^#+(.+)/)?.[1].trim();
   const hit = (i) => labelOk(i) && (!q || (tag ? fold(i.labels || "").includes(tag)
-    : fold([i.ref, i.title, i.short, i.body, i.labels].join(" ")).includes(q)));
+    : fold([i.ref, i.title, i.short, i.body, i.labels, i.result, i.rationale].join(" ")).includes(q)));
   deps.model = m;
   return m.shown.flatMap((c) => c.nodes.filter((v) => v.item && hit(v.item)).map((v) => v.item));
 }
@@ -6270,7 +6274,7 @@ function openMenu() {
     boardFooterRow(),
     h("div", { class: "menu-row" },
       inProject ? h("button", { type: "button", class: "btn", onclick: go(copyFooter) }, tr("footerCopy")) : null,
-      state.guest ? null : h("button", { type: "button", class: "btn", onclick: go(openFooterSettings) }, tr("footerCustomize"))),
+      h("button", { type: "button", class: "btn", onclick: go(openFooterSettings) }, tr("footerCustomize"))),
     ...(state.guest ? [
       sec(tr("secAccessGuest")),
       h("p", { class: "small" }, tr("demoInfo")),
@@ -6373,12 +6377,13 @@ async function openFooterSettings() {
   try { data = await api("/settings"); } catch (err) { return toast(tr("error", err.message)); }
   const { settings: s, defaults: d, available } = data;
   const canEdit = available && state.actor === "user" && !state.guest;
-  const layout = h("select", { disabled: !canEdit },
+  const canTry = canEdit || state.guest; // the open demo: look at the layouts, nothing is saved
+  const layout = h("select", { disabled: !canTry },
     h("option", { value: "multi", selected: s.footer_layout === "multi" }, tr("layoutMulti")),
     h("option", { value: "single", selected: s.footer_layout === "single" }, tr("layoutSingle")),
     h("option", { value: "changes", selected: s.footer_layout === "changes" }, tr("layoutChanges"))); // D38
   // An empty field means the built-in default (shown as placeholder).
-  const labelInput = (value, def) => h("input", { value: value === def ? "" : value, placeholder: tr("defaultMark", def), maxlength: "16", disabled: !canEdit });
+  const labelInput = (value, def) => h("input", { value: value === def ? "" : value, placeholder: tr("defaultMark", def), maxlength: "16", disabled: !canTry });
   const user = labelInput(s.footer_label_user, d.footer_label_user);
   const ai = labelInput(s.footer_label_ai, d.footer_label_ai);
   const preview = h("pre", { class: "preview", "aria-live": "polite" });
@@ -6389,7 +6394,7 @@ async function openFooterSettings() {
   const showPreview = () => {
     const changes = layout.value === "changes";
     help.textContent = tr("layoutHelp." + (changes ? "changes" : "list"));
-    user.disabled = ai.disabled = !canEdit || changes; // that layout has no groups to mark; what was set stays
+    user.disabled = ai.disabled = !canTry || changes; // that layout has no groups to mark; what was set stays
     if (changes) {
       preview.replaceChildren(...tr("previewChanges").flatMap((line, n) => [n ? "\n" : "", ...line.map((x, i) => (i % 2 ? h("span", { class: "lnk" }, x) : x))]));
       return;
@@ -6416,6 +6421,7 @@ async function openFooterSettings() {
     preview,
     h("p", { class: "small" }, tr("settingsNote")),
     !available ? h("p", { class: "small", style: "color:var(--danger)" }, tr("settingsMigration")) : null,
+    state.guest ? h("p", { class: "small", id: "settingsGuest" }, h("b", null, tr("settingsGuest"))) : null,
     available && state.actor !== "user" ? h("p", { class: "small", style: "color:var(--danger)" }, tr("settingsAiToken")) : null,
     h("div", { class: "actions" },
       canEdit ? h("button", { type: "button", class: "btn", onclick: () => save({ footer_layout: null, footer_label_user: null, footer_label_ai: null }, tr("defaultsRestored")) }, tr("defaults")) : null,

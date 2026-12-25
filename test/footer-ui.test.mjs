@@ -60,6 +60,38 @@ describe("web app: footer with changes and next step (D38)", { skip }, () => {
     await close();
   });
 
+  it("a guest of the open demo can look at the layouts, but not save", async () => {
+    const p = await freshProject("fuguest");
+    await add(p, { kind: "D", title: "Name wählen" });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-DE" });
+    const page = await ctx.newPage();
+    const errors = [], writes = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    // as the demo worker answers someone without a token (this one has no DEMO_OPEN)
+    await page.route((url) => url.pathname.startsWith("/api/"), async (route) => {
+      try {
+        const req = route.request();
+        if (req.method() !== "GET") writes.push(req.url());
+        if (new URL(req.url()).pathname === "/api/me") return await route.fulfill({ json: { actor: "user", guest: true } });
+        await route.fulfill({ response: await route.fetch({ headers: { ...req.headers(), authorization: "Bearer " + USER } }) });
+      } catch {} // the page polls: a request may still be under way at the end
+    });
+    await page.goto(`${BASE}/?t=${Math.random()}#${p}`);
+    await page.locator("#board .item").first().waitFor();
+    await page.click("#menuBtn");
+    await page.getByRole("button", { name: "Anpassen", exact: false }).click();
+    const dlg = page.locator("dialog[open]"), select = dlg.locator("select");
+    await select.selectOption("changes");
+    assert.match(await dlg.locator(".preview").textContent(), /Als Nächstes für dich/);
+    assert.match(await dlg.locator("#settingsGuest").textContent(), /gespeichert wird nichts/);
+    assert.equal(await dlg.locator("button.primary").count(), 0);
+    assert.equal(await dlg.getByRole("button", { name: "Standard", exact: true }).count(), 0);
+    await dlg.getByRole("button", { name: "Schließen" }).click();
+    assert.deepEqual([errors, writes], [[], []]);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await ctx.close();
+  });
+
   it("the links lead to the item, to Next, to the review pile and to the overview", async () => {
     const p = await freshProject("fulink");
     await add(p, { kind: "A", title: "Meins", owner: "user" });

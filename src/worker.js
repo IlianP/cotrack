@@ -59,6 +59,7 @@ const TEXT = {
     statuses: { open: "offen", doing: "in Arbeit", blocked: "blockiert", review: "zur Abnahme", done: "erledigt", dropped: "verworfen" },
     resolutions: { accepted: "akzeptiert", mitigated: "entschärft", occurred: "eingetreten" },
     provisional: "vorläufig",
+    objection: "Einwand",
     decisionsHeading: "# Entscheidungen",
     decisionsNone: "Noch keine Entscheidungen.",
     decisionResult: "Ergebnis",
@@ -77,6 +78,7 @@ const TEXT = {
     statuses: { open: "open", doing: "in progress", blocked: "blocked", review: "for review", done: "done", dropped: "dropped" },
     resolutions: { accepted: "accepted", mitigated: "mitigated", occurred: "occurred" },
     provisional: "provisional",
+    objection: "objection",
     decisionsHeading: "# Decisions",
     decisionsNone: "No decisions yet.",
     decisionResult: "Outcome",
@@ -1129,9 +1131,11 @@ export async function listItems(db, f) {
   try {
     return await listItemsIn(db, f);
   } catch (err) {
-    if (f.pile && missingDecisions(err)) return listItems(db, { ...f, pile: false }); // migration 0017 not applied yet: none to add
+    // A migration is not applied yet: the same list without what needs its columns – 0016 and 0017: no outcomes to search, nothing
+    // provisional to add (A92); 0014: no labels to filter or search.
+    if (!f.noLog && (missingWarnings(err) || missingDecisions(err))) return listItems(db, { ...f, noLog: true });
     if (f.noLabels || !missingLabels(err)) throw err;
-    return listItemsIn(db, { ...f, noLabels: true }); // migration 0014 not applied yet: no labels to filter or search
+    return listItems(db, { ...f, noLabels: true });
   }
 }
 async function listItemsIn(db, f) {
@@ -1156,7 +1160,7 @@ async function queryItems(db, f) {
     args.push(f.project);
   }
   // f.pile (A92): the AI's provisional decisions come along – closed, but they still need the human (isProvisional).
-  if (f.pile && ["open", "review"].includes(f.status)) {
+  if (f.pile && !f.noLog && ["open", "review"].includes(f.status)) {
     where.push(`(i.status ${f.status === "open" ? `IN (${OPEN_SQL})` : "= 'review'"}
       OR (i.kind = '${DECISION_KIND}' AND i.status = 'done' AND i.decided_by = 'ai' AND i.confirmed_by IS NULL))`);
   } else if (f.status === "open") where.push(`i.status IN (${OPEN_SQL})`);
@@ -1181,15 +1185,15 @@ async function queryItems(db, f) {
     args.push(...wanted.map((l) => `%,${likeEscape(l)},%`));
   }
   if (f.q) {
-    // "#mine" searches the labels only; any other text also finds itself in a label.
+    // "#mine" searches the labels only; any other text also finds itself in a label, an outcome or its rationale (A92).
     const tag = f.q.match(/^#+(.+)/);
     if (tag && !f.noLabels) {
       where.push("i.labels LIKE ? ESCAPE '\\'");
       args.push(`%${likeEscape(tag[1].trim().toLowerCase())}%`);
     } else {
-      where.push(`(i.title LIKE ? OR i.short LIKE ? OR i.body LIKE ? OR i.source LIKE ?${f.noLabels ? "" : " OR i.labels LIKE ?"})`);
+      where.push(`(i.title LIKE ? OR i.short LIKE ? OR i.body LIKE ? OR i.source LIKE ?${f.noLabels ? "" : " OR i.labels LIKE ?"}${f.noLog ? "" : " OR i.result LIKE ? OR i.rationale LIKE ?"})`);
       const like = `%${f.q}%`;
-      args.push(like, like, like, like, ...(f.noLabels ? [] : [like]));
+      args.push(like, like, like, like, ...(f.noLabels ? [] : [like]), ...(f.noLog ? [] : [like, like]));
     }
   }
   // Within a kind, a project's own items come before those shown from other projects.
@@ -1708,7 +1712,9 @@ function decisionChanges(item, input, changes, actor) {
       else if (was && actor === "user") next.confirmed_by = "user"; // the human put it right, so it is what they want
     }
   } else if (named.length && !input.undo) {
-    throw new HttpError(400, "invalid_field", `${named.join(", ")} need status done (a decision that is made)`);
+    const what = `${named.join(", ")}: only for a decision that is made`;
+    if (!given("decided_by")) throw new HttpError(400, "missing_field", `decided_by (user or ai) – ${what}`);
+    throw new HttpError(400, "invalid_field", `${what} (status done)`);
   }
   return Object.fromEntries(DECISION_COLS.filter((c) => next[c] !== had[c]).map((c) => [c, next[c]]));
 }
@@ -2401,7 +2407,7 @@ export function itemsAsText(items, kinds, { withProject = false, lang = "de", vi
     // what was decided (A92); on a decision that is open again it no longer counts
     if (it.kind === DECISION_KIND && it.status === "done" && it.result) parts.push(`= ${clip(it.result, 100)}`);
     // came back from the review: what is missing, so the AI sees it at the start of a session
-    if (it.review_note && isOpenItem(it) && it.status !== "review") parts.push(`↩ ${clip(it.review_note, 100)}`);
+    if (it.review_note && isOpenItem(it) && it.status !== "review") parts.push(`↩ ${it.kind === DECISION_KIND ? `${T.objection}: ` : ""}${clip(it.review_note, 100)}`);
     if (it.owner && (!k || it.owner !== k.default_owner)) parts.push(`@${T.owners[it.owner] || it.owner}`);
     if (it.converted_to) parts.push(`→${it.converted_to}`);
     if (it.due) parts.push(`📅${it.due}`);

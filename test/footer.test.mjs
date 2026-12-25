@@ -87,6 +87,8 @@ describe("footer: changes and next step (D38)", () => {
     assert.equal(await footer(p), `Nichts offen für dich · [Board](${BASE}/#${p})`);
     const x = await add(p, { kind: "A", title: "t", short: "a](https://x.example) [b\\", owner: "user" });
     assert.equal(await footer(p), `Als Nächstes für dich: [${x.ref} a)(https://x.example) (b/](${BASE}/#${p}/${x.ref})`);
+    await patch(p, x.ref, { short: "zwei\nZeilen" });
+    assert.equal(await footer(p), `Als Nächstes für dich: [${x.ref} zwei Zeilen](${BASE}/#${p}/${x.ref})`);
   });
 
   it("several projects share the lines, with their codes; a label narrows them down", async () => {

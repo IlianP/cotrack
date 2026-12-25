@@ -14,6 +14,8 @@ made is provisional until the human confirms it.
 - **Review pile**: `buildFooter` counts provisional ones in `toReview` and names them under "zur Abnahme" in the short line, a confirmation under
   "erledigt" (`changedSince` looks for `confirmed_by` in the event data); `src/next-footer.js` likewise. Lists leave them out of
   `status=open|review` unless `pile=1` is sent – the web app always does, `cotrack_list` with `status review`, too. `cotrack_status` adds them itself.
+- **Search** (`q`) covers `result` and `rationale`, which used to be part of the description; before migrations 0016/0017 `listItems` repeats the
+  query without them (`noLog`, which also drops `pile`).
 - **MCP**: `result`, `rationale`, `decided_by` on add (= already made) and update, `confirmed` for the yes; `decisionHint` tells the AI to name a
   provisional one to the user and what to send for yes and no, or asks for a missing outcome. Text lists: `[vorläufig]`, `= outcome`.
 - **Web app**: `inPile` = in review or provisional (board order, `☑ n` toggle, Next's second tab, overview); `reviewActions` and `reviewLine` know both,
