@@ -9,7 +9,7 @@
  * Markdown links, because every chat the footer appears in renders them; unrendered they still read as "[A7 Fußzeile]".
  * Several projects share these lines (references with their code), so it stays this short.
  */
-import { isOpenItem, itemKey, keyLabel, labelFilter, labelList, shortLabel, sinceVersion, waitKeys, SIZED_KINDS } from "./worker.js";
+import { isOpenItem, isProvisional, itemKey, keyLabel, labelFilter, labelList, shortLabel, sinceVersion, waitKeys, SIZED_KINDS } from "./worker.js";
 
 const TEXT = {
   de: {
@@ -112,7 +112,7 @@ async function changesSince(db, since, items, { session, client }) {
   const { results } = await db
     .prepare(
       `SELECT id, project_slug || ':' || item_ref AS key, action, actor, json_extract(data, '$.status') AS status,
-         json_extract(data, '$.session') AS session, json_extract(data, '$.client') AS client
+         json_extract(data, '$.confirmed_by') AS confirmed, json_extract(data, '$.session') AS session, json_extract(data, '$.client') AS client
        FROM events WHERE ${version === null ? "at >= ?" : "id > ?"} AND item_ref IS NOT NULL
          AND project_slug IN (SELECT value FROM json_each(?)) ORDER BY id`,
     )
@@ -129,6 +129,7 @@ async function changesSince(db, since, items, { session, client }) {
     const s = seen.get(e.key);
     s.did.add(e.action === "converted" ? "done" : e.action);
     if (e.status) s.did.add(e.status); // created as done or in review, handed over
+    if (e.confirmed) s.did.add("done"); // the human said yes to a decision of the AI (A92)
     if (e.actor === "ai") {
       if (isOwn(e)) s.own = e.id;
       else s.others = true;
@@ -144,7 +145,8 @@ async function changesSince(db, since, items, { session, client }) {
     }
     // an idea accepted here is named by what it became
     if (it.converted_to && seen.get(`${it.project_slug}:${it.converted_to}`)?.own) continue;
-    const group = ["review", "done", "dropped"].includes(it.status) && s.did.has(it.status) ? it.status
+    const group = isProvisional(it) && s.did.has("done") ? "review" // a decision of the AI (A92) waits for a yes
+      : ["review", "done", "dropped"].includes(it.status) && s.did.has(it.status) ? it.status
       : isOpenItem(it) && it.status !== "review" && s.did.has("created") ? "created" : "changed";
     own.push({ item: it, group, last: s.own });
   }
@@ -185,7 +187,7 @@ export async function changesFooter(db, { projects, items: loaded, kinds, codes,
     const rest = next.length - NEXT_MAX;
     lines.push(`${T.next}: ${next.slice(0, NEXT_MAX).map(name).join(" · ")}${rest > 0 ? ` (${link(`+${rest}`, `${place}/next`)})` : ""}`);
   }
-  const review = items.filter((i) => i.status === "review" && inLabel(i));
+  const review = items.filter((i) => (i.status === "review" || isProvisional(i)) && inLabel(i));
   // nothing to add when the first line has just named them
   if (review.some((i) => !named.some((c) => c.item === i))) {
     lines.push(`${T.review}: ${review.length === 1 ? name(review[0]) : link(T.reviewCount(review.length), `${place}/review`)}`);

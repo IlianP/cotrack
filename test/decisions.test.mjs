@@ -1,0 +1,164 @@
+// The decision log (A92, D28): outcome, rationale, who decided; a decision of the AI is provisional until the human confirms it.
+import { describe, it, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { api, mcp, mcpRaw, freshProject, item, events, refOf, AI, BASE } from "./helpers.mjs";
+
+const patch = (p, ref, body, token) => api(`/projects/${p}/items/${ref}`, { method: "PATCH", body, ...(token ? { token } : {}) });
+const add = async (p, body, token) => (await api(`/projects/${p}/items`, { method: "POST", body, ...(token ? { token } : {}) })).body.item;
+const footer = async (p, q = "") => (await api(`/projects/${p}/footer?lang=de${q}`)).body.footer;
+const log = (i) => [i.status, i.result, i.rationale, i.decided_by, i.confirmed_by];
+const MADE = { result: "Astro", rationale: "Schnell und ohne Server; WordPress braucht Pflege.", decided_by: "ai" };
+
+describe("decision log (A92)", () => {
+  let p;
+  before(async () => { p = await freshProject("decide"); });
+
+  it("the human decides: closed without a word it is theirs, with an outcome it is kept", async () => {
+    const a = await add(p, { kind: "D", title: "CMS wählen" });
+    assert.deepEqual(log(a), ["open", null, null, null, null]);
+    assert.deepEqual(log((await patch(p, a.ref, { status: "done" })).body.item), ["done", null, null, "user", null]);
+    const b = await add(p, { kind: "D", title: "Hosting wählen" });
+    const done = (await patch(p, b.ref, { status: "done", result: "Cloudflare", rationale: "Kostet nichts" })).body.item;
+    assert.deepEqual(log(done), ["done", "Cloudflare", "Kostet nichts", "user", null]);
+    // decided in the chat, written down by the AI: naming who decided closes it
+    const c = await add(p, { kind: "D", title: "Farbe" });
+    assert.deepEqual(log((await patch(p, c.ref, { result: "Petrol", decided_by: "du" }, AI)).body.item), ["done", "Petrol", null, "user", null]);
+    const [e] = await events(p, c.ref);
+    assert.deepEqual([e.action, e.data.result, e.data.decided_by], ["done", "Petrol", "user"]);
+  });
+
+  it("the AI decides: needs outcome and rationale, holds nothing up, waits in the review pile until confirmed", async () => {
+    const q = await freshProject("provisional");
+    const d = await add(q, { kind: "D", title: "Framework" });
+    const next = await add(q, { kind: "A", title: "Bauen", owner: "ai", waiting_on: d.ref });
+    assert.equal((await patch(q, d.ref, { decided_by: "ai", result: "Astro" }, AI)).status, 400, "no rationale");
+    assert.equal((await patch(q, d.ref, { status: "done", result: "Astro" }, AI)).status, 400, "who decided?");
+    assert.deepEqual(log((await patch(q, d.ref, MADE, AI)).body.item), ["done", MADE.result, MADE.rationale, "ai", null]);
+    // counted for the human in every layout, no longer in the way of what waited for it, not open
+    assert.equal(await footer(q), `👤 ☑ 1 prüfen\n🤖 ${next.ref} Bauen`);
+    assert.equal(await footer(q, "&layout=changes"), `☑ Zur Abnahme: [${d.ref} Framework](${BASE}/#${q}/${d.ref})`);
+    assert.equal((await api("/projects")).body.projects.find((x) => x.slug === q).open_count, 1);
+    const refs = async (s) => (await api(`/projects/${q}/items?${s}`)).body.items.map((i) => i.ref);
+    assert.deepEqual(await refs("status=open"), [next.ref]);
+    assert.deepEqual((await refs("status=open&pile=1")).sort(), [next.ref, d.ref].sort());
+    assert.deepEqual(await refs("status=review"), []);
+    assert.deepEqual(await refs("status=review&pile=1"), [d.ref]);
+    assert.deepEqual(await refs("status=done&pile=1"), [d.ref]);
+    // yes
+    const ok = (await patch(q, d.ref, { confirmed_by: "user" })).body.item;
+    assert.deepEqual(log(ok), ["done", MADE.result, MADE.rationale, "ai", "user"]);
+    assert.equal(await footer(q), `🤖 ${next.ref} Bauen`);
+    // … and taken back
+    const undone = (await patch(q, d.ref, { confirmed_by: null, undo: true, expect: { confirmed_by: "user" } })).body.item;
+    assert.deepEqual([undone.confirmed_by, undone.updated_by], [null, "ai"], "as if nothing had happened");
+  });
+
+  it("an objection opens it for the human, with the old outcome still readable; undo and a new decision", async () => {
+    const d = await add(p, { kind: "D", title: "Schrift", ...MADE }, AI);
+    assert.deepEqual(log(d), ["done", MADE.result, MADE.rationale, "ai", null], "added as made");
+    const open = (await patch(p, d.ref, { status: "open", owner: "user", review_note: "Zu teuer" })).body.item;
+    assert.deepEqual(log(open), ["open", MADE.result, MADE.rationale, null, null]);
+    const { text } = await mcp("cotrack_status", { project: p });
+    const line = text.split("\n").find((l) => l.startsWith(d.ref + " "));
+    assert.match(line, /↩ Zu teuer/);
+    assert.doesNotMatch(line, /= Astro/, "no longer the outcome");
+    assert.match((await mcp("cotrack_get", { project: p, ref: d.ref })).text, /(Bisheriges Ergebnis|Earlier outcome).*: Astro/);
+    const back = (await patch(p, d.ref, { status: "done", decided_by: "ai", review_note: null, undo: true })).body.item;
+    assert.deepEqual(log(back), log(d));
+    await patch(p, d.ref, { status: "open" });
+    assert.deepEqual(log((await patch(p, d.ref, { status: "done" })).body.item), ["done", null, null, "user", null], "the old outcome is not taken over");
+  });
+
+  it("changing it: by the human it is confirmed, by the AI it waits again", async () => {
+    const d = await add(p, { kind: "D", title: "Ton", ...MADE }, AI);
+    assert.equal((await patch(p, d.ref, { result: "Astro 5" })).body.item.confirmed_by, "user");
+    assert.equal((await patch(p, d.ref, { title: "Tonfall" }, AI)).body.item.confirmed_by, "user", "another field changes nothing");
+    assert.equal((await patch(p, d.ref, { result: "Hugo" }, AI)).body.item.confirmed_by, null);
+    assert.equal((await patch(p, d.ref, { confirmed: true }, AI)).body.item.confirmed_by, "user", "the user said yes in the chat");
+  });
+
+  it("only for decisions, only when made", async () => {
+    const a = await add(p, { kind: "A", title: "Aufgabe" }), d = await add(p, { kind: "D", title: "Offen" });
+    for (const body of [{ rationale: "x" }, { decided_by: "ai" }, { result: "x" }, { confirmed_by: "user" }]) assert.equal((await patch(p, a.ref, { status: "done", ...body })).status, 400, JSON.stringify(body));
+    assert.equal((await patch(p, d.ref, { status: "open", result: "x" })).status, 400);
+    assert.equal((await patch(p, d.ref, { rationale: "x" })).status, 400);
+    assert.equal((await patch(p, d.ref, { decided_by: "Maria", result: "x" })).status, 400);
+    assert.equal((await patch(p, d.ref, { resolution: "mitigated" })).status, 400);
+    assert.equal((await api(`/projects/${p}/items`, { method: "POST", body: { kind: "A", title: "x", ...MADE } })).status, 400);
+    assert.equal((await api(`/projects/${p}/items`, { method: "POST", token: AI, body: { kind: "D", title: "x", decided_by: "ai", result: "x" } })).status, 400);
+    assert.deepEqual(log(await item(p, d.ref)), ["open", null, null, null, null], "nothing half saved");
+  });
+
+  it("deleted and restored it keeps its log; the short line names it in its latest state", async () => {
+    const q = await freshProject("declog");
+    const since = (await api("/version")).body.version;
+    const d = await add(q, { kind: "D", title: "Name", ...MADE }, AI);
+    assert.equal(await footer(q, `&since=${since}&delta=1`), `zur Abnahme: ${d.ref}`);
+    assert.match(await footer(q, `&since=${since}&delta=1&layout=changes`), new RegExp(`^zur Abnahme: \\[${d.ref} Name\\]\\([^)]*\\)$`));
+    await api(`/projects/${q}/items/${d.ref}`, { method: "DELETE" });
+    assert.deepEqual(log((await api(`/projects/${q}/items/${d.ref}/restore`, { method: "POST" })).body.item), log(d));
+    const later = (await api("/version")).body.version;
+    await patch(q, d.ref, { confirmed: true }, AI);
+    for (const s of [since, later]) assert.equal(await footer(q, `&since=${s}&delta=1`), `erledigt: ${d.ref}`);
+    assert.match(await footer(q, `&since=${later}&delta=1&layout=changes`), new RegExp(`^erledigt: \\[${d.ref} Name`));
+  });
+
+  it("decisions.md: newest first, with outcome, rationale and who decided", async () => {
+    const q = await freshProject("decmd");
+    assert.match((await api(`/projects/${q}/decisions.md?lang=de`)).body, /Noch keine Entscheidungen\./);
+    const a = await add(q, { kind: "D", title: "Erste" });
+    await patch(q, a.ref, { status: "done", result: "So\nund so" });
+    const b = await add(q, { kind: "D", title: "Zweite", ...MADE }, AI);
+    const c = await add(q, { kind: "D", title: "Verworfen" });
+    await patch(q, c.ref, { status: "dropped" });
+    const md = (await api(`/projects/${q}/decisions.md?lang=de`)).body;
+    assert.deepEqual([...md.matchAll(/^## (\S+)/gm)].map((m) => m[1]), [b.ref, a.ref]);
+    assert.match(md, /- \*\*Ergebnis:\*\* Astro\n- \*\*Begründung:\*\* Schnell und ohne Server.*\n- Entschieden von der KI – vorläufig, noch nicht bestätigt · \d{4}-/);
+    assert.match(md, /- \*\*Ergebnis:\*\* So und so\n- Entschieden von dir · /);
+    assert.match((await api(`/projects/${q}/decisions.md?lang=en`)).body, /^# Decisions[\s\S]*Decided by the AI – provisional/);
+  });
+});
+
+describe("decision log over MCP (A92)", () => {
+  let p, before0;
+  before(async () => { p = await freshProject("decmcp"); before0 = (await api("/settings")).body; });
+  after(async () => { await api("/settings", { method: "PATCH", body: { language: before0.stored.includes("language") ? before0.settings.language : null } }); });
+
+  it("cotrack_add records a decision already made and tells the AI to name it; cotrack_list review shows it", async () => {
+    await api("/settings", { method: "PATCH", body: { language: "de" } });
+    const { text, error } = await mcp("cotrack_add", { project: p, kind: "D", title: "Datenbank: D1 statt Postgres", ...MADE });
+    assert.equal(error, false, text);
+    const ref = refOf(text);
+    assert.match(text, new RegExp(`Hinweis: ${ref} gilt vorläufig.*Prüfstapel`));
+    for (const t of [(await mcp("cotrack_status", { project: p })).text, (await mcp("cotrack_list", { project: p, status: "review" })).text]) {
+      assert.match(t.split("\n").find((l) => l.startsWith(ref + " ")), /\[vorläufig\] = Astro$/);
+    }
+    assert.doesNotMatch((await mcp("cotrack_list", { project: p })).text, new RegExp(ref), "not open");
+    assert.match((await mcp("cotrack_get", { project: p, ref })).text, /Ergebnis: Astro\nBegründung: .*\nEntschieden von: KI – vorläufig/);
+    const yes = await mcp("cotrack_update", { project: p, ref, confirmed: true });
+    assert.doesNotMatch(yes.text, /Hinweis: .*vorläufig/);
+    assert.match((await mcp("cotrack_get", { project: p, ref })).text, /Entschieden von: KI, vom Nutzer bestätigt/);
+    assert.match((await mcp("cotrack_changes", { project: p, after: 0 })).text, /confirmed_by=user/);
+  });
+
+  it("closing one without an outcome gets a note, with it none", async () => {
+    const bare = await add(p, { kind: "D", title: "Eins" }), full = await add(p, { kind: "D", title: "Zwei" });
+    assert.match((await mcp("cotrack_update", { project: p, ref: bare.ref, status: "done" })).text, /decided_by/);
+    assert.doesNotMatch((await mcp("cotrack_update", { project: p, ref: full.ref, result: "Ja", decided_by: "user" })).text, /\n.*decided_by/);
+  });
+
+  it("instructions and parameters explain it in both languages", async () => {
+    for (const language of ["de", "en"]) {
+      await api("/settings", { method: "PATCH", body: { language } });
+      const de = language === "de";
+      assert.match((await mcpRaw("initialize", { protocolVersion: "2025-06-18" })).instructions, de ? /als D mit decided_by "ai": vorläufig/ : /as D with decided_by "ai": provisional/);
+      const tools = Object.fromEntries((await mcpRaw("tools/list")).tools.map((t) => [t.name, t.inputSchema.properties]));
+      for (const name of ["cotrack_add", "cotrack_update"]) {
+        assert.deepEqual(tools[name].decided_by.enum, ["user", "ai"]);
+        assert.match(tools[name].decided_by.description, de ? /sparsam.*vorläufig/ : /sparingly.*provisional/);
+        assert.ok(tools[name].rationale && tools[name].result);
+      }
+      assert.match(tools.cotrack_update.confirmed.description, de ? /vorläufige Entscheidung/ : /provisional decision/);
+    }
+  });
+});
