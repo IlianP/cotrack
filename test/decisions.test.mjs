@@ -148,6 +148,8 @@ describe("decision log (A92)", () => {
     assert.equal((await patch(q, d.ref, { title: "Hosting wählen", status: "done", result: "Cloudflare" }, AI)).body.item.title, "Hosting wählen");
     const bare = await make({ result: "Cloudflare" });
     assert.deepEqual(log((await patch(q, bare.ref, { rationale: "Kostet nichts" }, AI)).body.item), log(d));
+    const click = await make({}); // closed with a click: a rationale alone would say what they decided
+    assert.equal((await patch(q, click.ref, { rationale: "Er will Cloudflare" }, AI)).body.error, "missing_field");
     // the AI's own decision instead: with a reason of its own, provisional, and the short line names it
     const since = (await api("/version")).body.version;
     assert.equal((await patch(q, d.ref, { result: "Vercel", decided_by: "ai" }, AI)).status, 400, "not with the human's reason");

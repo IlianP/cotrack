@@ -1732,8 +1732,9 @@ function decisionChanges(item, input, changes, actor) {
     next.decided_by = given("decided_by") ? normDecider(input.decided_by) : was || input.undo ? had.decided_by : null;
     if (!input.undo) {
       const byAi = actor !== "user", theirs = was && had.decided_by === "user";
-      // (a missing rationale the AI may add to the human's decision, that changes nothing about it)
-      if (byAi && theirs && !given("decided_by") && (next.result !== had.result || (had.rationale && next.rationale !== had.rationale))) {
+      // (a missing rationale the AI may add to an outcome of the human's; without an outcome it would tell what they decided)
+      const adds = had.result && next.result === had.result && !had.rationale;
+      if (byAi && theirs && !given("decided_by") && !adds && (next.result !== had.result || next.rationale !== had.rationale)) {
         throw new HttpError(400, "missing_field", "decided_by – the user made this decision: user (only if they said so) or ai (yours, provisional)");
       }
       if (next.result && !next.decided_by && byAi) throw new HttpError(400, "missing_field", "decided_by (user or ai)");

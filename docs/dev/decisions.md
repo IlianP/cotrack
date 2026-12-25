@@ -12,7 +12,7 @@ made is provisional until the human confirms it.
   `confirmed: true` (or `confirmed_by`) confirms, on an open decision it is a 400; the human changing outcome or rationale confirms, the AI
   changing them makes it provisional again. **For the AI `decided_by: "user"` is never inherited:** changing the outcome or an existing rationale of
   the human's decision needs `decided_by` in the same request (400 `missing_field`), and taken over as `ai` it needs a rationale of its own. Only
-  adding a missing rationale goes without. Reopened, `decided_by` and `confirmed_by` go, while `result` and `rationale` stay to read ("Bisher entschieden") until the next closing starts with an empty log. An undo
+  adding a missing rationale to an outcome goes without. Reopened, `decided_by` and `confirmed_by` go, while `result` and `rationale` stay to read ("Bisher entschieden") until the next closing starts with an empty log. An undo
   brings back exactly what was there. NULL in `decided_by` on a closed D = closed before the log existed, never
   backfilled: the list and `decisions.md` show the "Entschieden …" / "Ergebnis …" paragraph of its description instead (`oldOutcome`, worker and
   page, sync test).
