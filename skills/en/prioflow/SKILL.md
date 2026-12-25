@@ -94,8 +94,11 @@ Always one item at a time. Keep the context short: one to three sentences on wha
 - Two to four options with pros and cons in one line each, your recommendation first, with its reason.
 - If you have a tool for multiple-choice questions (e.g. `AskUserQuestion` in Claude Code), use it. Otherwise number the
   options and let the user answer with the number.
-- Once decided: append the result to the description ("Decided <date>: …") and set the status to `done`.
-  `cotrack_update` replaces the whole description, so read it first, then extend it. Create follow-up work as A right away.
+- Once decided: `cotrack_update` with `result` (the outcome in one sentence), `rationale` (why, with the options turned down)
+  and `decided_by: "user"`. That closes the decision; without `decided_by` it counts as yours and waits for the user's
+  yes. The description stays as it is. Create follow-up work as A right away.
+- If the server does not know `decided_by` yet: append "Decided <date>: …" to the description (read it first, `body` replaces
+  all of it) and set the status to `done`.
 
 **Task for the user (A, 👤)**
 - Prepare what you can (draft text, command, link), then give one concrete first step or a short guide with at most
@@ -106,8 +109,9 @@ Always one item at a time. Keep the context short: one to three sentences on wha
   "tell me when it's done", and move on to the next item. Ask once at the end of the round.
 
 **Review pile (`[for review]`, `[provisional]`)**: all of them in a row, one sentence each from the note on how to check, or outcome and rationale (`cotrack_get`), those
-checked in the same place together. "Looks good" → status `done`. If the user says what is missing → status `open` with
-`review_note` = what is missing.
+checked in the same place together. "Looks good" → status `done` for `[for review]`, `confirmed: true` for `[provisional]`. If the
+user says what is missing → status `open` with `review_note` = what is missing; if they object to a decision, `owner: "user"` as
+well. If they had made it themselves and it just was not noted: `result`, `rationale` and `decided_by: "user"`.
 
 **Task for the AI (A, 🤖)**: as an offer, at most once per round: "I can do A9 now – shall I?" If yes, do it (if it
 takes longer, after the current item) and return to the flow. If no, don't offer it again in this conversation.
