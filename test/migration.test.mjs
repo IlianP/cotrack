@@ -148,11 +148,11 @@ describe("migrations on a database in use (A89)", () => {
       const conv = await w.call(`${path}/${ref}/convert`, { method: "POST", body: { kind: "A" } });
       assert.equal(conv.body.from?.status, "done", JSON.stringify(conv.body));
       // decisions (0017): decided, reopened and listed as before; only an outcome needs the migration
-      const dec = (await w.call(path, { method: "POST", body: { kind: "D", title: "Wahl" } })).body.item;
+      const dec = (await w.call(path, { method: "POST", body: { kind: "D", title: "Wahl", seq: 5 } })).body.item; // (its counter is not in the copied data)
       const d1 = `${path}/${dec.ref}`;
-      const noLog = await w.call(d1, { method: "PATCH", body: { status: "done", result: "So" } });
+      const noLog = await w.call(d1, { method: "PATCH", body: { status: "done", decided_by: "user" } });
       assert.deepEqual([noLog.status, noLog.body.error], [503, "decisions_unavailable"]);
-      assert.equal((await w.call(path, { method: "POST", body: { kind: "D", title: "x", result: "So", decided_by: "user" } })).body.error, "decisions_unavailable");
+      assert.equal((await w.call(path, { method: "POST", body: { kind: "D", title: "x", decided_by: "user" } })).body.error, "decisions_unavailable");
       for (const status of ["done", "open", "done"]) assert.equal((await w.call(d1, { method: "PATCH", body: { status } })).body.item?.status, status);
       assert.ok((await w.call(`${path}?status=open&pile=1`)).body.items.length > 2);
       assert.match((await w.call(`/api/projects/${COPIED}/decisions.md?lang=de`)).body, new RegExp(`## ${dec.ref} Wahl`));

@@ -3186,7 +3186,7 @@ async function confirmDecision(it) {
 }
 // "Passt" and "Nacharbeit …" for an item up for review – on its card in Next and in its dialog. The text field is there from the
 // start (hidden), so an untouched dialog has nothing to save. keep: draft and open field survive live updates (Next).
-// For a decision of the AI (A92) the second is "Widersprechen …", and a reason is optional.
+// For a decision of the AI (A92) the second is "Einspruch …", and a reason is optional.
 function reviewActions(it, { ok, back, keep, more }) {
   const key = "rework:" + itemKey(it), dec = isProvisional(it);
   const area = h("textarea", { rows: 2, maxlength: REVIEW_NOTE_MAX, placeholder: tr(dec ? "dObjectPh" : "rvWhatPh"), "data-rework": key,
@@ -6463,7 +6463,7 @@ async function openDecisions() {
   const day = (iso) => (iso ? new Date(iso).toLocaleDateString(LOCALE, { dateStyle: "medium" }) : "");
   openDialog(
     h("h3", null, tr("decTitle"), h("button", { class: "close-x", "aria-label": tr("close"), title: tr("close") }, "×")),
-    list.length ? h("ul", { class: "dec-list", style: `--kc:${kindBy("D")?.color || "#d97706"}` }, list.map((it) => h("li", { class: isProvisional(it) ? "open" : null },
+    list.length ? h("ul", { class: "dec-list", style: `--kc:${kindBy("D")?.color || "#d97706"}` }, list.map((it) => h("li", null,
       h("div", { class: "dec-top" }, h("button", { type: "button", class: "ref", title: tr("openRef", refLabel(it)), onclick: () => openEdit(it) }, refLabel(it)), h("b", null, it.title)),
       it.result ? h("p", null, it.result) : null,
       it.rationale ? h("p", { class: "small" }, it.rationale) : null,
