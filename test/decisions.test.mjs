@@ -152,6 +152,32 @@ describe("decision log (A92)", () => {
     assert.match(md, /- \*\*Ergebnis:\*\* So und so\n- Entschieden von dir · /);
     assert.match((await api(`/projects/${q}/decisions.md?lang=en`)).body, /^# Decisions[\s\S]*Decided by the AI – provisional/);
   });
+
+  it("decisions closed before there was a log: the outcome is read from their description, nothing is written", async () => {
+    const q = await freshProject("decold");
+    const old = async (body) => {
+      const d = await add(q, { kind: "D", title: "Alt", body });
+      await patch(q, d.ref, { status: "done" }, AI); // closed by the AI without a word: nothing is known about who decided
+      return d.ref;
+    };
+    // as they look on a board that has been in use
+    const cases = [
+      ["Entschieden (16.12.): A – freie Labels je Punkt; Filter nur, wenn genutzt.\nUmsetzung: A167.", "Entschieden (16.12.): A – freie Labels je Punkt; Filter nur, wenn genutzt. Umsetzung: A167."],
+      ["a) Eins\nb) Zwei\n\nErgebnis (11.12.2026): Zwei\n\nNebenbei: x", "Ergebnis (11.12.2026): Zwei"],
+      ["Entschieden 11.12. (Nutzer: „gut“), jeweils die Empfehlung:\n1. Alles\n2. Nacheinander", "Entschieden 11.12. (Nutzer: „gut“), jeweils die Empfehlung: 1. Alles 2. Nacheinander"],
+      ["Outcome: teal", "Outcome: teal"],
+      ["Entscheidung: Petrol", "Entscheidung: Petrol"],
+      ["Entscheidungen brauchen Zeit.\nEntscheidung nötig bis Freitag\nErgebnisse folgen", null],
+      [null, null],
+    ];
+    for (const [body, want] of cases) {
+      const ref = await old(body);
+      const md = (await api(`/projects/${q}/decisions.md?lang=de`)).body.split(`## ${ref} `)[1].split("\n");
+      assert.equal(md[2], `- ${want ?? "Kein Ergebnis festgehalten."}`);
+      assert.match(md[3], /^- \d{4}-\d\d-\d\d · /, "not said who");
+      assert.deepEqual(log(await item(q, ref)), ["done", null, null, null, null], "left as it is");
+    }
+  });
 });
 
 describe("decision log over MCP (A92)", () => {

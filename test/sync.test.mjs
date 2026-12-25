@@ -159,8 +159,8 @@ describe("copies of the same rule agree", () => {
   it("decision log: who may decide, and which decisions are provisional", () => {
     same("DECISION_KIND", "worker", "ui");
     same("DECIDERS", "worker", "ui");
-    const body = (code) => /function isProvisional\(it\) \{\n([\s\S]*?)\n\}/.exec(code)[1];
-    assert.equal(body(src.ui), body(src.worker));
+    const body = (code, name) => new RegExp(`function ${name}\\(it\\) \\{\\n([\\s\\S]*?)\\n\\}`).exec(code)[1];
+    for (const name of ["isProvisional", "oldOutcome"]) assert.equal(body(src.ui, name), body(src.worker, name), name);
   });
 
   it("sub-items: worker and web app read the same lines", () => {

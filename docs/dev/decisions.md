@@ -10,7 +10,9 @@ made is provisional until the human confirms it.
   `rationale`; an outcome from the AI must say who decided; closed with the user token without a word = decided by the user. `confirmed: true`
   (or `confirmed_by`) confirms; the human changing outcome or rationale confirms, the AI changing them makes it provisional again. Reopened, `decided_by`
   and `confirmed_by` go, while `result` and `rationale` stay to read ("Bisher entschieden") until the next closing starts with an empty log. An undo
-  brings back exactly what was there. NULL in `decided_by` on a closed D = closed before the log existed, never backfilled.
+  brings back exactly what was there. NULL in `decided_by` on a closed D = closed before the log existed, never
+  backfilled: the list and `decisions.md` show the "Entschieden …" / "Ergebnis …" paragraph of its description instead (`oldOutcome`, worker and
+  page, sync test).
 - **Review pile**: `buildFooter` counts provisional ones in `toReview` and names them under "zur Abnahme" in the short line – also one that
   lost its confirmation –, a confirmation under "erledigt" (`changedSince` looks for `confirmed_by` in the event data, whatever its value); `src/next-footer.js` likewise. Lists leave them out of
   `status=open|review` unless `pile=1` is sent – the web app always does, `cotrack_list` with `status review`, too. `cotrack_status` adds them itself.

@@ -161,7 +161,8 @@
     die KI eine bestätigte Entscheidung, liegt sie wieder im Prüfstapel.
   - Was du festgelegt hast, ändert die KI weiterhin nicht von sich aus (v2.21): Bei Widerspruch fragt sie.
   - **Web-App:** ☰ → Entscheidungen zeigt alle, neueste zuerst, und kopiert sie als Markdown (auch `decisions.md` der API). In Next
-    und im Punkt trägst du das Ergebnis direkt ein. Ältere Entscheidungen ohne Eintrag bleiben, wie sie sind.
+    und im Punkt trägst du das Ergebnis direkt ein. Ältere Entscheidungen bleiben, wie sie sind; die Liste liest ihr Ergebnis aus der
+    Beschreibung („Entschieden …“, „Ergebnis …“).
   - Prompt unverändert; die Regel steht in der Server-Anweisung und bei `decided_by`.
 - **Warnungen bekommen eine Antwort (v3.1, Entscheidung D28, A91):** Eine offene Warnung ist entweder **ungeklärt** oder hat eine
   **Maßnahme**; geschlossen wird sie mit einem **Ausgang**.

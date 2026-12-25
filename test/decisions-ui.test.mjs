@@ -149,19 +149,23 @@ describe("web app: decision log (A92)", { skip }, () => {
     const p = await freshProject("declist");
     const d = await add(p, { kind: "D", title: "Alt" });
     await api(`/projects/${p}/items/${d.ref}`, { method: "PATCH", body: { status: "done" } });
+    const before = await add(p, { kind: "D", title: "Von früher", body: "Vor- und Nachteile\n\nEntschieden (3.11.): " + "Petrol, ".repeat(60) });
+    await api(`/projects/${p}/items/${before.ref}`, { method: "PATCH", token: AI, body: { status: "done" } });
     const a = await add(p, { kind: "D", title: "Neu", ...MADE });
     const { page, errors, close } = await open(p, { viewport: { width: 390, height: 844 } });
     await page.locator("#board .item").first().waitFor();
     await page.evaluate(() => openDecisions());
     const rows = page.locator("dialog[open] .dec-list li");
     await rows.first().waitFor();
-    assert.deepEqual(await rows.locator(".dec-top b").allTextContents(), ["Neu", "Alt"]);
+    assert.deepEqual(await rows.locator(".dec-top b").allTextContents(), ["Neu", "Von früher", "Alt"]);
     assert.match(await rows.nth(0).textContent(), /Ohne <b>Kürzel<\/b>.*Kurz; mit Kürzel verworfen\..*Entschieden von der KI.*vorläufig/);
-    assert.match(await rows.nth(1).textContent(), /Entschieden von dir/);
+    // one from before there was a log: its outcome from the description, shortened
+    assert.match(await rows.nth(1).textContent(), /Von früherEntschieden \(3\.11\.\): Petrol, .{100,230} …Ergebnis steht in der Beschreibung · /);
+    assert.match(await rows.nth(2).textContent(), /Entschieden von dir/);
     assert.ok(await page.evaluate(() => { const d = document.querySelector("dialog[open]"); return d.scrollWidth <= d.clientWidth; }), "fits the phone");
     await rows.nth(0).locator(".ref").click();
     await page.locator("dialog[open] .rv-box").waitFor();
-    assert.equal(a.ref, "D2");
+    assert.equal(a.ref, "D3");
     assert.deepEqual(errors, []);
     await close();
   });

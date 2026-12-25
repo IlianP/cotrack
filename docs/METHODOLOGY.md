@@ -161,7 +161,8 @@
     confirmed decision, it goes back to the review pile.
   - What you have settled the AI still does not change on its own (v2.21): when something contradicts it, it asks.
   - **Web app:** ☰ → Decisions lists them all, newest first, and copies them as Markdown (also `decisions.md` in the API). In Next
-    and in the item you enter the outcome directly. Older decisions without an entry stay as they are.
+    and in the item you enter the outcome directly. Older decisions stay as they are; the list reads their outcome from the
+    description ("Decided …", "Outcome …").
   - Prompt unchanged; the rule lives in the server's instructions and at `decided_by`.
 - **Warnings get an answer (v3.1, decision D28, A91):** An open warning either has **no answer yet** or has a **measure**; it is
   closed with an **outcome**.

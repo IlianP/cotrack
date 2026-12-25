@@ -1397,7 +1397,7 @@ const STRINGS = {
     dProvisional: "vorläufig", dProvisionalTitle: "Von der KI entschieden – gilt, bis du bestätigst oder widersprichst",
     dResult: "Ergebnis", dResultPh: "z. B. Mehrzeilig behalten", dRationale: "Begründung", dRationalePh: "Warum – und was hast du verworfen?",
     dAi: "Die KI hat entschieden:", dBy: { user: "Entschieden von dir", ai: "Entschieden von der KI", confirmed: "Entschieden von der KI, von dir bestätigt" },
-    dNone: "Kein Ergebnis festgehalten.", dOld: "Bisher entschieden (gilt nicht mehr):",
+    dNone: "Kein Ergebnis festgehalten", dInBody: "Ergebnis steht in der Beschreibung", dOld: "Bisher entschieden (gilt nicht mehr):",
     dDecide: "Entscheiden …", dChange: "Ändern …", dAddResult: "Ergebnis nachtragen …", dSaveNow: "Speichern",
     dObject: "Einspruch …", dObjectWhat: "Was spricht dagegen? (freiwillig)", dObjectPh: "z. B. Zu teuer, ich will beim alten Anbieter bleiben", dReopen: "Wieder öffnen",
     dObjection: "Dein Einwand:", dObjectionField: "Einwand gegen die bisherige Entscheidung",
@@ -1709,7 +1709,7 @@ const STRINGS = {
     dProvisional: "provisional", dProvisionalTitle: "Decided by the AI – stands until you confirm or object",
     dResult: "Outcome", dResultPh: "e.g. keep multi-line", dRationale: "Rationale", dRationalePh: "Why – and what did you turn down?",
     dAi: "The AI decided:", dBy: { user: "Decided by you", ai: "Decided by the AI", confirmed: "Decided by the AI, confirmed by you" },
-    dNone: "No outcome recorded.", dOld: "Decided before (no longer applies):",
+    dNone: "No outcome recorded", dInBody: "The outcome is in the description", dOld: "Decided before (no longer applies):",
     dDecide: "Decide …", dChange: "Change …", dAddResult: "Add the outcome …", dSaveNow: "Save",
     dObject: "Object …", dObjectWhat: "What speaks against it? (optional)", dObjectPh: "e.g. Too expensive, I want to stay with the old provider", dReopen: "Open again",
     dObjection: "Your objection:", dObjectionField: "Objection to the earlier decision",
@@ -2307,6 +2307,13 @@ function isProvisional(it) {
   return it.kind === DECISION_KIND && it.status === "done" && it.decided_by === "ai" && !it.confirmed_by;
 }
 const inPile = (i) => isReview(i) || isProvisional(i);
+// The outcome of a decision closed before there was a log: from its description (as in src/worker.js).
+function oldOutcome(it) {
+  if (it.result) return null;
+  const body = String(it.body || "");
+  const at = body.search(/^[ \t]*(?:(?:entschieden|ergebnis|decided|outcome)(?!\p{L})|(?:entscheidung|decision)\s*[:(])/imu);
+  return at < 0 ? null : body.slice(at).split(/\n\s*\n/)[0].replace(/\s+/g, " ").trim();
+}
 const turnOf = (i) => (inPile(i) ? "user" : i.owner || kindBy(i.kind)?.default_owner || "");
 // short (the board): the outcome without its rationale
 function reviewLine(it, short) {
@@ -5970,8 +5977,8 @@ function warningBox(it, close) {
   return box;
 }
 
-// Who made the decision, in words; one closed before the log existed says only that nothing was recorded.
-const decidedBy = (it) => (it.decided_by ? tr("dBy." + (it.confirmed_by ? "confirmed" : it.decided_by)) : tr("dNone"));
+// Who made the decision, in words; one closed before there was a log says where its outcome is, if anywhere.
+const decidedBy = (it) => (it.decided_by ? tr("dBy." + (it.confirmed_by ? "confirmed" : it.decided_by)) : tr(oldOutcome(it) ? "dInBody" : "dNone"));
 // The box at the top of a decision's dialog (A92): record the outcome of an open one, or read – and correct – that of a closed one.
 // close(fields) saves the dialog with them.
 function decisionBox(it, close) {
@@ -6467,11 +6474,12 @@ async function openDecisions() {
   catch (err) { return toast(tr("error", err.message)); }
   const list = demoVisible(items).filter((i) => i.status === "done").sort((a, b) => String(b.closed_at).localeCompare(String(a.closed_at)));
   const day = (iso) => (iso ? new Date(iso).toLocaleDateString(LOCALE, { dateStyle: "medium" }) : "");
+  const short = (s) => (s.length > 240 ? s.slice(0, 240).trimEnd() + " …" : s);
   openDialog(
     h("h3", null, tr("decTitle"), h("button", { class: "close-x", "aria-label": tr("close"), title: tr("close") }, "×")),
     list.length ? h("ul", { class: "dec-list", style: `--kc:${kindBy("D")?.color || "#d97706"}` }, list.map((it) => h("li", null,
       h("div", { class: "dec-top" }, h("button", { type: "button", class: "ref", title: tr("openRef", refLabel(it)), onclick: () => openEdit(it) }, refLabel(it)), h("b", null, it.title)),
-      it.result ? h("p", null, it.result) : null,
+      it.result ? h("p", null, it.result) : oldOutcome(it) ? h("p", null, short(oldOutcome(it))) : null,
       it.rationale ? h("p", { class: "small" }, it.rationale) : null,
       h("p", { class: "small dec-by" }, decidedBy(it), " · ", day(it.closed_at),
         isProvisional(it) ? h("span", { class: "pill st-review", title: tr("dProvisionalTitle") }, tr("dProvisional")) : null)))) : h("p", { class: "small" }, tr("decEmpty")),

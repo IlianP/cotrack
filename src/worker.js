@@ -1347,6 +1347,15 @@ export function isProvisional(it) {
   return it.kind === DECISION_KIND && it.status === "done" && it.decided_by === "ai" && !it.confirmed_by;
 }
 
+// A decision closed before there was a log (A92) tells its outcome in the description – "Entschieden (16.12.): …", "Ergebnis: …",
+// "Outcome …": from that line to the end of the paragraph, on one line; null when there is none. Same function in src/ui.html.
+function oldOutcome(it) {
+  if (it.result) return null;
+  const body = String(it.body || "");
+  const at = body.search(/^[ \t]*(?:(?:entschieden|ergebnis|decided|outcome)(?!\p{L})|(?:entscheidung|decision)\s*[:(])/imu);
+  return at < 0 ? null : body.slice(at).split(/\n\s*\n/)[0].replace(/\s+/g, " ").trim();
+}
+
 function parseRef(ref) {
   const m = String(ref || "").toUpperCase().match(REF_RE);
   if (!m) throw new HttpError(400, "invalid_ref", ref);
@@ -2466,7 +2475,7 @@ export function buildDecisionsMarkdown(project, items, origin, lang = "de") {
   if (!made.length) lines.push(T.decisionsNone, "");
   for (const it of made) {
     lines.push(`## ${it.ref} ${flat(it.title)}`, "");
-    lines.push(it.result ? `- **${T.decisionResult}:** ${flat(it.result)}` : `- ${T.decisionUnknown}`);
+    lines.push(it.result ? `- **${T.decisionResult}:** ${flat(it.result)}` : `- ${oldOutcome(it) || T.decisionUnknown}`);
     if (it.rationale) lines.push(`- **${T.decisionRationale}:** ${flat(it.rationale)}`);
     lines.push(`- ${it.decided_by ? T.decisionBy(it.decided_by, it.confirmed_by) + " · " : ""}${String(it.closed_at || "").slice(0, 10)} · ${origin}/#${encodeURIComponent(project.slug)}/${it.ref}`, "");
   }

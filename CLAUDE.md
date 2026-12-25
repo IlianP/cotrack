@@ -61,8 +61,8 @@ the guard rails: what breaks silently when it is missed.
 - Held twice – keep in sync (`src/worker.js` ↔ `src/ui.html` unless named): `SIZED_KINDS`/`EFFORTS`/`BENEFITS`;
   `REVIEW_KINDS`, `REVIEW_NOTE_MAX`, `MEASURE_KINDS`, `RESOLUTIONS`, `warningState`, the statuses (also `STATUS` in `src/mcp.js`); `MAX_SOURCES`; `MAX_ALSO_IN`; `MAX_LABELS`/`LABEL_MAX`/`LABEL_RE`; the sub-item regex `CHECK_LINE_RE`
   (`parseChecks`); the order of Next (`nextItems` in `src/next-footer.js` ↔ `nextQueue`); reference keys (`itemKey`, `waitKeys`, `keyLabel` ↔ `waitKey`, `keyRef`); `repoList`; footer markers
-  (`groupMark` ↔ `mark`); `TITLE_TARGET` and `BODY_HINT_AT` (`src/mcp.js` ↔ `src/ui.html`); `DECISION_KIND`/`DECIDERS`/`isProvisional`; `UNDO_FIELDS` (page) ⊆
-  `EXPECT_COLS` (worker); `const UI_VERSION` in `src/ui.html` holds its placeholder exactly once; `demo/data.mjs` ↔
+  (`groupMark` ↔ `mark`); `TITLE_TARGET` and `BODY_HINT_AT` (`src/mcp.js` ↔ `src/ui.html`);
+  `DECISION_KIND`/`DECIDERS`/`isProvisional`/`oldOutcome`; `UNDO_FIELDS` (page) ⊆ `EXPECT_COLS` (worker); `const UI_VERSION` in `src/ui.html` holds its placeholder exactly once; `demo/data.mjs` ↔
   `demo/data.en.mjs`; `demo/data.mjs` ↔ the event format in `src/worker.js`.
 
 ## Features – read the file in `docs/dev/` first
