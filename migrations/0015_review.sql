@@ -8,8 +8,15 @@
 -- there is no "DROP TABLE IF EXISTS items_new" – should that table ever be left over, the migration must stop, not delete it.
 --
 -- The worker before this version runs unchanged on the new table (it never writes "review"). Going back to it while items are in
--- review: first `UPDATE items SET status = 'open' WHERE status = 'review'` – the old version knows no such status and would hide
--- them. The table itself can stay. See docs/dev/review.md.
+-- review: the old version knows no such status and would hide them, so first (keeping the note, which would otherwise read as
+-- "needs work" once the new version is back):
+--   UPDATE items SET body = COALESCE(body || char(10), '') || 'Prüfhinweis: ' || review_note
+--     WHERE status = 'review' AND review_note IS NOT NULL;
+--   UPDATE items SET status = 'open', review_note = NULL WHERE status = 'review';
+-- The table itself can stay. See docs/dev/review.md.
+--
+-- Only ever run this through `wrangler d1 migrations apply` (npm run db:migrate), which runs each file once. Run by hand a second
+-- time it would drop every column added later without an error.
 CREATE TABLE items_new (
   id            TEXT PRIMARY KEY,
   project_slug  TEXT NOT NULL REFERENCES projects(slug) ON DELETE CASCADE,

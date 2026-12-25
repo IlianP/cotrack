@@ -412,6 +412,7 @@ function updateItem(p, item, input, actor, t) {
   }
   if ("also_in" in changes) data = { ...data, also_in_was: item.also_in ?? null };
   if ("waiting_on" in changes) data = { ...data, waiting_on_was: item.waiting_on ?? null };
+  if ("mitigates" in changes) data = { ...data, mitigates_was: item.mitigates ?? null };
   Object.assign(item, changes, { updated_at: iso(t), updated_by: actor });
   event(p, `${item.kind}${item.seq}`, action, actor, data, t);
 }

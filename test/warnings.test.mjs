@@ -53,6 +53,39 @@ describe("measures against a warning (A91)", () => {
     assert.deepEqual((await listed(p, "W3")).measures.map((m) => m.ref), [r.body.to.ref], "the converted idea no longer counts");
   });
 
+  it("shown in another project: references carry the code, and that project notices changes of the measures", async () => {
+    const code = () => "X" + Math.random().toString(36).replace(/[^a-z]/g, "").toUpperCase().slice(0, 3).padEnd(3, "Q");
+    const [cf, ci] = [code(), code()];
+    const f = await freshProject("wfrom", { code: cf }), i = await freshProject("winto", { code: ci });
+    await add(f, { kind: "W", title: "Geteilt", also_in: i });
+    await add(i, { kind: "A", title: "Etwas ganz anderes", owner: "ai" });
+    await add(i, { kind: "W", title: "Eigene" });
+    const version = async () => (await api(`/projects/${i}/version`)).body.version;
+    let v = await version();
+    const moved = async (what) => { const n = await version(); assert.ok(n > v, what); v = n; };
+    const m = await add(f, { kind: "A", title: "Maßnahme", owner: "ai", mitigates: "W1" });
+    await moved("a new measure");
+    await patch(f, m.ref, { also_in: i });
+    v = await version();
+    const text = (await api(`/projects/${i}/items?format=text&lang=de`)).body.split("\n");
+    assert.match(text.find((l) => l.startsWith(`${cf}:W1`)), new RegExp(`🛡${cf}:A1`));
+    assert.match(text.find((l) => l.startsWith(`${cf}:A1`)), new RegExp(`🛡${cf}:W1`));
+    await patch(f, m.ref, { also_in: "" });
+    v = await version();
+    await patch(f, m.ref, { status: "done" });
+    await moved("a finished measure");
+    assert.match(await footer(i), new RegExp(`${cf}:W1 ✓${cf}:A1 Geteilt`));
+    assert.match((await mcp("cotrack_changes", { project: i, after: v - 1 })).text, new RegExp(`${cf}:A1 done`));
+    await patch(f, m.ref, { mitigates: "" });
+    await moved("a link taken away");
+    await patch(f, m.ref, { title: "Hat nichts mehr damit zu tun" });
+    assert.equal(await version(), v, "no longer linked: not this project's business");
+    await patch(f, m.ref, { mitigates: "W1" });
+    v = await version();
+    await api(`/projects/${f}/items/${m.ref}`, { method: "DELETE" });
+    await moved("a deleted measure");
+  });
+
   it("refuses what cannot be a measure: typos, other kinds, other projects", async () => {
     const a = await add(p, { kind: "A", title: "x", owner: "ai" });
     for (const mitigates of ["W99", "A1", "Quatsch"]) assert.equal((await patch(p, a.ref, { mitigates })).status, 400, mitigates);
@@ -111,6 +144,11 @@ describe("how a warning ended (A91)", () => {
     const w = await add(p, { kind: "W", title: "Tritt ein" });
     const r = await api(`/projects/${p}/items/${w.ref}/convert`, { method: "POST", body: { kind: "A" } });
     assert.deepEqual([r.body.from.resolution, r.body.from.status, r.body.to.mitigates], ["occurred", "done", null]);
+    // one accepted before: the reason and the date to look again belonged to accepting it
+    const x = await add(p, { kind: "W", title: "Doch noch" });
+    await patch(p, x.ref, { resolution: "accepted", result: "Unwahrscheinlich", due: "2027-02-17" });
+    const c = (await api(`/projects/${p}/items/${x.ref}/convert`, { method: "POST", body: { kind: "A" } })).body.from;
+    assert.deepEqual([c.resolution, c.result, c.due], ["occurred", null, null]);
   });
 
   it("the AI: closing without an outcome gets a note; accepted warnings come back in cotrack_status when their date has come", async () => {

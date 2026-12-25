@@ -82,6 +82,7 @@ describe("review pile (A89)", () => {
     assert.equal((await patch(p, a.ref, { status: "review" }, AI)).status, 400, "delivered again: how to check it is asked for anew");
     const again = (await patch(p, a.ref, { status: "review", review_note: "Am Tablet ansehen" }, AI)).body.item;
     assert.equal(again.review_note, "Am Tablet ansehen");
+    assert.equal((await patch(p, a.ref, { review_note: "" }, AI)).status, 400, "the AI cannot take the note away while it is in review");
     assert.equal((await patch(p, a.ref, { status: "doing" }, AI)).body.item.review_note, null, "taken back by the AI: nothing is missing");
     const log = (await events(p, a.ref)).filter((e) => e.data && "review_note" in e.data).map((e) => e.data.review_note);
     assert.deepEqual(log, [null, "Am Tablet ansehen", "Auf dem Tablet ist der Knopf abgeschnitten", "Filter antippen"]);
@@ -131,6 +132,13 @@ describe("review pile over MCP (A89)", () => {
     for (const t of ["PR #77 (Methodik) prüfen und mergen", "Neue Ansicht am Handy ausprobieren", "Try out the new filter", "Review pull request 12"]) assert.equal(await hint(t), true, t);
     for (const t of ["Versicherung prüfen", "Testament aufsetzen", "Preise vergleichen", "Vertrag testweise kündigen"]) assert.equal(await hint(t), false, t);
     assert.equal(await hint("PR #78 prüfen", "ai"), false, "the AI's own");
+  });
+
+  it("the AI closing its own review is reminded that this takes the user's word", async () => {
+    const ref = refOf((await mcp("cotrack_add", { project: p, kind: "A", title: "Selbst abgenommen", review_note: "Ansehen" })).text);
+    assert.match((await mcp("cotrack_update", { project: p, ref, status: "done" })).text, /„Passt“|they said it is fine/);
+    const plain = refOf((await mcp("cotrack_add", { project: p, kind: "A", title: "Ohne Abnahme", owner: "ai" })).text);
+    assert.doesNotMatch((await mcp("cotrack_update", { project: p, ref: plain, status: "done" })).text, /\n/);
   });
 
   it("a note without the status says so", async () => {

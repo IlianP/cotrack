@@ -539,20 +539,38 @@ export async function linkedScope(db, slug) {
       .all();
     for (const r of results) if (waitKeys(r).some((k) => shownHere.has(k))) keys.add(itemKey(r));
   }
+  // Measures of a warning shown here (A91): what they are and whether they are done is part of what this project shows.
+  const warnings = shared.filter((x) => x.r.match(REF_RE)?.[1] === WARNING_KIND);
+  if (warnings.length) {
+    try {
+      const { results } = await db
+        .prepare("SELECT project_slug, kind || seq AS ref, mitigates FROM items WHERE mitigates IS NOT NULL AND project_slug IN (SELECT value FROM json_each(?))")
+        .bind(JSON.stringify([...new Set(warnings.map((x) => x.s))]))
+        .all();
+      for (const r of results) if (refList(r.mitigates).some((w) => shownHere.has(`${r.project_slug}:${w}`))) keys.add(itemKey(r));
+    } catch (err) {
+      if (!missingWarnings(err)) throw err; // before migration 0016 there are none
+    }
+  }
   // A removed dependency – or a deleted (or restored) item that had one – is only (or also) left in its event:
   // waiting_on_was (or the deleted item's snapshot). Match it against ours ("slug:A1" from other projects) and against
   // the items shown here ("A1" from their home project), so the version still moves and cotrack_changes reports it.
   const was = `(CASE WHEN json_valid(events.data) THEN ',' || COALESCE(json_extract(events.data, '$.waiting_on_was'),
     CASE WHEN events.action IN ('deleted', 'restored') THEN json_extract(events.data, '$.waiting_on') END) || ',' END)`;
+  // Likewise a measure taken away or deleted: only its event still names the warning (mitigates_was, or the deleted item's snapshot).
+  const against = `(CASE WHEN json_valid(events.data) THEN ',' || COALESCE(json_extract(events.data, '$.mitigates_was'),
+    CASE WHEN events.action = 'deleted' THEN json_extract(events.data, '$.mitigates') END) || ',' END)`;
   const where = [
     "events.project_slug = ?",
     "(events.data LIKE '%\"also_in%' AND events.data LIKE ?)",
     "events.project_slug || ':' || events.item_ref IN (SELECT value FROM json_each(?))",
     `(events.data LIKE '%waiting_on%' AND (${was} LIKE ? OR EXISTS (SELECT 1 FROM json_each(?) j
       WHERE events.project_slug = json_extract(j.value, '$.s') AND ${was} LIKE '%,' || json_extract(j.value, '$.r') || ',%')))`,
+    `(events.data LIKE '%"mitigates%' AND EXISTS (SELECT 1 FROM json_each(?) j
+      WHERE events.project_slug = json_extract(j.value, '$.s') AND ${against} LIKE '%,' || json_extract(j.value, '$.r') || ',%'))`,
   ].join(" OR ");
   // JSON lists keep the number of bound values small (D1 allows 100 per query).
-  return { where, args: [slug, `%${slug}%`, JSON.stringify([...keys]), `%,${slug}:%`, JSON.stringify(shared)] };
+  return { where, args: [slug, `%${slug}%`, JSON.stringify([...keys]), `%,${slug}:%`, JSON.stringify(shared), JSON.stringify(warnings)] };
 }
 
 // ?after= (newer than, for catching up) and ?before= (older than, for paging back); newest first, at most 500.
@@ -1558,7 +1576,7 @@ export async function updateItem(db, project, item, input, actor, { client } = {
       const had = item.review_note ?? null; // undefined before migration 0015
       const note = "review_note" in input ? reviewNote(input.review_note) : keepsNote(item.status, changes.status) ? had : null;
       if (note !== had) changes.review_note = note;
-      if (changes.status === "review") assertReview(item.kind, note, actor);
+      if ((changes.status ?? item.status) === "review") assertReview(item.kind, note, actor);
     }
     if ("mitigates" in input) {
       const mitigates = await normMitigates(db, input.mitigates, item.project_slug, item.kind, { known: item.mitigates, undo: input.undo });
@@ -1589,6 +1607,7 @@ export async function updateItem(db, project, item, input, actor, { client } = {
     if ("also_in" in changes) data = { ...data, also_in_was: item.also_in ?? null };
     // Likewise for dependencies: a removed link is otherwise gone from the items (see linkedScope).
     if ("waiting_on" in changes) data = { ...data, waiting_on_was: item.waiting_on ?? null };
+    if ("mitigates" in changes) data = { ...data, mitigates_was: item.mitigates ?? null };
     // The session is a note on the event ("session"), not a field change – null when the link was removed.
     data = Object.fromEntries(Object.entries(data).filter(([c]) => !SESSION_COLS.includes(c)));
     if (session || "last_session" in changes) data.session = session ?? null;
@@ -1871,14 +1890,16 @@ export async function convertItem(db, project, item, input, actor, { client } = 
   // The idea was last worked on where it was accepted (D35).
   const sessionSql = session && (await sessionColumns(db)) ? ", last_session = ?, first_session = COALESCE(first_session, ?)" : "";
   // A warning turned into an action or decision has occurred (A91; the column exists since migration 0016).
+  // The reason and the date to look again belonged to accepting it.
   const occurred = item.kind === WARNING_KIND && item.resolution !== undefined;
+  const ended = occurred ? { resolution: "occurred", ...(item.result ? { result: null } : {}), ...(item.resolution === "accepted" && item.due ? { due: null } : {}) } : {};
   await db.batch([
     db
       .prepare(
-        `UPDATE items SET status = 'done', converted_to = ?, closed_at = ?, updated_at = ?, updated_by = ?${occurred ? ", resolution = 'occurred'" : ""}${sessionSql} WHERE id = ?`,
+        `UPDATE items SET status = 'done', converted_to = ?, closed_at = ?, updated_at = ?, updated_by = ?${Object.keys(ended).map((c) => `, ${c} = ?`).join("")}${sessionSql} WHERE id = ?`,
       )
-      .bind(target.ref, t, t, actor, ...(sessionSql ? [session, session] : []), item.id),
-    eventStmt(db, project.slug, item.ref, "converted", actor, { to: target.ref, ...(occurred ? { resolution: "occurred" } : {}), ...(session ? { session } : {}), ...clientNote(client) }, t),
+      .bind(target.ref, t, t, actor, ...Object.values(ended), ...(sessionSql ? [session, session] : []), item.id),
+    eventStmt(db, project.slug, item.ref, "converted", actor, { to: target.ref, ...ended, ...(session ? { session } : {}), ...clientNote(client) }, t),
   ]);
   return { from: await getItemByRef(db, project.slug, item.ref), to: target };
 }
@@ -2075,7 +2096,7 @@ export function buildFooter(
         const next = succ.get(itemKey(it)) || [];
         const waits = waitKeys(it).filter((k) => stillOpen(it, k) && !shownKeys.has(k));
         // its measures are done: is it settled?
-        const settled = warningState(it) === "check" ? `✓${it.measures.map((m) => m.ref).join(",")}` : "";
+        const settled = warningState(it) === "check" ? `✓${it.measures.map((m) => lbl(`${it.project_slug}:${m.ref}`)).join(",")}` : "";
         const marks = [settled, next.length ? `▶${next.map(lbl).join(",")}` : "", waits.length ? `⏸${waits.map(lbl).join(",")}` : ""].filter(Boolean);
         const progress = checkProgress(it);
         return `${lbl(itemKey(it))}${marks.length ? " " + marks.join(" ") : ""} ${shortLabel(it)}${progress ? " " + progress : ""}`;
@@ -2374,8 +2395,8 @@ export function itemsAsText(items, kinds, { withProject = false, lang = "de", vi
       parts.push(`⇄${refList(it.also_in).map((s) => codes?.get(s) || s).join(",")}`);
     }
     // 🛡 = measure (A91): on a warning its measures (✓ = done), on an action or idea the warnings it is against
-    if (warningState(it) && it.measures.length) parts.push(`🛡${it.measures.map((m) => (isOpenItem(m) ? "" : "✓") + m.ref).join(",")}`);
-    if (it.mitigates) parts.push(`🛡${it.mitigates}`);
+    if (warningState(it) && it.measures.length) parts.push(`🛡${it.measures.map((m) => (isOpenItem(m) ? "" : "✓") + lbl(`${it.project_slug}:${m.ref}`)).join(",")}`);
+    if (it.mitigates) parts.push(`🛡${refList(it.mitigates).map((r) => lbl(`${it.project_slug}:${r}`)).join(",")}`);
     if (it.status !== "open") parts.push(`[${isProvisional(it) ? T.provisional : T.resolutions[it.resolution] || T.statuses[it.status]}]`);
     // what was decided (A92); on a decision that is open again it no longer counts
     if (it.kind === DECISION_KIND && it.status === "done" && it.result) parts.push(`= ${clip(it.result, 100)}`);

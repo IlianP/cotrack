@@ -726,6 +726,8 @@ const MSG = {
     recheck: (list) => `Akzeptierte Warnungen mit erreichtem Prüftermin – noch vertretbar? ${list}`,
     checkTask:
       "Hinweis: Das klingt nach einer Prüf-Aufgabe für den Nutzer. Besser: deine eigene Aufgabe dazu auf status \"review\" mit review_note setzen und diesen Punkt verwerfen (\"dropped\"). Hat er ihn ausdrücklich gewünscht, ignorieren.",
+    selfAccepted:
+      "Hinweis: Abgenommen. Das gilt nur, wenn der Nutzer „Passt“ gesagt hat – sonst zurück auf status \"review\".",
     reviewOnlyNote:
       "Hinweis: review_note ist gespeichert, der Punkt ist aber nicht zur Abnahme. Dafür zusätzlich status \"review\" senden.",
     ideaHint: (n) =>
@@ -809,6 +811,8 @@ const MSG = {
     recheck: (list) => `Accepted warnings that are due for another look – still acceptable? ${list}`,
     checkTask:
       "Note: this sounds like a checking task for the user. Better: set your own action for it to status \"review\" with review_note and drop this one (\"dropped\"). If they asked for it explicitly, ignore this.",
+    selfAccepted:
+      "Note: accepted. That only counts when they said it is fine – otherwise set it back to status \"review\".",
     reviewOnlyNote:
       "Note: review_note is saved, but the item is not up for review. Send status \"review\" as well for that.",
     ideaHint: (n) =>
@@ -1053,7 +1057,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       const it = await updateItem(db, project, item, fields, actor, { client: await client() });
       const progress = checkProgress(it);
       // The hint only when the title was sent now – closing an item with an old long title needs no lecture.
-      return `${it.ref} ${M.updated} (${it.status}${progress ? `, ${progress}` : ""}): ${it.title}${"title" in fields ? titleHint(it, M) : ""}${"body" in fields ? bodyHint(it, M) : ""}${"source" in fields ? sourceHint(it, M) : ""}${sessionHint(item, args, M)}${labelHint(it, before, M)}${fields.review_note && !fields.status && it.status !== "review" ? "\n" + M.reviewOnlyNote : ""}${resolutionHint(item, it, M)}${decisionHint(item, it, M)}${await settledHint(db, project, item, it, M)}`;
+      return `${it.ref} ${M.updated} (${it.status}${progress ? `, ${progress}` : ""}): ${it.title}${"title" in fields ? titleHint(it, M) : ""}${"body" in fields ? bodyHint(it, M) : ""}${"source" in fields ? sourceHint(it, M) : ""}${sessionHint(item, args, M)}${labelHint(it, before, M)}${fields.review_note && !fields.status && it.status !== "review" ? "\n" + M.reviewOnlyNote : ""}${item.status === "review" && it.status === "done" ? "\n" + M.selfAccepted : ""}${resolutionHint(item, it, M)}${decisionHint(item, it, M)}${await settledHint(db, project, item, it, M)}`;
     }
     case "cotrack_convert": {
       const { project, ref } = await projectAndRef(db, args, M);

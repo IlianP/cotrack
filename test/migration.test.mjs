@@ -186,6 +186,21 @@ describe("migrations on a database in use (A89)", () => {
     exec("DELETE FROM items WHERE id = 'm1';");
   });
 
+  it("the way back in docs/dev/review.md opens what is in review and keeps the note in the description", () => {
+    const sql = /```sql\n([\s\S]*?)```/.exec(readFileSync(join(root, "docs/dev/review.md"), "utf8"))[1];
+    const plain = (t) => t.replace(/^\s*(--)?\s*/gm, "").trim();
+    assert.ok(plain(readFileSync(join(root, "migrations/0015_review.sql"), "utf8")).includes(plain(sql)), "the same statements in the migration");
+    const add = (n, body) => `INSERT INTO items (id, project_slug, kind, seq, title, body, status, review_note, created_by, updated_by, created_at, updated_at)
+      VALUES ('b${n}', '${COPIED}', 'A', ${200 + n}, 'x', ${lit(body)}, 'review', ${n === 3 ? "NULL" : "'Ansehen'"}, 'ai', 'ai', '', '');`;
+    exec(add(1, "Text") + add(2, null) + add(3, "Ohne") + sql);
+    assert.deepEqual(query("SELECT id, status, body, review_note FROM items WHERE id IN ('b1', 'b2', 'b3') ORDER BY id"), [
+      { id: "b1", status: "open", body: "Text\nPrüfhinweis: Ansehen", review_note: null },
+      { id: "b2", status: "open", body: "Prüfhinweis: Ansehen", review_note: null },
+      { id: "b3", status: "open", body: "Ohne", review_note: null },
+    ]);
+    exec("DELETE FROM items WHERE id IN ('b1', 'b2', 'b3');");
+  });
+
   it("the nightly reset works on it: demo projects with their review pile, the copied project from its older snapshot", async () => {
     const snap = query("SELECT * FROM demo_snap_items ORDER BY rowid");
     const w = await serve();

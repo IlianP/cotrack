@@ -6017,16 +6017,15 @@ function openEdit(it) {
   };
   // Review (A89): up for review, a box at the top says how to check and offers "Passt" / "Nacharbeit …" (both save the dialog as
   // it is). Otherwise the note is a field below the status – only when there is one, or once "zur Abnahme" is picked.
-  let missing = "";
-  const submit = () => f.title.form.requestSubmit();
+  // act(fields) saves the dialog with these on top. They are valid for this one attempt only: if the browser stops it (empty title)
+  // or saving fails, nothing of it is left for the next click. The form fields themselves stay as the user set them.
+  let action = null;
+  const act = (fields) => { action = fields; f.title.form.requestSubmit(); action = null; }; // save() takes it synchronously
   const provisional = isProvisional(it); // a decision of the AI to confirm (A92) has the same box
   const rvBox = inPile(it) ? h("div", { class: "rv-box" }, reviewLine(it), reviewActions(it, {
-    ok: () => { if (provisional) answer = { confirmed_by: "user" }; else f.status.value = "done"; submit(); },
-    back: (text) => { if (provisional) answer = backFields(it, text); else missing = text; submit(); } })) : null;
+    ok: () => act(provisional ? { confirmed_by: "user" } : { status: "done" }), back: (text) => act(backFields(it, text)) })) : null;
   // Warnings (A91): how to answer them, at the top; actions and ideas name the warnings they are against.
-  let answer = null;
-  const answered = (fields) => { answer = fields; submit(); };
-  const wBox = it.kind === "W" ? warningBox(it, answered) : it.kind === DECISION_KIND && !provisional ? decisionBox(it, answered) : null;
+  const wBox = it.kind === "W" ? warningBox(it, act) : it.kind === DECISION_KIND && !provisional ? decisionBox(it, act) : null;
   const against = MEASURE_KINDS.includes(it.kind) ? againstPicker(it) : null;
   const note = rvBox ? null : h("textarea", { class: "note-input", rows: 2, maxlength: REVIEW_NOTE_MAX }, it.review_note || "");
   const noteName = h("span", null);
@@ -6145,16 +6144,22 @@ function openEdit(it) {
   const checkCell = isTask ? optCell("checks", checkBox, addInput, checks.length > 0, "+ " + tr("checks")) : null;
   const save = async (e) => {
     e.preventDefault();
-    const body = {};
+    const chosen = action, body = {};
     for (const [key, el] of Object.entries(f)) body[key] = el.value;
     if (!ai.commit() || !lb.commit() || (against && !against.commit())) return;
     if (sourceLines(f.source.value).length > MAX_SOURCES) { toast(tr("sourcesMax", MAX_SOURCES)); f.source.focus(); return; }
     // Untouched, the note is not sent: the server then decides whether it still fits the new status.
     if (note && note.value.trim() !== (it.review_note || "")) body.review_note = note.value;
-    const typed = missing || rvBox?.querySelector("textarea").value.trim(); // typed but saved with "Speichern": the same
-    if (typed && (body.status === "review" || (provisional && !answer))) Object.assign(body, backFields(it, typed));
+    // What is missing, typed but saved with "Speichern": handed back all the same – or kept with the status picked by hand.
+    const typed = rvBox?.querySelector("textarea").value.trim();
+    if (typed && !chosen) {
+      if (body.status === it.status) Object.assign(body, backFields(it, typed));
+      else if (AT_WORK.includes(body.status)) body.review_note = typed;
+    }
     if (against?.changed()) body.mitigates = against.value.value;
-    Object.assign(body, answer || wBox?.pending?.());
+    // A reason typed for accepting a warning counts as well – unless another status was picked by hand.
+    if (!chosen && (body.status === it.status || body.status === "done")) Object.assign(body, wBox?.pending?.());
+    if (chosen) Object.assign(body, chosen);
     if (ai.changed()) body.also_in = ai.value.value;
     if (lb.changed()) body.labels = lb.value.value;
     if (isTask) {
@@ -6176,7 +6181,7 @@ function openEdit(it) {
         : isReview(it) && item.status === "done" ? "rvOkToast" : isReview(it) && needsWork(item) ? "rvBackToast" : "saved";
       if (UNDO_FIELDS.some((x) => (it[x] ?? null) !== (item[x] ?? null))) undoToast(said || tr(how, it.ref), () => revertChange(it, item));
       else toast(tr("saved", it.ref));
-    } catch (err) { answer = null; toast(tr("error", err.message)); }
+    } catch (err) { toast(tr("error", err.message)); }
   };
   // No confirmation (D33): the toast offers to undo, and Verlauf can restore it later.
   const del = async () => {
