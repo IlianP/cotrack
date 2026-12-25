@@ -108,8 +108,8 @@ Alles, was cotrack kann – von Teilpunkten, Fälligkeiten und Rückgängig bis 
   einzeln, die noch keine Antwort haben.
 - **Entscheidungsprotokoll** – eine Entscheidung wird mit Ergebnis, Begründung und der Angabe geschlossen, wer sie getroffen hat. Was die KI
   selbst entscheidet (nur Wesentliches, das schwer umkehrbar ist), gilt *vorläufig*: Es blockiert nichts und liegt im Prüfstapel, bis
-  du *Passt* sagst oder Einspruch erhebst – dann ist sie wieder offen, bei dir. ☰ → Entscheidungen zeigt alle, neueste zuerst, und kopiert
-  sie als Markdown.
+  du *Passt* sagst oder Einspruch erhebst; dann ist die Entscheidung wieder offen, bei dir. ☰ → Entscheidungen zeigt alle, neueste
+  zuerst, und kopiert sie als Markdown.
 - **Aufwand und Nutzen** – optionale, grobe Werte für Aufgaben und Ideen: Aufwand `XS` (≤ 5 Min.) · `S` (≤ 30 Min.) · `M` (≤ 2 Std.) ·
   `L` (≤ 1 Tag) · `XL`, Nutzen gering · mittel · hoch. Die KI schätzt beides beim Anlegen (gestrichelt bzw. mit „?“, bis du es mit
   einem Tipp bestätigst oder änderst); Entscheidungen erben den Nutzen der Punkte, die auf sie warten. Next sortiert danach,

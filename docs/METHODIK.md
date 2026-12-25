@@ -154,8 +154,8 @@
   geschlossen, sondern mit eigenen Feldern: **Ergebnis** (`result`), **Begründung** samt verworfener Optionen (`rationale`) und
   **entschieden von** (`decided_by`: du oder die KI). Die Beschreibung behält die Optionen.
   - **Die KI entscheidet mit – vorläufig:** Leicht Umkehrbares entscheidet sie ohne Eintrag. Wesentliches, das schwer umkehrbar ist,
-    und kritische Annahmen hält sie **sparsam** als bereits getroffene D fest, mit Ergebnis und Begründung. Sie gilt
-    **vorläufig**: Nichts wartet auf sie, aber sie liegt im Prüfstapel (`☑ n prüfen`, in Listen `[vorläufig]`), bis du etwas sagst.
+    und kritische Annahmen hält sie **sparsam** als bereits getroffene D fest, mit Ergebnis und Begründung. Eine solche
+    Entscheidung gilt **vorläufig**: Nichts wartet auf sie, aber sie liegt im Prüfstapel (`☑ n prüfen`, in Listen `[vorläufig]`), bis du etwas sagst.
   - **„Passt“** bestätigt sie. **Einspruch** macht sie wieder offen, bei dir, mit deinem Einwand (`↩`); das alte Ergebnis bleibt
     zum Nachlesen stehen, bis du neu entscheidest. Änderst du Ergebnis oder Begründung selbst, gilt das als Bestätigung; ändert
     die KI eine bestätigte Entscheidung, liegt sie wieder im Prüfstapel.
