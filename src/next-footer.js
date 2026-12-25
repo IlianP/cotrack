@@ -112,7 +112,7 @@ async function changesSince(db, since, items, { session, client }) {
   const { results } = await db
     .prepare(
       `SELECT id, project_slug || ':' || item_ref AS key, action, actor, json_extract(data, '$.status') AS status,
-         json_extract(data, '$.confirmed_by') AS confirmed, json_extract(data, '$.session') AS session, json_extract(data, '$.client') AS client
+         json_type(data, '$.confirmed_by') AS confirmed, json_extract(data, '$.session') AS session, json_extract(data, '$.client') AS client
        FROM events WHERE ${version === null ? "at >= ?" : "id > ?"} AND item_ref IS NOT NULL
          AND project_slug IN (SELECT value FROM json_each(?)) ORDER BY id`,
     )
@@ -129,7 +129,7 @@ async function changesSince(db, since, items, { session, client }) {
     const s = seen.get(e.key);
     s.did.add(e.action === "converted" ? "done" : e.action);
     if (e.status) s.did.add(e.status); // created as done or in review, handed over
-    if (e.confirmed) s.did.add("done"); // the human said yes to a decision of the AI (A92)
+    if (e.confirmed) s.did.add("done"); // a decision of the AI (A92) was confirmed, or lost its confirmation (null in the data) and waits again
     if (e.actor === "ai") {
       if (isOwn(e)) s.own = e.id;
       else s.others = true;

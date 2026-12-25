@@ -77,6 +77,27 @@ describe("decision log (A92)", () => {
     assert.equal((await patch(p, d.ref, { confirmed: true }, AI)).body.item.confirmed_by, "user", "the user said yes in the chat");
   });
 
+  it("a confirmed decision the AI changes is back in the review pile, and the short line says so", async () => {
+    const q = await freshProject("decagain");
+    const d = await add(q, { kind: "D", title: "Ton", ...MADE }, AI);
+    await patch(q, d.ref, { confirmed_by: "user" });
+    const since = (await api("/version")).body.version, before = new Date().toISOString();
+    const delta = async (more) => (await footer(q, `&delta=1${more}`)).split("\n")[0].replace(/\]\([^)]*\)/g, "]");
+    assert.equal(await delta(`&since=${since}`), "");
+    await patch(q, d.ref, { result: "Hugo" }, AI);
+    assert.equal(await delta(`&since=${since}`), `zur Abnahme: ${d.ref}`);
+    assert.equal(await delta(`&since=${since}&layout=changes`), `zur Abnahme: [${d.ref} Ton]`);
+    assert.equal(await delta(`&since=${before}`), `zur Abnahme: ${d.ref}`, "with a time as well");
+    // confirmed again in the same session: done, once
+    await patch(q, d.ref, { confirmed: true }, AI);
+    assert.equal(await delta(`&since=${since}`), `erledigt: ${d.ref}`);
+    assert.equal(await delta(`&since=${since}&layout=changes`), `erledigt: [${d.ref} Ton]`);
+    // an objection to a confirmed one: open again, neither done nor up for review
+    await patch(q, d.ref, { status: "open", owner: "user", review_note: "Doch nicht" });
+    assert.equal(await delta(`&since=${since}`), "");
+    assert.equal(await delta(`&since=${since}&layout=changes`), `geändert: [${d.ref} Ton]`);
+  });
+
   it("only for decisions, only when made", async () => {
     const a = await add(p, { kind: "A", title: "Aufgabe" }), d = await add(p, { kind: "D", title: "Offen" });
     for (const body of [{ rationale: "x" }, { decided_by: "ai" }, { result: "x" }, { confirmed_by: "user" }]) assert.equal((await patch(p, a.ref, { status: "done", ...body })).status, 400, JSON.stringify(body));
@@ -150,7 +171,11 @@ describe("decision log over MCP (A92)", () => {
     assert.doesNotMatch((await mcp("cotrack_list", { project: p })).text, new RegExp(ref), "not open");
     assert.match((await mcp("cotrack_get", { project: p, ref })).text, /Ergebnis: Astro\nBegründung: .*\nEntschieden von: KI – vorläufig/);
     const yes = await mcp("cotrack_update", { project: p, ref, confirmed: true });
-    assert.doesNotMatch(yes.text, /Hinweis: .*vorläufig/);
+    assert.match(yes.text, /Hinweis: Bestätigt\. Das gilt nur, wenn der Nutzer zugestimmt hat/);
+    assert.doesNotMatch(yes.text, /gilt vorläufig/);
+    assert.match((await mcp("cotrack_update", { project: p, ref, confirmed: false })).text, /gilt vorläufig/, "taken back");
+    assert.equal((await item(p, ref)).confirmed_by, null);
+    await mcp("cotrack_update", { project: p, ref, confirmed: true });
     assert.match((await mcp("cotrack_get", { project: p, ref })).text, /Entschieden von: KI, vom Nutzer bestätigt/);
     assert.match((await mcp("cotrack_changes", { project: p, after: 0 })).text, /confirmed_by=user/);
   });
@@ -172,6 +197,19 @@ describe("decision log over MCP (A92)", () => {
     const bare = await add(p, { kind: "D", title: "Eins" }), full = await add(p, { kind: "D", title: "Zwei" });
     assert.match((await mcp("cotrack_update", { project: p, ref: bare.ref, status: "done" })).text, /decided_by/);
     assert.doesNotMatch((await mcp("cotrack_update", { project: p, ref: full.ref, result: "Ja", decided_by: "user" })).text, /\n.*decided_by/);
+  });
+
+  it("what the user decided: changing or reopening it reminds the AI whose decision it was", async () => {
+    const d = await add(p, { kind: "D", title: "Preis" });
+    await patch(p, d.ref, { status: "done", result: "390 €" });
+    const says = async (args) => /hatte der Nutzer entschieden/.test((await mcp("cotrack_update", { project: p, ref: d.ref, ...args })).text);
+    assert.equal(await says({ rationale: "Üblich für einen halben Tag" }), false, "adding the reason is fine");
+    assert.equal(await says({ title: "Preis pro Person" }), false);
+    assert.equal(await says({ result: "490 €" }), true);
+    assert.equal(await says({ status: "open" }), true);
+    await patch(p, d.ref, { status: "done", result: "390 €" });
+    const own = (await mcp("cotrack_update", { project: p, ref: d.ref, ...MADE })).text; // taken over by the AI
+    assert.match(own, /hatte der Nutzer entschieden[\s\S]*gilt vorläufig/);
   });
 
   it("instructions and parameters explain it in both languages", async () => {

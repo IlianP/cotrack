@@ -1672,7 +1672,7 @@ function resolutionChanges(item, input, changes) {
   return out;
 }
 // The decision log (A92). Outcome, rationale and who decided belong to a decision with the status "done". One by the AI needs both
-// texts and stays provisional until confirmed: `confirmed: true` (or confirmed_by "user"), or the human changing it. The AI changing
+// texts and stays provisional until confirmed: `confirmed: true` (or confirmed_by "user"; false takes it back), or the human changing it. The AI changing
 // a confirmed one makes it provisional again. Closed by the human without a word: decided by them. Reopened (an objection), it counts as
 // undecided – the old outcome stays readable until the next one replaces it. Returns the changes to make.
 const DECISION_COLS = ["result", "rationale", "decided_by", "confirmed_by"];
@@ -1707,7 +1707,7 @@ function decisionChanges(item, input, changes, actor) {
     if (next.decided_by === "ai") {
       const same = was && ["result", "rationale", "decided_by"].every((c) => next[c] === had[c]);
       if ("confirmed_by" in input) next.confirmed_by = given("confirmed_by") ? "user" : null;
-      else if (input.confirmed === true) next.confirmed_by = "user";
+      else if (typeof input.confirmed === "boolean") next.confirmed_by = input.confirmed ? "user" : null;
       else if (same) next.confirmed_by = had.confirmed_by;
       else if (was && actor === "user") next.confirmed_by = "user"; // the human put it right, so it is what they want
     }
@@ -2126,8 +2126,9 @@ export function buildFooter(
       ? (i) => changed.closed.has(itemKey(i)) || changed.created.has(itemKey(i))
       : (i) => i.closed_at && i.closed_at >= since;
     const isDone = (i) => i.status === "done" && isClosed(i) && !isProvisional(i);
-    // handed over for review (A89); an ISO time only knows the latest change of the item
-    const isReview = (i) => (i.status === "review" && (changed ? changed.review.has(itemKey(i)) : i.updated_at >= since)) || (isProvisional(i) && isClosed(i));
+    // handed over for review (A89), or a decision of the AI to confirm (A92); an ISO time only knows the latest change of the item
+    const isReview = (i) => (i.status === "review" || isProvisional(i))
+      && (!changed ? i.updated_at >= since : i.status === "review" ? changed.review.has(itemKey(i)) : isClosed(i));
     // each item once, in its latest state: one added and finished since then is only "erledigt", not "neu" as well
     const created = own.filter((i) => isNew(i) && !isDone(i) && !isReview(i)).map((i) => lbl(itemKey(i)));
     const review = own.filter(isReview).map((i) => lbl(itemKey(i)));
@@ -2297,16 +2298,17 @@ export function sinceVersion(since) {
   return /^\d+$/.test(s) ? Number(s) : null;
 }
 
-// Keys ("slug:REF") of the given items created, put into review or closed (done, converted) by events after `version`.
+// Keys ("slug:REF") of the given items created, put into review or closed (done, converted) by events after `version`. A decision of the
+// AI (A92) counts as closed again when it was confirmed or lost its confirmation – which of the two, its state tells.
 async function changedSince(db, version, items) {
   const changed = { created: new Set(), closed: new Set(), review: new Set() };
   const slugs = [...new Set(items.map((i) => i.project_slug))];
   if (!slugs.length) return changed;
   const { results } = await db
     .prepare(
-      `SELECT project_slug, item_ref, action, data LIKE '%"status":"review"%' AS review, data LIKE '%"confirmed_by":"user"%' AS confirmed FROM events
+      `SELECT project_slug, item_ref, action, data LIKE '%"status":"review"%' AS review, data LIKE '%"confirmed_by":%' AS confirmed FROM events
        WHERE id > ? AND item_ref IS NOT NULL AND action != 'deleted'
-         AND (action IN ('created', 'done', 'converted') OR data LIKE '%"status":"review"%' OR data LIKE '%"confirmed_by":"user"%')
+         AND (action IN ('created', 'done', 'converted') OR data LIKE '%"status":"review"%' OR data LIKE '%"confirmed_by":%')
          AND project_slug IN (SELECT value FROM json_each(?))`,
     )
     .bind(version, JSON.stringify(slugs))
@@ -2314,7 +2316,7 @@ async function changedSince(db, version, items) {
   for (const e of results) {
     const key = `${e.project_slug}:${e.item_ref}`;
     if (e.action === "created") changed.created.add(key);
-    else if (e.action === "done" || e.action === "converted" || e.confirmed) changed.closed.add(key); // confirmed: a decision of the AI (A92)
+    else if (e.action === "done" || e.action === "converted" || e.confirmed) changed.closed.add(key);
     if (e.review) changed.review.add(key);
   }
   return changed;

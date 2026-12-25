@@ -234,8 +234,8 @@ function toolList(lang) {
   const confirmedParam = {
     type: "boolean",
     description: t(
-      "true nur, wenn der Nutzer es im Gespräch selbst gesagt oder ausdrücklich bestätigt hat: Aufwand und Nutzen (mit effort/benefit senden) gelten dann als bestätigt statt geschätzt, deine vorläufige Entscheidung (D) als bestätigt.",
-      "true only when the user said so or explicitly confirmed it in the conversation: effort and benefit (send with effort/benefit) then count as confirmed instead of estimated, your provisional decision (D) as confirmed.",
+      "true nur, wenn der Nutzer es im Gespräch selbst gesagt oder ausdrücklich bestätigt hat: Aufwand und Nutzen (mit effort/benefit senden) gelten dann als bestätigt statt geschätzt, deine vorläufige Entscheidung (D) als bestätigt (false nimmt das zurück).",
+      "true only when the user said so or explicitly confirmed it in the conversation: effort and benefit (send with effort/benefit) then count as confirmed instead of estimated, your provisional decision (D) as confirmed (false takes that back).",
     ),
   };
   // A89: the note for the review pile; add and update each put a sentence of their own in front.
@@ -719,6 +719,8 @@ const MSG = {
       ...(it.decided_by ? [`Entschieden von: ${it.decided_by === "user" ? "Du" : it.confirmed_by ? "KI, vom Nutzer bestätigt" : "KI – vorläufig, vom Nutzer noch nicht bestätigt"}`] : []),
     ],
     decidedByAi: (ref) => `Hinweis: ${ref} gilt vorläufig und liegt im Prüfstapel. Nenn es dem Nutzer in deiner Antwort; sagt er ja: cotrack_update confirmed true; widerspricht er: status "open", owner "user", review_note = sein Einwand.`,
+    selfConfirmed: "Hinweis: Bestätigt. Das gilt nur, wenn der Nutzer zugestimmt hat – sonst mit confirmed false zurücknehmen.",
+    userDecided: "Hinweis: Das hatte der Nutzer entschieden. Ändere es nur auf seine Ansage – hat er das nicht gesagt, stell es wieder her und frag ihn.",
     noOutcome: "Hinweis: Entscheidung ohne Ergebnis geschlossen. Bitte nachtragen: result, rationale und decided_by (user oder ai).",
     askSettled: (refs) => `Hinweis: Damit ist die Maßnahme gegen ${refs} erledigt. Frag den Nutzer: „${refs} damit entschärft?“ Ja → cotrack_update resolution "mitigated"; nein → weitere Maßnahme verknüpfen (mitigates).`,
     noResolution:
@@ -804,6 +806,8 @@ const MSG = {
       ...(it.decided_by ? [`Decided by: ${it.decided_by === "user" ? "You" : it.confirmed_by ? "AI, confirmed by the user" : "AI – provisional, not confirmed by the user yet"}`] : []),
     ],
     decidedByAi: (ref) => `Note: ${ref} is provisional and in the review pile. Name it to the user in your answer; if they agree: cotrack_update confirmed true; if they object: status "open", owner "user", review_note = their objection.`,
+    selfConfirmed: "Note: confirmed. That only counts when the user agreed – otherwise take it back with confirmed false.",
+    userDecided: "Note: the user had decided this. Change it only when they say so – if they did not, put it back and ask them.",
     noOutcome: "Note: decision closed without an outcome. Please add it: result, rationale and decided_by (user or ai).",
     askSettled: (refs) => `Note: that completes the measure against ${refs}. Ask the user: "Does that settle ${refs}?" Yes → cotrack_update resolution "mitigated"; no → link a further measure (mitigates).`,
     noResolution:
@@ -925,11 +929,17 @@ async function settledHint(db, project, before, it, M) {
 }
 const resolutionHint = (before, it, M) =>
   it.kind === "W" && it.status === "done" && before.status !== "done" && it.resolution === null ? "\n" + M.noResolution : "";
-// A92: a decision the AI just made is to be named to the user; one closed without an outcome is worth completing.
+// A92: a decision the AI just made is to be named to the user; one closed without an outcome is worth completing; and what the user
+// decided changes only on their word (adding a rationale to it is fine).
 const decisionHint = (before, it, M) => {
-  if (it.kind !== "D" || it.status !== "done" || it.decided_by === undefined) return "";
-  if (isProvisional(it) && !(before && isProvisional(before))) return "\n" + M.decidedByAi(it.ref);
-  return before?.status !== "done" && !it.result ? "\n" + M.noOutcome : "";
+  if (it.kind !== "D" || it.decided_by === undefined) return "";
+  const hints = [];
+  if (before?.status === "done" && before.decided_by === "user"
+    && (it.status !== "done" || it.decided_by !== "user" || (before.result && it.result !== before.result))) hints.push(M.userDecided);
+  if (isProvisional(it) && !(before && isProvisional(before))) hints.push(M.decidedByAi(it.ref));
+  else if (it.confirmed_by && !before?.confirmed_by) hints.push(M.selfConfirmed);
+  else if (it.status === "done" && before?.status !== "done" && !it.result) hints.push(M.noOutcome);
+  return hints.map((h) => "\n" + h).join("");
 };
 const wantsLabels = (args) => typeof args.labels === "string" ? args.labels.trim() !== "" : Array.isArray(args.labels) && args.labels.length > 0;
 
@@ -1052,7 +1062,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       const { project, ref } = await projectAndRef(db, args, M);
       const item = await getItemByRef(db, project.slug, ref);
       const fields = optional(args, ["status", "title", "short", "owner", "body", "waiting_on", "also_in", "labels", "source", "session", "due", "check", "uncheck", "effort", "benefit", "review_note", "mitigates", "resolution", "result", "rationale", "decided_by"]);
-      if (args.confirmed === true) fields.confirmed = true;
+      if (args.confirmed === true || (args.confirmed === false && item.kind === "D")) fields.confirmed = args.confirmed;
       const before = wantsLabels(args) ? await projectLabels(db, project.slug) : [];
       const it = await updateItem(db, project, item, fields, actor, { client: await client() });
       const progress = checkProgress(it);
