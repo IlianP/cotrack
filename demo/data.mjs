@@ -1,7 +1,8 @@
 /**
  * Demo data for a cotrack instance: four invented projects (German content) with a history of several weeks – changes by
  * you and the AI, dependencies (also across projects and one deliberate cycle), sub-items, effort and benefit (estimated
- * and confirmed), converted ideas, items shown in two projects, due dates, labels (the concert), blocked and reopened items.
+ * and confirmed), converted ideas, items shown in two projects, due dates, labels (the concert), blocked and reopened items,
+ * items up for review and one that came back (A89), warnings with a measure, one accepted (A91).
  *
  * Used by demo/seed.mjs (SQL file for wrangler, `node demo/seed.mjs > /tmp/demo-seed.sql`) and by the demo worker's nightly
  * reset (`resetDemo` in src/worker.js, decision for an open demo: A114). Pure module: no Node APIs, so the Worker can bundle it.
@@ -68,10 +69,10 @@ project("website", { name: "Website-Relaunch", code: "WEB", created: "user@40 08
     ["ai@39 15:10", { status: "done", body: "Ziel: Liste aller Seiten mit URL, Zweck, Aufrufen (letzte 12 Monate) und Zustand der Texte.\nStand: 23 Seiten erfasst, 9 davon ohne Aufrufe – Vorschlag: streichen." }]),
   it("D1", "ai@40 09:08", { title: "CMS wählen: WordPress, Astro + Decap oder Webflow?", short: "CMS-Wahl",
     body: "WordPress: vertraut, aber Wartung und Plugins.\nAstro + Decap: schnell, günstig, Texte trotzdem im Browser pflegbar.\nWebflow: schöner Editor, 20 €/Monat, Lock-in.\nEmpfehlung: Astro + Decap." },
-    ["user@36 21:30", { status: "done", body: "Ergebnis: Astro + Decap CMS – schnell, günstig, Texte im Browser pflegbar.\nWordPress und Webflow verworfen (Wartung bzw. Kosten)." }]),
+    ["user@36 21:30", { status: "done", result: "Astro + Decap CMS", rationale: "Schnell, günstig, Texte im Browser pflegbar. WordPress (Wartung) und Webflow (Kosten) verworfen." }]),
   it("D2", "ai@40 09:10", { title: "Hosting: Cloudflare Pages oder Netlify?", short: "Hosting",
     body: "Beide kostenlos für unsere Größe.\nCloudflare Pages: Domain und DNS ohnehin dort geplant.\nEmpfehlung: Cloudflare Pages." },
-    ["ai@36 21:40", { status: "done", body: "Ergebnis: Cloudflare Pages (im Chat entschieden, 3.11.)." }]),
+    ["ai@36 21:40", { status: "done", result: "Cloudflare Pages", rationale: "Domain und DNS ziehen ohnehin dorthin um.", decided_by: "user" }]),
   it("A2", "ai@39 15:20", { title: "Sitemap und Seitenstruktur entwerfen", short: "Sitemap", owner: "ai", effort: "S", benefit: "high",
     waiting_on: "A1", source: "docs/sitemap.md",
     body: "- [ ] Hauptnavigation (max. 5 Punkte)\n- [ ] Unterseiten Leistungen\n- [ ] Footer-Seiten" },
@@ -84,7 +85,7 @@ project("website", { name: "Website-Relaunch", code: "WEB", created: "user@40 08
     body: "Erstgespräche (30 Min.) direkt buchbar statt E-Mail-Pingpong.\nKandidaten: Cal.com (Open Source), Calendly." }),
   it("D3", "ai@37 10:00", { title: "Farbwelt: Variante Petrol oder Terrakotta?", short: "Farbwelt", source: "Figma: Moodboard v2",
     body: "Petrol: ruhig, seriös, gut lesbar.\nTerrakotta: warm, auffällig, schwieriger bei Kontrasten.\nEmpfehlung: Petrol, Terrakotta als Akzent." },
-    ["user@34 19:00", { status: "done", body: "Ergebnis: Petrol als Grundfarbe, Terrakotta nur für Buttons und Hervorhebungen." }]),
+    ["user@34 19:00", { status: "done", result: "Petrol als Grundfarbe, Terrakotta nur für Buttons und Hervorhebungen." }]),
   it("A3", "ai@36 21:45", { title: "Astro-Projekt aufsetzen und auf Cloudflare Pages deployen", short: "Astro aufsetzen", owner: "ai",
     effort: "M", benefit: "high", waiting_on: "D1,D2", source: "PR #3" },
     ["ai@36 22:10", { status: "doing" }],
@@ -111,20 +112,21 @@ project("website", { name: "Website-Relaunch", code: "WEB", created: "user@40 08
     body: "Folge: Besucher landen auf 404, Suchtreffer gehen verloren.\nGegenmaßnahme: 301-Weiterleitungen (A10) vor dem Go-Live, danach Search Console prüfen." }),
   it("W2", "ai@33 08:50", { title: "Stockfotos der alten Seite sind nur für die alte Domain lizenziert", short: "Bildrechte",
     body: "Folge: Abmahnrisiko, wenn wir sie übernehmen.\nGegenmaßnahme: eigene Fotos (A6)." },
-    ["user@8 18:25", { status: "done", body: "Erledigt durch das eigene Fotoshooting (A6)." }]),
+    ["user@8 18:25", { status: "done", resolution: "mitigated", result: "Eigene Fotos aus dem Fotoshooting (A6)." }]),
   it("A8", "ai@28 09:00", { title: "Fotos auswählen und fürs Web zuschneiden", short: "Fotos auswählen", owner: "user", effort: "M",
     benefit: "medium", waiting_on: "A6" }),
   it("I3", "ai@29 21:10", { title: "Englische Version der Website", short: "Englisch", effort: "XL", benefit: "low" }),
   it("A9", "ai@27 08:40", { title: "Impressum und Datenschutzerklärung an die neue Adresse anpassen", short: "Impressum", owner: "ai",
     effort: "S", benefit: "high", waiting_on: "umzug:A4" }),
   it("A10", "ai@27 08:45", { title: "301-Weiterleitungen von alten auf neue URLs einrichten", short: "Weiterleitungen", owner: "ai",
-    effort: "M", benefit: "high", waiting_on: "A11", source: "docs/bestandsaufnahme.md" }),
+    effort: "M", benefit: "high", waiting_on: "A11", source: "docs/bestandsaufnahme.md", mitigates: "W1" }),
   it("A11", "ai@27 08:50", { title: "Inhalte ins neue CMS übertragen", short: "Inhalte übertragen", owner: "ai", effort: "L", benefit: "high",
     waiting_on: "A5,A8" }),
   later("I2",
     ["ai@26 10:00", { convert: { ref: "A12", kind: "A", owner: "ai", title: "Online-Terminbuchung mit Cal.com einbinden", short: "Terminbuchung" } }]),
   later("A12",
-    ["ai@3 09:10", { status: "doing" }]),
+    ["ai@3 09:10", { status: "doing" }],
+    ["ai@1 16:40", { status: "review", review_note: "Vorschau der Website am Handy öffnen und einen Testtermin buchen: Kommt die Bestätigung per Mail an?" }]),
   it("A13", "ai@22 14:00", { title: "Testimonials von drei Kunden einholen", short: "Testimonials", owner: "user", effort: "M", benefit: "medium",
     body: "Kurzes Zitat plus Foto oder Logo.\nKandidaten: Bäckerei Kornblume, Praxis Seidel, Verein Lichtblick." },
     ["user@21 08:10", { effort: "M", benefit: "high", confirmed: true }]),
@@ -152,10 +154,17 @@ project("website", { name: "Website-Relaunch", code: "WEB", created: "user@40 08
       body: "Weiterführen: 1 Artikel/Monat, gut für Suchmaschinen.\nEinstellen: weniger Pflege, alte Artikel als Archiv.\nEmpfehlung: einstellen, die besten 5 Artikel als Ratgeber übernehmen." } }]),
   it("A18", "ai@5 09:25", { title: "Alte Blogartikel sichten: behalten, überarbeiten, löschen", short: "Blog sichten", owner: "user",
     effort: "M", benefit: "low", waiting_on: "D6" }),
+  it("D7", "ai@4 14:10", { title: "Adressen der neuen Seiten: mit oder ohne Sprachkürzel?", short: "URL-Struktur",
+    body: "Mit Kürzel (/de/leistungen): offen für weitere Sprachen, längere Adressen.\nOhne (/leistungen): kurz, passt zu den Weiterleitungen.",
+    result: "Ohne Sprachkürzel, z. B. /leistungen/beratung", decided_by: "ai",
+    rationale: "Nach dem Go-Live kaum noch zu ändern, die Weiterleitungen (A10) brauchen es jetzt. Mit Kürzel verworfen: Eine englische Version (I3) ist nicht geplant." }),
   it("W3", "ai@3 09:30", { title: "Terminbuchungs-Widget setzt Cookies – Einwilligung nötig", short: "Cookies Widget",
     body: "Folge: ohne Einwilligung nicht DSGVO-konform.\nGegenmaßnahme: Widget erst nach Klick laden (Zwei-Klick-Lösung) oder Link statt Einbettung." }),
   it("A19", "ai@0 07:20", { title: "Newsletter-Anmeldung einbauen (Double-Opt-in)", short: "Newsletter-Anmeldung", owner: "ai", effort: "S",
     benefit: "medium", waiting_on: "D5" }),
+  it("A20", "ai@0 07:25", { title: "Kopfbild der Startseite fürs Handy zuschneiden", short: "Kopfbild", owner: "ai", effort: "XS", benefit: "medium" },
+    ["ai@0 07:40", { status: "review", review_note: "Startseite am Handy öffnen: Ist das Bild scharf und gut geschnitten?" }],
+    ["user@0 07:55", { status: "open", review_note: "Bild passt, aber der Knopf „Termin buchen“ ist jetzt abgeschnitten." }]),
 );
 
 project("umzug", { name: "Umzug nach Leipzig", code: "UZ", created: "user@35 19:02" },
@@ -164,7 +173,7 @@ project("umzug", { name: "Umzug nach Leipzig", code: "UZ", created: "user@35 19:
     ["ai@33 17:45", { status: "done", source: "Angebotsvergleich.xlsx", body: "Stand: drei Angebote verglichen (1.480 €, 1.720 €, 2.150 €)." }]),
   it("D1", "ai@35 19:10", { title: "Umzug: Firma beauftragen oder selbst mit Freunden?", short: "Firma oder selbst", waiting_on: "A1",
     body: "Firma: 1.500–2.200 €, ein Tag, versichert.\nSelbst: Transporter 250 €, zwei Wochenenden, Rückenrisiko.\nEmpfehlung: Firma, Freunde nur beim Packen." },
-    ["user@31 20:15", { status: "done", body: "Ergebnis: Firma (Angebot B, Kranich Umzüge), Freunde helfen beim Packen." }]),
+    ["user@31 20:15", { status: "done", result: "Firma (Angebot B, Kranich Umzüge), Freunde helfen beim Packen" }]),
   it("A2", "ai@35 19:14", { title: "Umzugsfirma beauftragen und Termin fixieren", short: "Firma beauftragen", owner: "user", effort: "S",
     benefit: "high", waiting_on: "D1" },
     ["user@30 09:40", { status: "done", body: "Stand: Kranich Umzüge bestätigt für Sa 14.11., 8 Uhr." }]),
@@ -200,10 +209,10 @@ project("umzug", { name: "Umzug nach Leipzig", code: "UZ", created: "user@35 19:
 project("adventskonzert", { name: "Adventskonzert Musikverein", code: "AK", created: "user@26 20:00" },
   it("D1", "ai@26 20:05", { title: "Konzertort: Stadthalle oder Kirche St. Marien?", short: "Konzertort",
     body: "Stadthalle: 400 Plätze, Miete 600 €, Technik vorhanden.\nSt. Marien: 250 Plätze, kostenlos, schöne Akustik, kalt.\nEmpfehlung: St. Marien." },
-    ["user@22 19:45", { status: "done", body: "Ergebnis: St. Marien, So 13.12., 17 Uhr – Akustik und Atmosphäre." }]),
+    ["user@22 19:45", { status: "done", result: "St. Marien, So 13.12., 17 Uhr", rationale: "Akustik und Atmosphäre – die Kälte nehmen wir in Kauf." }]),
   it("D2", "ai@26 20:06", { title: "Eintritt: frei mit Spende oder Ticket für 12 €?", short: "Eintritt",
     body: "Frei mit Spende: mehr Publikum, Einnahmen schwer planbar.\nTicket: planbar, aber Vorverkauf nötig.\nEmpfehlung: frei, Spende für die Jugendarbeit." },
-    ["user@19 20:30", { status: "done", body: "Ergebnis: Eintritt frei, Spende für die Jugendarbeit." }]),
+    ["user@19 20:30", { status: "done", result: "Eintritt frei, Spende für die Jugendarbeit" }]),
   it("A1", "ai@26 20:07", { title: "Termin und Ablauf mit dem Pfarrbüro abstimmen", short: "Pfarrbüro", owner: "user", effort: "S",
     benefit: "high", waiting_on: "D1" },
     ["user@20 10:15", { status: "done", source: "E-Mail Pfarrbüro vom 31.10." }]),
@@ -218,10 +227,11 @@ project("adventskonzert", { name: "Adventskonzert Musikverein", code: "AK", crea
   it("I1", "user@18 21:00", { labels: "musik", title: "Kinderchor der Grundschule als Gast einladen", short: "Kinderchor" },
     ["user@11 19:00", { status: "dropped", body: "Zu kurzfristig – fürs Frühjahrskonzert merken." }]),
   it("W1", "ai@20 08:30", { labels: "vor-ort", title: "Kirche ist nur auf etwa 14 °C beheizt", short: "Kälte",
-    body: "Folge: Publikum friert, Instrumente verstimmen sich.\nGegenmaßnahme: Hinweis auf Plakat („warm anziehen“), Stimmpause einplanen." }),
+    body: "Folge: Publikum friert, Instrumente verstimmen sich.\nGegenmaßnahme: Hinweis auf Plakat („warm anziehen“), Stimmpause einplanen." },
+    ["user@10 20:10", { status: "done", resolution: "accepted", result: "Eine Stunde geht das – das Plakat bittet um warme Kleidung.", due: due(3) }]),
   it("W2", "ai@16 19:10", { labels: "musik", title: "Zwei Hornisten sind im Dezember im Urlaub", short: "Hornisten",
     body: "Folge: Stücke 3 und 7 ohne Hornsatz.\nGegenmaßnahme: Aushilfe aus dem Nachbarverein fragen." },
-    ["user@6 21:00", { status: "done", body: "Aushilfe aus dem Musikverein Grünau hat zugesagt." }]),
+    ["user@6 21:00", { status: "done", resolution: "mitigated", result: "Aushilfe aus dem Musikverein Grünau hat zugesagt." }]),
   it("D3", "ai@12 21:20", { labels: "musik", title: "Programmfolge freigeben", short: "Programm freigeben", waiting_on: "A3", source: "Programm_v2.pdf",
     body: "Entwurf: 9 Stücke, 75 Minuten, Pause nach Stück 5.\nOffen: Zugabe „Feliz Navidad“ oder „Stille Nacht“ mit Publikum?" }),
   it("A4", "ai@12 21:25", { labels: "werbung", title: "Plakat und Flyer gestalten", short: "Plakat", owner: "ai", effort: "M", benefit: "high",
@@ -250,7 +260,8 @@ project("adventskonzert", { name: "Adventskonzert Musikverein", code: "AK", crea
     ["ai@5 18:30", { convert: { ref: "A12", kind: "A", owner: "ai", title: "Drei Instagram-Beiträge vorbereiten", short: "Instagram",
       effort: "S", benefit: "medium" } }]),
   later("A12",
-    ["ai@2 10:00", { status: "done", body: "Stand: drei Beiträge mit Text und Bild im Ordner „Social Media“, Posting ab 29.11." }]),
+    ["ai@2 10:00", { status: "review", body: "Stand: drei Beiträge mit Text und Bild im Ordner „Social Media“.",
+      review_note: "Ordner „Social Media“ öffnen: Passen Texte und Bilder? Dann kannst du sie ab dem ersten Advent posten." }]),
   it("A13", "ai@4 21:00", { title: "Generalprobe in der Kirche organisieren", short: "Generalprobe", owner: "user", effort: "S",
     benefit: "high", waiting_on: "A10,A1" },
     ["ai@4 21:02", { labels: "musik" }]),
@@ -262,7 +273,7 @@ project("workshop", { name: "Workshop „KI im Büro“", code: "WS", created: "
     ["user@17 08:30", { status: "done", body: "Zielgruppe: Teams in kleinen Büros ohne KI-Erfahrung.\nLernziele: drei Prompt-Muster sicher anwenden, Grenzen und Datenschutz kennen." }]),
   it("D1", "ai@18 10:20", { title: "Format: halbtags vor Ort oder zwei Online-Termine?", short: "Format",
     body: "Vor Ort: mehr Austausch, Raumkosten.\nOnline: bundesweit, aber weniger Übung am eigenen Rechner.\nEmpfehlung: halbtags vor Ort." },
-    ["user@16 18:00", { status: "done", body: "Ergebnis: halbtags vor Ort, Sa 16.1., höchstens 12 Personen." }]),
+    ["user@16 18:00", { status: "done", result: "Halbtags vor Ort, Sa 16.1., höchstens 12 Personen", rationale: "Üben am eigenen Rechner klappt nur gemeinsam im Raum." }]),
   it("A2", "ai@17 09:00", { title: "Ablauf mit Zeitplan ausarbeiten", short: "Ablauf", owner: "ai", effort: "S", benefit: "high",
     waiting_on: "A1" },
     ["ai@16 18:30", { status: "done", source: "workshop/ablauf.md" }]),
@@ -276,6 +287,7 @@ project("workshop", { name: "Workshop „KI im Büro“", code: "WS", created: "
     waiting_on: "A3" }),
   it("W1", "ai@16 18:50", { title: "Datenschutz: keine Kundendaten in KI-Tools eingeben", short: "Datenschutz",
     body: "Folge: Teilnehmende üben mit echten Daten, Verstoß gegen DSGVO möglich.\nGegenmaßnahme: Übungen nur mit Beispieldaten, Hinweis gleich zu Beginn." }),
+  later("A4", ["ai@16 18:55", { mitigates: "W1" }]),
   it("A5", "ai@15 10:00", { title: "Landingpage mit Anmeldeformular", short: "Landingpage", owner: "ai", effort: "M", benefit: "high",
     waiting_on: "D2", also_in: "website" }),
   it("D2", "ai@15 10:05", { title: "Preis pro Person festlegen", short: "Preis",
@@ -297,6 +309,8 @@ project("workshop", { name: "Workshop „KI im Büro“", code: "WS", created: "
   it("I3", "ai@5 16:00", { title: "Teilnahmezertifikat", short: "Zertifikat", effort: "S", benefit: "low" }),
   it("W2", "ai@2 12:00", { title: "Termin liegt kurz nach den Ferien – Anmeldungen könnten schleppend laufen", short: "Ferien",
     body: "Folge: Mindestzahl von 6 Personen wird knapp.\nGegenmaßnahme: Frühbucherpreis bis 15.12., Ankündigung im Newsletter." }),
+  it("A10", "ai@2 12:10", { title: "Frühbucherpreis in die Ankündigung aufnehmen", short: "Frühbucher", owner: "ai", effort: "XS", benefit: "medium", mitigates: "W2" },
+    ["ai@1 09:30", { status: "done" }]),
 );
 }
 
@@ -324,19 +338,28 @@ function createItem(p, ref, f, actor, t, sizedBy = null) {
     owner: "owner" in f ? f.owner : (k.default_owner ?? (k.actionable ? actor : null)), status: "open",
     waiting_on: f.waiting_on ?? null, source: f.source ?? null, due: f.due ?? null, converted_to: null,
     created_by: actor, updated_by: actor, created_at: iso(t), updated_at: iso(t), closed_at: null,
-    effort: null, benefit: null, sized_by: null, also_in: null, labels: null,
+    effort: null, benefit: null, sized_by: null, also_in: null, labels: null, review_note: null,
+    mitigates: null, resolution: null, result: null, rationale: null, decided_by: null, confirmed_by: null,
   };
+  // a decision the AI made and noted right away (A92): provisional until confirmed
+  if (f.decided_by) {
+    if (kind !== "D" || !f.result || (f.decided_by === "ai" && !f.rationale)) throw new Error(`${p.slug}:${ref}: decided_by needs a decision with result and rationale`);
+    Object.assign(row, { status: "done", closed_at: iso(t), result: f.result, rationale: f.rationale ?? null, decided_by: f.decided_by });
+  }
   if (f.effort || f.benefit) {
     if (!SIZED.includes(kind)) throw new Error(`${p.slug}:${ref}: effort/benefit only for A and I`);
     Object.assign(row, { effort: f.effort ?? null, benefit: f.benefit ?? null, sized_by: sizedBy || (f.confirmed === true ? "user" : actor) });
   }
   if (f.also_in) row.also_in = f.also_in;
   if (f.labels) row.labels = f.labels;
+  if (f.mitigates) row.mitigates = f.mitigates;
   if (kind === "A" && row.body && row.body.split("\n").filter((l) => CHECK_LINE_RE.test(l)).length > 8) throw new Error(`${ref}: too many checks`);
   items.set(key(p.slug, ref), row);
   event(p, ref, "created", actor, { title: row.title, owner: row.owner, status: row.status,
     ...(row.sized_by ? { effort: row.effort, benefit: row.benefit, sized_by: row.sized_by } : {}),
-    ...(row.also_in ? { also_in: row.also_in } : {}), ...(row.labels ? { labels: row.labels } : {}) }, t);
+    ...(row.also_in ? { also_in: row.also_in } : {}), ...(row.labels ? { labels: row.labels } : {}),
+    ...(row.mitigates ? { mitigates: row.mitigates } : {}),
+    ...(row.decided_by ? { result: row.result, ...(row.rationale ? { rationale: row.rationale } : {}), decided_by: row.decided_by } : {}) }, t);
   return row;
 }
 
@@ -348,7 +371,20 @@ function updateItem(p, item, input, actor, t) {
     ticks = applyChecks(item, input.check);
     set("body", ticks.body);
   }
-  for (const col of ["title", "short", "body", "owner", "waiting_on", "also_in", "labels", "source", "due"]) if (col in input) set(col, input[col] || null);
+  for (const col of ["title", "short", "body", "owner", "waiting_on", "also_in", "labels", "source", "due", "mitigates", "resolution", "result", "rationale", "confirmed_by"]) if (col in input) set(col, input[col] || null);
+  // Who decided (A92): said by the AI, otherwise whoever closes it – as in the worker (decisionChanges).
+  if (item.kind === "D" && input.status === "done") {
+    set("decided_by", input.decided_by ?? (actor === "user" ? "user" : null));
+    if (!changes.decided_by) throw new Error(`${p.slug}:D${item.seq}: decided_by is missing`);
+  }
+  // The review note (A89): sent with the status, otherwise kept or cleared as in the worker (keepsNote).
+  const phase = (s) => (s === "review" ? "review" : CLOSED.includes(s) ? "closed" : "work");
+  if ("review_note" in input) set("review_note", input.review_note || null);
+  else if (input.status) {
+    const a = phase(item.status), b = phase(input.status);
+    if (a !== b && (a === "work" || b === "work")) set("review_note", null);
+  }
+  if (input.status === "review" && !(input.review_note || item.review_note)) throw new Error(`${p.slug}:${item.kind}${item.seq}: review without review_note`);
   if ("effort" in input || "benefit" in input) {
     const effort = "effort" in input ? input.effort || null : item.effort;
     const benefit = "benefit" in input ? input.benefit || null : item.benefit;
@@ -376,6 +412,7 @@ function updateItem(p, item, input, actor, t) {
   }
   if ("also_in" in changes) data = { ...data, also_in_was: item.also_in ?? null };
   if ("waiting_on" in changes) data = { ...data, waiting_on_was: item.waiting_on ?? null };
+  if ("mitigates" in changes) data = { ...data, mitigates_was: item.mitigates ?? null };
   Object.assign(item, changes, { updated_at: iso(t), updated_by: actor });
   event(p, `${item.kind}${item.seq}`, action, actor, data, t);
 }
@@ -398,7 +435,7 @@ function convertItem(p, src, input, actor, t) {
   const { ref, kind, ...over } = input;
   const target = createItem(p, ref, {
     title: over.title ?? src.title, short: over.short ?? src.short, body: over.body ?? src.body, source: src.source,
-    waiting_on: src.waiting_on, also_in: src.also_in, labels: src.labels,
+    waiting_on: src.waiting_on, also_in: src.also_in, labels: src.labels, ...(kind === "A" ? { mitigates: over.mitigates ?? src.mitigates } : {}),
     ...(SIZED.includes(kind) ? { effort: over.effort ?? src.effort, benefit: over.benefit ?? src.benefit } : {}),
     ...("owner" in over ? { owner: over.owner } : {}),
   }, actor, t, src.sized_by);

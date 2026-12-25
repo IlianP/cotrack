@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(join(root, file), "utf8");
-const src = { worker: read("src/worker.js"), mcp: read("src/mcp.js"), oauth: read("src/oauth.js"), ui: read("src/ui.html") };
+const src = { worker: read("src/worker.js"), mcp: read("src/mcp.js"), oauth: read("src/oauth.js"), ui: read("src/ui.html"), footer: read("src/next-footer.js") };
 
 // The expression a top-level `const NAME = …` is set to, cut out of the source: from the "=" to the end of the statement
 // (";" or the "," before the next name of the same declaration), skipping strings, templates, regular expressions, comments.
@@ -105,6 +105,7 @@ describe("texts exist in both languages", () => {
 
   it("API text answers and the consent page", () => {
     assertBothLanguages(src.worker, "TEXT", "src/worker.js");
+    assertBothLanguages(src.footer, "TEXT", "src/next-footer.js");
     assertBothLanguages(src.oauth, "PAGE_TEXT", "src/oauth.js");
   });
 });
@@ -118,6 +119,10 @@ describe("copies of the same rule agree", () => {
     for (const name of ["SIZED_KINDS", "EFFORTS", "BENEFITS"]) same(name, "worker", "ui");
   });
 
+  it("the order of Next: the weights in the footer and in the web app", () => {
+    for (const name of ["BENEFIT_PTS", "EFFORT_COST", "DUE_SOON"]) same(name, "footer", "ui");
+  });
+
   it("limits: sources, further projects, labels, title and description lengths", () => {
     same("MAX_SOURCES", "worker", "ui");
     same("MAX_LABELS", "worker", "ui");
@@ -126,6 +131,36 @@ describe("copies of the same rule agree", () => {
     same("MAX_ALSO_IN", "worker", "ui");
     same("TITLE_TARGET", "mcp", "ui");
     same("BODY_HINT_AT", "mcp", "ui");
+  });
+
+  it("review pile: which kinds, how long the note, and the same statuses everywhere", () => {
+    same("REVIEW_KINDS", "worker", "ui");
+    same("REVIEW_NOTE_MAX", "worker", "ui");
+    const statuses = valueOf(src.worker, "STATUSES", "worker");
+    assert.deepEqual(valueOf(src.mcp, "STATUS", "mcp"), statuses);
+    assert.deepEqual(Object.keys(valueOf(src.ui, "STRINGS", "ui").de.statuses).sort(), [...statuses].sort());
+    assert.deepEqual(Object.keys(valueOf(src.worker, "TEXT", "worker").de.statuses).sort(), [...statuses].sort());
+    // the table's own list (the newest migration that defines it)
+    const table = readdirSync(join(root, "migrations")).sort().map((f) => /CHECK \(status IN \(([^)]*)\)\)/.exec(read(`migrations/${f}`))?.[1]).filter(Boolean).at(-1);
+    assert.deepEqual(table.split(",").map((x) => x.trim().replace(/'/g, "")).sort(), [...statuses].sort());
+  });
+
+  it("warnings: which kinds are measures, how a warning ends, and where an open one stands", () => {
+    same("MEASURE_KINDS", "worker", "ui");
+    same("RESOLUTIONS", "worker", "ui");
+    for (const [file, name] of [["worker", "TEXT"], ["ui", "STRINGS"]]) {
+      assert.deepEqual(Object.keys(valueOf(src[file], name, file).de.resolutions), valueOf(src.worker, "RESOLUTIONS", "worker"), `${file}: ${name}.resolutions`);
+    }
+    // warningState: the same steps, apart from how each file names "open" and the warning's letter
+    const body = (code) => /function warningState\(it\) \{\n([\s\S]*?)\n\}/.exec(code)[1].replace(/WARNING_KIND/g, '"W"').replace(/isOpenItem/g, "isOpen");
+    assert.equal(body(src.ui), body(src.worker));
+  });
+
+  it("decision log: who may decide, and which decisions are provisional", () => {
+    same("DECISION_KIND", "worker", "ui");
+    same("DECIDERS", "worker", "ui");
+    const body = (code, name) => new RegExp(`function ${name}\\(it\\) \\{\\n([\\s\\S]*?)\\n\\}`).exec(code)[1];
+    for (const name of ["isProvisional", "oldOutcome"]) assert.equal(body(src.ui, name), body(src.worker, name), name);
   });
 
   it("sub-items: worker and web app read the same lines", () => {

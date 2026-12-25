@@ -25,13 +25,13 @@ The whole server is in [`src/mcp.js`](../src/mcp.js) (no library, easy to read).
 | `cotrack_projects` | projects (slug, code, repositories) with the number of open items; with `repo` only the project for that repository (a project can have several), with `archived` archived ones too | reads |
 | `cotrack_project_create` | create a project, with your slug and code (only when you ask for it) | writes |
 | `cotrack_project_update` | rename a project, set its repositories (`repo`: one or more `owner/name`, comma separated, the first is the main one; replaces the whole list – also on `cotrack_project_create`), add a code, archive or restore it (`archived`) | writes |
-| `cotrack_status` | session start: footer + open items + version number; 📝 = the item has a description; `#name` = label; items of other projects shown here carry their code ("FIN:W3"); if the project has labels, a "Labels:" line names them with their number of open items; `label` = only items with that label | reads |
-| `cotrack_list` | filtered list (status, category, owner, `label`, search – `q` searches labels too, "#puz" labels only) | reads |
+| `cotrack_status` | session start: footer + open items + version number; 📝 = the item has a description; `[for review]` = you check; `[provisional]` = decided by the AI, not confirmed by you yet; `= …` = the outcome; `↩` = needs work, what is missing; `🛡` = measure (on a warning its measures, on A/I the warnings); accepted warnings due for another look get a line of their own; `#name` = label; items of other projects shown here carry their code ("FIN:W3"); if the project has labels, a "Labels:" line names them with their number of open items; `label` = only items with that label | reads |
+| `cotrack_list` | filtered list (status, category, owner, `label`, search – `q` searches labels, outcome and rationale too, "#puz" labels only) | reads |
 | `cotrack_get` | one item with its description, labels, due date, session link and the link that opens it in the web app | reads |
 | `cotrack_add` | add a new item – short title (at most 80 characters), brief description (about five lines, details via a link in `source` – normally one source, up to 3, one per line); from 100 characters of title or 600 of description the server answers with a note; for A and I with estimated effort (`effort` XS–XL) and benefit (`benefit` low/medium/high); `due` = a real date (YYYY-MM-DD), never estimated; `session` = the address of its own session, with every change when the AI knows it (Claude Code), never guessed – also on `cotrack_update` and `cotrack_convert`; when the AI changes an item last worked on in Claude Code without `session`, the answer reminds it; the server records the origin itself (which client, e.g. "via claude.ai") – from the connection's `clientInfo` and the name of its OAuth registration, "unknown" for fixed tokens | writes |
-| `cotrack_update` | change, close (`done`), drop (`dropped`); `check`/`uncheck` ticks sub-items of an action; change `effort`/`benefit`; set or clear `due`; `also_in` = further projects where the item is shown as well; `labels` = the item's labels (replaces all, empty clears) – both also on `cotrack_add` | writes |
+| `cotrack_update` | change, close (`done`), drop (`dropped`), hand over for review (`review` with `review_note`); close a warning with its outcome (`resolution`, `result`); close a decision with `result`, `rationale` and `decided_by`, mark it as confirmed with `confirmed`; `mitigates` = warnings an A/I helps against (also on `cotrack_add`); `check`/`uncheck` ticks sub-items of an action; change `effort`/`benefit`; set or clear `due`; `also_in` = further projects where the item is shown as well; `labels` = the item's labels (replaces all, empty clears) – both also on `cotrack_add` | writes |
 | `cotrack_convert` | accept an idea → A or D (labels always move along, effort and benefit into an action) | writes |
-| `cotrack_footer` | only the footer; several projects (comma) = one block per project, `delta` = only "new/done" since `since` (the version number from `cotrack_status`, or an ISO time), `layout` = `multi` (one line per group) or `single`; without `layout` the web app setting applies (☰ → Chat footer → Customize); `lang` = `de` or `en`; `label` = only items with that label | reads |
+| `cotrack_footer` | only the footer; several projects (comma) = one block per project, `delta` = only "new/for review/done" since `since` (the version number from `cotrack_status`, or an ISO time), `layout` = `multi` (one line per group), `single` or `changes` (this session's changes and the next steps, with links; several projects share the lines; `session` = the address of its own session, tells its own changes from others); without `layout` the web app setting applies (☰ → Chat footer → Customize); `lang` = `de` or `en`; `label` = only items with that label | reads |
 | `cotrack_labels` | a project's labels with the number of open items and of all items; with `from` and `to` renames a label on every item (if `to` is already in use, the two merge), with `from` and an empty `to` removes it everywhere – only when the user asks | reads; with `from` writes |
 | `cotrack_changes` | only the changes since a version number (saves tokens in follow-up sessions); including those of items shown here or linked across projects | reads |
 
@@ -45,6 +45,25 @@ and `cotrack_convert` also take a **qualified reference** (`ref: "CT:A4"`); `pro
 projects as well – in `cotrack_status`, `cotrack_list` and the footer, there with its code ("FIN:W3"); in its own project
 `⇄IMM` shows that it is shared. `waiting_on` takes references of other projects (`"IMM:A2"`). While working in IMM, the AI may
 send `project: "IMM"` with `cotrack_update` for FIN:W3, as long as the item is shown there.
+
+**Review pile (decision D28):** when the AI has delivered and only you can check, it sets its own action to `status: "review"`
+("for review") and writes one sentence into `review_note`: where and how you check – without it the server refuses. If there was
+no item yet, `cotrack_add` with `review_note` adds it directly for review. When you say it is fine in the chat, the AI sets it
+to `done`; when you say what is missing, to `open` with `review_note` = what is missing. `cotrack_list` with `status: "review"`
+shows the pile. If it adds an action like "Review and merge PR #12" for you anyway, the answer points to the review pile.
+
+**Warnings (decision D28):** `mitigates: "W1"` on an action or idea makes it a measure against W1. When the AI finishes the last
+measure, the answer tells it to ask you whether that settles W1 – nothing closes by itself. `resolution` closes the warning:
+`mitigated`, `occurred` or `accepted`; the AI may accept only when you say so, with `result` (the reason, required) and, if you
+like, `due` (when to look again).
+
+**Decisions (decision D28):** `decided_by` (`user` or `ai`) with `result` and `rationale` closes a D; `cotrack_add` adds one already made
+that way. One by the AI needs both texts and is provisional: `cotrack_status` shows it as `[provisional]`, it counts in "☑ n to review"
+and appears in `cotrack_list` with `status: "review"`; the answer tells the AI to name it to you. If you agree, it sends `confirmed: true`;
+if you object, the decision is open again, for you, with `review_note` = your objection. When the AI closes a D without `decided_by`
+(converting it included), it counts as the AI's, so it is provisional; the answer asks for the outcome and who decided.
+`decided_by: "user"` only counts when you said so: the answer reminds the AI, and the entry is marked "according to the AI". To change the
+outcome or rationale of a decision of yours, the AI has to send `decided_by` along, otherwise the server refuses (`missing_field`).
 
 **Labels (decision D48):** labels divide a project into parts, e.g. the games in a project "games". `labels` on
 `cotrack_add`/`cotrack_update` sets them (comma separated, at most 5, lower case, without "#"), `label` filters

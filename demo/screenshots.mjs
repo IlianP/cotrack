@@ -16,7 +16,7 @@
  *   board.<lang>.png     Board         next.<lang>.png     Next          chains.<lang>.png   Chains
  *   overview.<lang>.png  Overview      phones.<lang>.png   on the phone, light and dark
  */
-import { spawn, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, renameSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -24,6 +24,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { seedSql } from "./data.mjs";
 import { seedSqlEn } from "./data.en.mjs";
+import { newToken, startWorker } from "../test/server.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(root, "docs", "img");
@@ -34,7 +35,7 @@ if (!existsSync(wrangler)) fail("wrangler is missing – run `npm install` first
 if (!chromium) fail("Playwright is missing – `npm i -D playwright` and `npx playwright install chromium`.");
 try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); } catch { fail("ffmpeg is missing (needed for the GIF)."); }
 
-const USER = "shot-user-" + "u".repeat(32), AI = "shot-ai-" + "a".repeat(32);
+const USER = newToken("shot-user"), AI = newToken("shot-ai");
 const DESK = { width: 1280, height: 800 }, PHONE = { width: 390, height: 844 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let rpc = 0; // MCP request ids
@@ -77,30 +78,22 @@ for (const lang of langs) await withInstance(lang, (base) => pictures(base, lang
 /* ------------------------------------------------------------ instance */
 async function withInstance(lang, run) {
   const dir = mkdtempSync(join(tmpdir(), "cotrack-shots-"));
-  const port = String(8900 + Math.floor(Math.random() * 90));
   const env = { ...process.env, CI: "1" };
   const w = (...args) => execFileSync(wrangler, args, { cwd: root, env, stdio: "pipe" });
-  let server;
+  let worker;
   try {
     w("d1", "migrations", "apply", "cotrack-db", "--local", "--persist-to", dir);
     w("d1", "execute", "cotrack-db", "--local", "--persist-to", dir, "--command", "CREATE TABLE demo_instance (note TEXT NOT NULL)");
     writeFileSync(join(dir, "seed.sql"), (lang === "en" ? seedSqlEn() : seedSql()).sql);
     w("d1", "execute", "cotrack-db", "--local", "--persist-to", dir, "--file", join(dir, "seed.sql"));
-    server = spawn(wrangler, ["dev", "--local", "--port", port, "--persist-to", dir, "--var", `TOKEN_USER:${USER}`, "--var", `TOKEN_AI:${AI}`],
-      { cwd: root, env, detached: true, stdio: "ignore" });
-    const base = `http://localhost:${port}`;
-    let ready = false;
-    for (let i = 0; i < 120 && !ready; i++) {
-      try { ready = (await fetch(base + "/api/health")).ok; } catch {}
-      if (!ready) await sleep(500);
-    }
-    if (!ready) throw new Error("the local worker did not start");
+    worker = await startWorker(wrangler, ["--persist-to", dir], { cwd: root, env, user: USER, ai: AI });
+    await worker.ready();
+    const { base } = worker;
     // One language for the web app and the footer (☰ → Sprache / Language)
     await api(base, "/settings", { method: "PATCH", body: { language: lang } });
     await run(base);
   } finally {
-    if (server) { try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); } }
-    await sleep(300);
+    await worker?.stop();
     rmSync(dir, { recursive: true, force: true });
   }
 }
