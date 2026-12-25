@@ -386,8 +386,8 @@ function toolList(lang) {
             type: "string",
             enum: ["A", "D", "I", "W"],
             description: t(
-              "Nur, was das Gespräch überdauert. I nur auf Wunsch des Nutzers oder nach einem Vorschlag, den er annimmt. D nur für eine Frage, die das Gespräch überdauert – Rückfragen zum aktuellen Schritt bleiben im Chat",
-              "Only what outlasts the conversation. I only when the user asks or accepts your suggestion. D only for a question that outlasts the conversation – questions about the current step stay in the chat",
+              "Nur, was das Gespräch überdauert. I nur auf Wunsch des Nutzers oder nach einem Vorschlag, den er annimmt. D nur für eine Frage, die das Gespräch überdauert, oder eine getroffene Entscheidung, die festgehalten gehört (result, decided_by) – Rückfragen zum aktuellen Schritt bleiben im Chat",
+              "Only what outlasts the conversation. I only when the user asks or accepts your suggestion. D only for a question that outlasts the conversation, or a decision already made that belongs on record (result, decided_by) – questions about the current step stay in the chat",
             ),
           },
           title: {
