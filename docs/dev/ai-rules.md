@@ -6,6 +6,9 @@ Developer notes moved out of `CLAUDE.md` (A174): which working rules sit in the 
   version (`rules` in `MSG`, `src/mcp.js`; at most 800 characters, test in `api.test.mjs`) – the working rules reach chat clients that
   drop the instructions. The prompt's part 2 only covers the entry point (project, `cotrack_status`, fallback); a rule that changes
   when the AI adds, closes or shows the footer goes into that line (both languages), not back into the prompt.
+- "Stand?" / "Übergabe" reconcile the session first (I31 → A175, methodology v3.2): one sentence each in `INSTRUCTIONS` and the rules line, the
+  full rule (does itself · only suggests · never) in the description of `cotrack_footer`, the tool the AI calls at that moment – both texts
+  above have no room for it. Test in `test/api.test.mjs`.
 - No test tasks for trifles (methodology v2.18): the AI does not add an A for the user to test/try out/review what it can test
   itself – the result goes into the chat. The rule lives in `INSTRUCTIONS` and the `owner` description of `cotrack_add`
   (`src/mcp.js`, test in `test/api.test.mjs`); what only the user can check goes into the review pile (A89, `docs/dev/review.md`). Likewise no A that only deletes a branch

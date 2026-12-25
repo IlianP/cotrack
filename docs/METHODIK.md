@@ -85,6 +85,14 @@
 - **Fußzeile:** voll nur bei „Stand?“, am Ende größerer Arbeiten oder etwa alle vier Antworten;
   bei Änderungen nur die Kurzzeile „neu: … · zur Abnahme: … · erledigt: …“ (nur, was es gab); sonst gar nichts. Jeder Punkt steht darin nur einmal, im
   letzten Zustand: neu angelegt und schon erledigt → nur unter „erledigt“ (seit 01.12.2026).
+- **„Stand?“ gleicht zuerst ab (v3.2, A175):** Fragst du „Stand?“, „Wie ist der Stand?“ oder „Übergabe“, bringt die KI cotrack
+  erst auf den Stand der Session, dann zeigt sie die Fußzeile und sagt in ein, zwei Sätzen, was sie geändert hat.
+  - **Selbst:** Fehlendes anlegen (vorher suchen, nichts doppelt), in der Session Erledigtes schließen, Zuständigkeit,
+    „wartet auf“ und Status berichtigen, im Chat Entschiedenes mit Ergebnis schließen samt Folgeaufgabe.
+  - **Nur vorschlagen:** Ideen ohne deine Zusage umwandeln, etwas verwerfen, Punkte außerhalb der Session, von dir bestätigte Werte.
+  - **Nie:** Geschlossenes wieder öffnen. Was du oder eine andere Session seit dem Start geändert hat, gilt.
+  - Ohne cotrack schreibt „Übergabe“ weiter die Status-Datei. Die Regel steht in der Server-Anweisung, der Zeile „Regeln:“ und
+    ausführlich bei `cotrack_footer`; Prompt unverändert.
 - **Gruppenzeichen (v2.6):** In der Fußzeile steht `👤` für deine Punkte und `🤖` für die der KI (statt „Du:“ und „🤖KI:“) –
   sprachunabhängig, kürzer. Seit 20.11.2026 ohne Doppelpunkt, wie 💡 und ⚠️ (der Mittelpunkt trennt die Gruppen); nur
   Kennzeichen aus Text („Du“, „KI“) bekommen ihn weiter. Die Zuständigkeit heißt im Text weiter „Du“ und „KI“. Seit v2.7 lassen sich die Kennzeichen in
@@ -218,7 +226,7 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
-  v3.2 ändert den Prompt nicht (das Format der Fußzeile stellst du in der Web-App ein, die Regeln stehen in den Werkzeugbeschreibungen).
+  v3.2 ändert den Prompt nicht (das Format der Fußzeile stellst du in der Web-App ein, der Abgleich bei „Stand?“ steht in der Server-Anweisung und bei `cotrack_footer`).
   v3.1 ändert den Prompt nicht (Maßnahme und Ausgang von Warnungen stehen in der Server-Anweisung).
   v3.0 ändert den Prompt nicht (der Prüfstapel steht in der Server-Anweisung und der Zeile „Regeln:“).
   v2.21 ändert den Prompt nicht (Anlege- und Fragen-Regeln stehen in der Server-Anweisung und der Zeile „Regeln:“).

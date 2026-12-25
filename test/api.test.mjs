@@ -318,6 +318,31 @@ describe("cotrack_status carries the working rules (D43, S2)", () => {
   });
 });
 
+describe("\"Stand?\" reconciles the session first (A175)", () => {
+  let p;
+  before(async () => { p = await freshProject("stand"); });
+  it("instructions and the rules line send the AI to the full rule at cotrack_footer, in both languages", async () => {
+    const before = (await api("/settings")).body;
+    try {
+      for (const language of ["de", "en"]) {
+        assert.equal((await api("/settings", { method: "PATCH", body: { language } })).status, 200);
+        const de = language === "de";
+        const word = de ? /„Stand\?“[^.]*„Übergabe“[^.]*abgleichen[^.]*cotrack_footer/ : /"Status\?"[^.]*"Handover"[^.]*reconcile[^.]*cotrack_footer/;
+        assert.match((await mcpRaw("initialize", { protocolVersion: "2025-06-18" })).instructions, word, `${language}: instructions`);
+        assert.match((await mcp("cotrack_status", { project: p })).text.split("\n").find((l) => /^(Regeln|Rules):/.test(l)), word, `${language}: rules`);
+        const { description } = (await mcpRaw("tools/list")).tools.find((t) => t.name === "cotrack_footer");
+        // what it does itself, what it only suggests, what it never does
+        for (const part of de ? ["cotrack_changes", "Selbst: Fehlendes anlegen", "Nur vorschlagen: Ideen", "Nie: Geschlossenes", "gilt"]
+          : ["cotrack_changes", "Yourself: add what is missing", "Only suggest: converting ideas", "Never: reopen", "stands"]) {
+          assert.ok(description.includes(part), `${language}: "${part}" missing`);
+        }
+      }
+    } finally {
+      await api("/settings", { method: "PATCH", body: { language: before.stored.includes("language") ? before.settings.language : null } });
+    }
+  });
+});
+
 describe("hint when a Claude Code item is changed without session (A146)", () => {
   let p;
   before(async () => { p = await freshProject("sesshint"); });

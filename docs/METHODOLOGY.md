@@ -37,6 +37,14 @@
 - **Footer:** full only on "Status?", at the end of larger pieces of work, or roughly every four answers;
   when items change just the short line "neu: … · zur Abnahme: … · erledigt: …" (only what there was); otherwise nothing at all. Each item appears in it once, in
   its latest state: added and already finished → only under "erledigt" (since 1 Dec 2026).
+- **"Status?" reconciles first (v3.2, A175):** When you ask "Status?", "Where do we stand?" or "Handover", the AI first brings cotrack
+  up to date with the session, then shows the footer and says in a sentence or two what it changed.
+  - **Itself:** add what is missing (search first, nothing twice), close what the session finished, correct responsibility,
+    "waiting for" and status, close what was decided in the chat with its result, including the follow-up action.
+  - **Only suggest:** converting ideas you did not accept, dropping something, items outside the session, values you confirmed.
+  - **Never:** reopen what is closed. What you or another session changed since the start stands.
+  - Without cotrack, "Handover" still writes the status file. The rule lives in the server's instructions, the "Rules:" line and,
+    in full, at `cotrack_footer`; prompt unchanged.
 - **Group markers (v2.6):** The footer shows `👤` for your items and `🤖` for the AI's (instead of "Du:" and "🤖KI:") –
   language-independent and shorter. Since 20 Nov 2026 without a colon, like 💡 and ⚠️ (the middle dot separates the groups);
   only text markers ("Du", "KI") still get one. In the text, responsibility is still called "Du" (you) and "KI" (AI). Since v2.7 the
@@ -216,7 +224,7 @@
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
-  v3.2 does not change the prompt (you choose the footer's format in the web app, the rules live in the tool descriptions).
+  v3.2 does not change the prompt (you choose the footer's format in the web app; reconciling on "Status?" is in the server's instructions and at `cotrack_footer`).
   v3.1 does not change the prompt (measures and outcomes of warnings live in the server's instructions).
   v3.0 does not change the prompt (the review pile lives in the server's instructions and the "Rules:" line).
   v2.21 does not change the prompt (the rules for adding and asking live in the server's instructions and the "Rules:" line).
