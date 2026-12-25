@@ -5547,7 +5547,8 @@ function optCell(key, labelEl, el, filled, text, onOpen) {
 
 // Values of all fields, to tell whether something was changed since the dialog opened.
 let dialogInitial = "";
-const formValues = (form) => JSON.stringify([...form.elements].map((el) => (el.type === "checkbox" || el.type === "radio" ? el.checked : el.value ?? "")));
+// Buttons are left out: some come and go with what the dialog shows (links to other items).
+const formValues = (form) => JSON.stringify([...form.elements].filter((el) => el.tagName !== "BUTTON").map((el) => (el.type === "checkbox" || el.type === "radio" ? el.checked : el.value ?? "")));
 
 // Cancel, Escape and a click outside all land here: close right away, or ask first if fields were changed.
 function dismissDialog() {
@@ -5555,7 +5556,7 @@ function dismissDialog() {
   if (!d.open || d.dataset.locked || $("#ask").open) return;
   const form = d.querySelector("form");
   if (!form || formValues(form) === dialogInitial) return closeDialog();
-  const canSave = !!form.querySelector("button.primary:not([disabled])");
+  const saveBtn = form.querySelector("button.primary:not([type=button], [disabled])"); // not "Passt" of the review box (A89)
   const ask = $("#ask");
   const keep = () => ask.close();
   ask.replaceChildren(h("form", { class: "dlg", method: "dialog" },
@@ -5565,9 +5566,9 @@ function dismissDialog() {
       h("button", { type: "button", class: "btn danger", onclick: closeDialog }, tr("discard")),
       h("span", { class: "spacer" }),
       h("button", { type: "button", class: "btn", onclick: keep }, tr("keepEditing")),
-      canSave ? h("button", { type: "button", class: "primary", onclick: () => { keep(); form.requestSubmit(form.querySelector("button.primary")); } }, tr("save")) : null)));
+      saveBtn ? h("button", { type: "button", class: "primary", onclick: () => { keep(); form.requestSubmit(saveBtn); } }, tr("save")) : null)));
   ask.showModal();
-  ask.querySelector(canSave ? "button.primary" : ".btn:not(.danger)").focus();
+  ask.querySelector(saveBtn ? "button.primary" : ".btn:not(.danger)").focus();
 }
 
 // Click on the backdrop (outside the box). Both press and release must be outside, so selecting text in a field

@@ -101,6 +101,17 @@ describe("web app: review pile (A89)", { skip }, () => {
 
   it("dialog: \"Passt\" also saves what else was changed; by hand the note appears with the status; ideas have no such status", async () => {
     const p = await freshProject("rvdialog");
+    // closed with changes, "Speichern" in the question saves them and leaves the item in review
+    const c = await review(p, "Alt");
+    const first = await open(`${p}/${c.ref}`);
+    await first.page.locator("dialog[open] input[required]").fill("Neu");
+    await first.page.keyboard.press("Escape");
+    await first.page.locator("#ask").getByRole("button", { name: "Speichern" }).click();
+    await until(async () => (await item(p, c.ref)).title === "Neu", "saved from the question");
+    assert.equal((await item(p, c.ref)).status, "review");
+    assert.deepEqual(first.errors, []);
+    await first.close();
+
     const a = await review(p, "Bericht"), b = await add(p, { kind: "A", title: "Von Hand", owner: "ai" }), i = await add(p, { kind: "I", title: "Idee" });
     const { page, errors, close } = await open(`${p}/${a.ref}`);
     await page.locator("dialog[open] .rv-box").waitFor();
