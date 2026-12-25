@@ -1672,7 +1672,9 @@ function decisionChanges(item, input, changes, actor) {
     decided_by: null, confirmed_by: null,
   };
   if (closed) {
-    next.decided_by = given("decided_by") ? normDecider(input.decided_by) : was || input.undo ? had.decided_by : actor === "user" ? "user" : null;
+    next.decided_by = given("decided_by") ? normDecider(input.decided_by) : was || input.undo ? had.decided_by : null;
+    // the human closed it, or records the outcome of an old one
+    if (!next.decided_by && !input.undo && actor === "user" && (!was || named.length)) next.decided_by = "user";
     if (!input.undo) {
       if (next.decided_by === "ai" && !(next.result && next.rationale)) {
         throw new HttpError(400, "missing_field", "result and rationale (what the AI decided and why, with the options turned down)");

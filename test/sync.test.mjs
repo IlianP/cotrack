@@ -156,6 +156,13 @@ describe("copies of the same rule agree", () => {
     assert.equal(body(src.ui), body(src.worker));
   });
 
+  it("decision log: who may decide, and which decisions are provisional", () => {
+    same("DECISION_KIND", "worker", "ui");
+    same("DECIDERS", "worker", "ui");
+    const body = (code) => /function isProvisional\(it\) \{\n([\s\S]*?)\n\}/.exec(code)[1];
+    assert.equal(body(src.ui), body(src.worker));
+  });
+
   it("sub-items: worker and web app read the same lines", () => {
     // The worker keeps more groups (it rewrites the line); what matches is the same.
     const plain = (re) => re.source.replace(/(?<!\\)[()]/g, "") + "/" + re.flags;

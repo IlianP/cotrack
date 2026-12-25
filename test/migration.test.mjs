@@ -147,6 +147,16 @@ describe("migrations on a database in use (A89)", () => {
       assert.equal((await w.call(`${path}/${ref}`, { method: "PATCH", body: { status: "open" } })).body.item?.status, "open");
       const conv = await w.call(`${path}/${ref}/convert`, { method: "POST", body: { kind: "A" } });
       assert.equal(conv.body.from?.status, "done", JSON.stringify(conv.body));
+      // decisions (0017): decided, reopened and listed as before; only an outcome needs the migration
+      const dec = (await w.call(path, { method: "POST", body: { kind: "D", title: "Wahl" } })).body.item;
+      const d1 = `${path}/${dec.ref}`;
+      const noLog = await w.call(d1, { method: "PATCH", body: { status: "done", result: "So" } });
+      assert.deepEqual([noLog.status, noLog.body.error], [503, "decisions_unavailable"]);
+      assert.equal((await w.call(path, { method: "POST", body: { kind: "D", title: "x", result: "So", decided_by: "user" } })).body.error, "decisions_unavailable");
+      for (const status of ["done", "open", "done"]) assert.equal((await w.call(d1, { method: "PATCH", body: { status } })).body.item?.status, status);
+      assert.ok((await w.call(`${path}?status=open&pile=1`)).body.items.length > 2);
+      assert.match((await w.call(`/api/projects/${COPIED}/decisions.md?lang=de`)).body, new RegExp(`## ${dec.ref} Wahl`));
+      assert.match((await w.call(`/api/projects/${COPIED}/footer?format=text&lang=de&layout=changes&since=0`)).body, /Als Nächstes für dich|Nichts offen/);
       assert.equal((await w.call(at, { method: "DELETE" })).status, 200);
       assert.equal((await w.call(at + "/restore", { method: "POST" })).status, 201);
     } finally { await w.stop(); }
@@ -161,7 +171,7 @@ describe("migrations on a database in use (A89)", () => {
     const known = Object.keys(was.rows.items[0]);
     assert.deepEqual(is.rows.items.map((r) => Object.fromEntries(known.map((c) => [c, r[c]]))), was.rows.items);
     const added = Object.keys(is.rows.items[0]).filter((c) => !known.includes(c));
-    for (const c of ["review_note", "mitigates", "resolution", "result"]) assert.ok(added.includes(c), c);
+    for (const c of ["review_note", "mitigates", "resolution", "result", "rationale", "decided_by", "confirmed_by"]) assert.ok(added.includes(c), c);
     assert.ok(is.rows.items.every((r) => added.every((c) => r[c] === null)), "new columns are empty");
     for (const t of Object.keys(was.rows)) if (t !== "items") assert.deepEqual(is.rows[t], was.rows[t], t);
     const others = (d) => d.schema.filter((x) => !(x.type === "table" && x.name === "items"));
