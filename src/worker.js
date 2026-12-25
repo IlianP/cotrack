@@ -8,6 +8,7 @@ import UI_HTML from "./ui.html";
 import { pwaResponse } from "./pwa.js";
 import { handleMcp } from "./mcp.js";
 import { handleOAuth, listConnections, endConnections } from "./oauth.js";
+import { changesFooter } from "./next-footer.js";
 import { seedStatements } from "../demo/data.mjs";
 import { DEMO_SLUGS_ALL as DEMO_SLUGS, contentAll } from "../demo/data.en.mjs"; // German and English (A132)
 
@@ -89,6 +90,7 @@ const FOOTER_REVIEW = { de: (n) => `☑ ${n} prüfen`, en: (n) => `☑ ${n} to r
 // Footer layout (decided 2026-11-06): "multi" = one line per group (👤 / 🤖 / 💡 / ⚠️),
 // "single" = everything in one line. Built-in default only: since v2.7 the human picks the default in the
 // web app (setting `footer_layout`), and a `layout` parameter in a request wins over both.
+// "changes" (D38) = what this session changed and the next steps, with links – src/next-footer.js.
 const FOOTER_LAYOUT_DEFAULT = "multi";
 // Instance settings (table `settings`, migration 0006; web app ☰ → Chat-Fußzeile → Anpassen). A missing row – or a database
 // without the table – means these built-in defaults.
@@ -356,6 +358,8 @@ async function route(req, db, url, actor, { guest = false } = {}) {
       layout: normLayout(q.get("layout")),
       lang: optLang(q.get("lang")),
       label: q.get("label") || null,
+      origin: url.origin,
+      session: q.get("session") || null,
     });
     if (q.get("format") === "text") return plain(textLine);
     return json({ footer: textLine });
@@ -445,6 +449,8 @@ async function route(req, db, url, actor, { guest = false } = {}) {
           layout: normLayout(q.get("layout")),
           lang: optLang(q.get("lang")),
           label: q.get("label") || null,
+          origin: url.origin,
+          session: q.get("session") || null,
         });
         if (q.get("format") === "text") return plain(textLine);
         return json({ footer: textLine });
@@ -1799,7 +1805,7 @@ function conversionInput(item, input) {
 
 /* --------------------------------------------------------------- output */
 
-function shortLabel(item) {
+export function shortLabel(item) {
   if (item.short) return item.short;
   const words = item.title.split(/\s+/);
   return words.slice(0, 3).join(" ") + (words.length > 3 ? " …" : "");
@@ -2047,11 +2053,12 @@ export function preferredLang(header) {
   return "en";
 }
 
-// "single" | "multi", or null when not given (or unknown): then the web app setting applies.
+// "single" | "multi" | "changes", or null when not given (or unknown): then the web app setting applies.
 export function normLayout(v) {
   const s = String(v ?? "").trim().toLowerCase();
   if (["single", "line", "einzeilig"].includes(s)) return "single";
   if (["multi", "lines", "mehrzeilig"].includes(s)) return "multi";
+  if (["changes", "änderungen"].includes(s)) return "changes";
   return null;
 }
 
@@ -2099,7 +2106,7 @@ function normSetting(key, v) {
   if (v === null || v === undefined || v === "") return null;
   if (key === "footer_layout") {
     const layout = normLayout(v);
-    if (!layout) throw new HttpError(400, "invalid_field", "footer_layout (multi|single)");
+    if (!layout) throw new HttpError(400, "invalid_field", "footer_layout (multi|single|changes)");
     return layout;
   }
   if (key === "language") {
@@ -2160,7 +2167,7 @@ export function buildMultiFooter(entries, kinds, opts = {}) {
 // `since` for the footer: a version number ("Stand" from cotrack_status, i.e. an event id – digits only) or an ISO time.
 // Returns the number, or null for an ISO time / nothing. The version is exact; an ISO time depends on the AI knowing the
 // clock, which it often does not (then it falls back to the start of the day and the short line shows too much).
-function sinceVersion(since) {
+export function sinceVersion(since) {
   const s = String(since ?? "").trim();
   return /^\d+$/.test(s) ? Number(s) : null;
 }
@@ -2190,10 +2197,11 @@ async function changedSince(db, version, items) {
 
 // Footer for one or more projects given by slug or code; a single project has no project label.
 // since: a version number (see sinceVersion) or an ISO time.
-// layout: "multi" | "single" from the request, or null for the web app setting.
+// layout: "multi" | "single" | "changes" from the request, or null for the web app setting.
 // lang: "de" | "en" from the request, or null for the instance setting `language`.
 // label: only items with one of these labels (D48), e.g. the label of the repository a session works in (COTRACK.md).
-export async function footerFor(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null, label = null } = {}) {
+// origin, session, client: only for "changes" (D38) – the address for its links, and whose changes are this session's own.
+export async function footerFor(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null, label = null, origin = "", session = null, client } = {}) {
   const projects = [];
   for (const key of keys) {
     const p = await getProject(db, key);
@@ -2205,6 +2213,11 @@ export async function footerFor(db, keys, { since = null, delta = false, max = 8
     projectCodes(db),
     ...projects.map((p) => projectItems(db, p, { status: "all", label })),
   ]);
+  if (footerStyle(settings, layout).layout === "changes") {
+    // The order of the next steps follows chains, also across labels: rank all items, then keep the label's (as in the web app).
+    const all = label ? await Promise.all(projects.map((p) => projectItems(db, p, { status: "all" }))) : lists;
+    return changesFooter(db, { projects, items: all.flat(), kinds, codes, since, delta, lang: lang || settings.language, label, origin, session, client });
+  }
   const version = sinceVersion(since);
   const changed = version === null ? null : await changedSince(db, version, lists.flat());
   const opts = {
@@ -2408,7 +2421,7 @@ function normLabels(v) {
 }
 export const labelList = (s) => String(s || "").split(",").map((l) => l.trim()).filter(Boolean);
 // Labels to filter by: lenient – an unknown or misspelt one simply finds nothing.
-function labelFilter(v) {
+export function labelFilter(v) {
   if (v === undefined || v === null) return [];
   const list = Array.isArray(v) ? v : String(v).split(/[\s,;]+/);
   return [...new Set(list.map((l) => String(l).trim().replace(/^#+/, "").toLowerCase()).filter(Boolean))];

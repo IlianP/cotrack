@@ -7,7 +7,7 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v3.1 (Stand 25. Dezember 2026)
+## Gültig: Methodik v3.2 (Stand 25. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
@@ -93,6 +93,16 @@
   danach bei Bedarf die Zeile „neu: … · erledigt: …“. Das ist der Standard; einzeilig gibt es weiter mit `layout=single`. Die Kurzzeile bleibt immer einzeilig. Seit v2.7 wählst du den Standard
   selbst in der Web-App (☰ → Chat-Fußzeile → Anpassen, gespeichert in cotrack); ein `layout` im einzelnen Aufruf geht vor.
   Eine neue Installation startet mehrzeilig.
+- **Fußzeile „Änderungen und nächster Schritt“ (v3.2, Entscheidung D38), zur Auswahl:** Wer den Überblick im Board hat, braucht
+  ihn im Chat nicht noch einmal. Stellst du in der Web-App dieses Format ein, besteht die Fußzeile aus höchstens drei Zeilen,
+  jede Kennung mit Kurzname und Link:
+  - **Änderungen dieser Session:** „neu: … · zur Abnahme: … · erledigt: … · verworfen: … · geändert: …“, die letzten fünf mit
+    Namen. Was die KI in **anderen Sessions** geändert hat, ist nur eine Zahl mit Link zur Übersicht; was du selbst im Board
+    geändert hast, steht nicht da. Getrennt wird nach dem Session-Link, ohne ihn (claude.ai-Chat, ChatGPT) nach dem Programm.
+  - **„Als Nächstes für dich“:** ein bis drei Punkte in der Reihenfolge von Next, der Rest als Zahl.
+  - **„☑ Zur Abnahme“**, wenn etwas auf deine Prüfung wartet.
+  - Mehrere Projekte teilen sich die drei Zeilen, die Kennungen tragen dann ihr Kürzel. Wann die Fußzeile erscheint, bleibt
+    gleich; bei „Stand?“ steht statt der Liste aller Punkte der nächste Schritt da. Standard bleibt „mehrzeilig“.
 - **Wer regelt was (v2.7):** Der **Prompt** regelt das Verhalten der KI (ob und wann sie cotrack nutzt, wann die Fußzeile
   erscheint, Rückfall ohne cotrack). Der **Server** regelt, was er selbst durchsetzen kann (Kennungen, Protokoll, Aussehen
   der Fußzeile). Die **Einstellungen der Web-App** geben den Standard für dieses Aussehen vor. Sie überschreiben den Prompt
@@ -208,6 +218,7 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
+  v3.2 ändert den Prompt nicht (das Format der Fußzeile stellst du in der Web-App ein, die Regeln stehen in den Werkzeugbeschreibungen).
   v3.1 ändert den Prompt nicht (Maßnahme und Ausgang von Warnungen stehen in der Server-Anweisung).
   v3.0 ändert den Prompt nicht (der Prüfstapel steht in der Server-Anweisung und der Zeile „Regeln:“).
   v2.21 ändert den Prompt nicht (Anlege- und Fragen-Regeln stehen in der Server-Anweisung und der Zeile „Regeln:“).

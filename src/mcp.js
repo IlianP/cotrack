@@ -511,11 +511,13 @@ function toolList(lang) {
           "„☑ n prüfen“ = so viele Punkte liegen beim Nutzer zur Abnahme (welche: cotrack_list status review). " +
           "Bei ⚠️ stehen nur ungeklärte Warnungen einzeln („+1 mit Maßnahme“ = eine weitere hat eine); „W1 ✓A7“ = Maßnahme A7 erledigt: fragen, ob W1 damit entschärft ist. " +
           "Mit since (Stand-Nummer aus cotrack_status) auch „neu“, „zur Abnahme“ und „erledigt“; mit delta nur diese Kurzzeile (immer einzeilig). " +
+          "Hat der Nutzer „Änderungen und nächster Schritt“ gewählt, kommen stattdessen bis zu drei Zeilen mit Markdown-Links, auch mit delta: samt Links wiedergeben, session mitsenden. " +
           "Bei mehreren Projekten (durch Komma getrennt) ein Block je Projekt, mit Kürzel davor („CT ▸ …“); Projekte ohne Inhalt entfallen.",
         "The footer for the end of an answer, in the format from the web app settings (default: one line per group); reproduce it exactly. " +
           "\"☑ n to review\" = that many items wait for the user's check (which ones: cotrack_list status review). " +
           "⚠️ lists only warnings without an answer (\"+1 with a measure\" = one more has one); \"W1 ✓A7\" = measure A7 is done: ask whether that settles W1. " +
           "With since (the version number from cotrack_status) also \"new\", \"for review\" and \"done\"; with delta only that short line (always one line). " +
+          "If the user chose \"changes and next step\", you get up to three lines with Markdown links instead, with delta too: reproduce them with their links and send session. " +
           "For several projects (separated by commas) one block per project, prefixed with its code (\"CT ▸ …\"); projects with nothing to show are left out.",
       ),
       inputSchema: {
@@ -538,10 +540,17 @@ function toolList(lang) {
           },
           layout: {
             type: "string",
-            enum: ["multi", "single"],
+            enum: ["multi", "single", "changes"],
             description: t(
-              "Weglassen: dann gilt die Einstellung des Nutzers in der Web-App. Nur setzen, wenn er im Gespräch ausdrücklich ein anderes Format will (multi = jede Gruppe eine Zeile, single = alles in einer Zeile).",
-              "Leave out: then the user's setting in the web app applies. Only set it when they explicitly ask for a different format in the conversation (multi = one line per group, single = everything in one line).",
+              "Weglassen: dann gilt die Einstellung des Nutzers in der Web-App. Nur setzen, wenn er im Gespräch ausdrücklich ein anderes Format will (multi = jede Gruppe eine Zeile, single = alles in einer Zeile, changes = Änderungen dieser Session und die nächsten Schritte, mit Links).",
+              "Leave out: then the user's setting in the web app applies. Only set it when they explicitly ask for a different format in the conversation (multi = one line per group, single = everything in one line, changes = this session's changes and the next steps, with links).",
+            ),
+          },
+          session: {
+            type: "string",
+            description: t(
+              "Adresse dieser Session, wie bei cotrack_update – trennt im Format „Änderungen und nächster Schritt“ deine Änderungen von denen anderer Sessions. Unbekannt: weglassen, nie raten",
+              "Address of this session, as for cotrack_update – in the format \"changes and next step\" it tells your changes from those of other sessions. Unknown: leave it out, never guess",
             ),
           },
           lang: {
@@ -901,7 +910,9 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       const today = new Date().toISOString().slice(0, 10);
       const again = all.filter((i) => i.resolution === "accepted" && i.status === "done" && i.due && i.due <= today);
       const recheck = again.length ? `\n${M.recheck(again.map((i) => `${keyLabel(`${i.project_slug}:${i.ref}`, project.slug, codes)} ${i.short || i.title} (${i.due})`).join(" · "))}` : "";
-      const footer = buildFooter(all, kinds, { lang, ...footerStyle(settings), ...view }) || M.nothingOpen;
+      const footer = settings.footer_layout === "changes"
+        ? await footerFor(db, [project.slug], { lang, label, origin })
+        : buildFooter(all, kinds, { lang, ...footerStyle(settings), ...view }) || M.nothingOpen;
       const labelLines = (labels.length ? `\n${M.labelsLine(labels)}` : "") + (label ? `\n${M.labelFiltered(label)}` : "");
       return `${M.project}: ${projectTitle(project)}\n${M.footer}:${footer.includes("\n") ? "\n" : " "}${footer}\n${M.version}: ${stand} ${M.versionHint}\n${M.rules}${labelLines}${recheck}\n\n${itemsAsText(items, kinds, { lang, ...view, label })}`;
     }
@@ -992,6 +1003,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       const since = args.since === undefined || args.since === null || String(args.since).trim() === "" ? null : String(args.since).trim();
       const line = await footerFor(db, keys, {
         since, delta: args.delta === true, layout: normLayout(args.layout), lang: optLang(args.lang) || lang, label: args.label || null,
+        origin, session: args.session || null, client: await client(),
       });
       return line || (args.delta === true ? M.noChanges : M.nothingOpen);
     }

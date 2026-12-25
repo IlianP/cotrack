@@ -146,7 +146,8 @@ Everything cotrack does – from sub-items, due dates and undo to statistics and
   item was last worked on (and the first one), the history every step. Chats (claude.ai, ChatGPT) do not know their address, so those items carry none.
 - **Chat footer** – the summary above, one line per group or everything in one line – your choice in the web app
   (☰ → Chat footer → Customize), as are the markers 👤 / 🤖; a short "new / done" line for answers that change things; one block
-  per project when several are in play. On the board it shows as a bar at the bottom only if you turn it on (☰ → Chat footer
+  per project when several are in play. If you would rather keep the overview on the board, choose *Changes and next step*:
+  what the session changed, your next one to three items and what is up for review, each a link into cotrack. On the board it shows as a bar at the bottom only if you turn it on (☰ → Chat footer
   → On the board, per device: one line or one line per group); its references open the item.
 - **PrioFlow** – a skill that has the AI rate the open items and guide you through the next ones
   ([details below](#prioflow-what-is-next)).
@@ -333,8 +334,8 @@ The token decides the actor (`user` or `ai`) recorded on every change.
 | POST | `/api/projects/:slug/items/:ref/restore` | bring a deleted item back under its own reference, from the snapshot in its last event (only while the deletion is its latest event) |
 | POST | `/api/projects/:slug/items/:ref/convert` | accept an idea: `{kind: "A"}` → new item (labels move along), idea closed with link |
 | GET / PATCH | `/api/projects/:slug/labels[/:label]` | the project's labels, taken from its items: `{labels: [{label, open, total}]}`; `PATCH …/labels/:label {to}` renames the label on every item – if `to` is already in use the two are merged, an empty `to` removes it everywhere |
-| GET | `/api/projects/:slug/footer?format=text&since=1492&max=8&delta=1&layout=multi\|single&lang=de\|en&label=` | chat footer (`since`: a version number, e.g. from `/version` or `cotrack_status` – or an ISO time; `layout=multi`: one line per group, `single`: one line – without `layout` the web app setting applies; `delta=1`: only `new: … · for review: … · done: …`; `lang`: `new / done` or `neu / erledigt`; `label`: only items with that label) |
-| GET | `/api/footer?projects=CT,TEST&format=text&since=1492&delta=1&layout=` | footer for several projects, one block each (`CT ▸ …`) |
+| GET | `/api/projects/:slug/footer?format=text&since=1492&max=8&delta=1&layout=multi\|single\|changes&lang=de\|en&label=&session=` | chat footer (`since`: a version number, e.g. from `/version` or `cotrack_status` – or an ISO time; `layout=multi`: one line per group, `single`: one line, `changes`: changes and next step with Markdown links, where `session` tells the session's own changes from others – without `layout` the web app setting applies; `delta=1`: only `new: … · for review: … · done: …`; `lang`: `new / done` or `neu / erledigt`; `label`: only items with that label) |
+| GET | `/api/footer?projects=CT,TEST&format=text&since=1492&delta=1&layout=` | footer for several projects, one block each (`CT ▸ …`); with `layout=changes` they share the lines |
 | GET | `/api/projects/:slug/status.md?lang=de\|en` | "Open points" section for `docs/STATUS.md` |
 | GET | `/api/projects/:slug/events?after=&before=&limit=` | change log, newest first, with the item's current title (`before`: page back, `limit` ≤ 500, default 100) |
 | GET | `/api/events?after=&before=&limit=` | change log across all projects |
@@ -343,7 +344,7 @@ The token decides the actor (`user` or `ai`) recorded on every change.
 | GET | `/api/items?owner=user&status=open&format=text` | items across all projects (as JSON with `ext_open`/`ext_next` like the project lists) |
 | GET / POST | `/api/kinds` | list / create-or-update categories |
 | GET / DELETE | `/api/oauth/connections[/:id]` | connected apps (OAuth, see [docs/MCP.en.md](docs/MCP.en.md)): `GET` lists `{connections: [{id, name, host, last_active, expires}]}`, `DELETE` ends one (`/:id`) or all; only with `TOKEN_USER` |
-| GET / PATCH | `/api/settings` | instance settings `{footer_layout: "multi"\|"single", footer_label_user, footer_label_ai, language: "de"\|"en"}` (defaults `multi`, `👤`, `🤖`, `de`); `null` or `""` restores the default; `PATCH` only with `TOKEN_USER` |
+| GET / PATCH | `/api/settings` | instance settings `{footer_layout: "multi"\|"single"\|"changes", footer_label_user, footer_label_ai, language: "de"\|"en"}` (defaults `multi`, `👤`, `🤖`, `de`); `null` or `""` restores the default; `PATCH` only with `TOKEN_USER` |
 
 </details>
 

@@ -1,0 +1,194 @@
+/*
+ * Footer layout "changes" (decision D38): what this session changed and what comes next for the human – short, with links –
+ * instead of an overview of everything open, which lives on the board. At most three lines:
+ *
+ *   neu: [A9 Export](…) · erledigt: [A7 Fußzeile](…) · [3 aus anderen Sessions](…)
+ *   Als Nächstes für dich: [D9 Lizenz](…) · [A2 Texte](…) · [A4 Logo](…) (+11)
+ *   ☑ Zur Abnahme: [9 Punkte](…)
+ *
+ * Markdown links, because every chat the footer appears in renders them; unrendered they still read as "[A7 Fußzeile]".
+ * Several projects share these lines (references with their code), so it stays this short.
+ */
+import { isOpenItem, itemKey, keyLabel, labelFilter, labelList, shortLabel, sinceVersion, waitKeys, SIZED_KINDS } from "./worker.js";
+
+const TEXT = {
+  de: {
+    groups: { created: "neu", review: "zur Abnahme", done: "erledigt", dropped: "verworfen", changed: "geändert" },
+    more: (n) => `+${n} weitere`,
+    others: (n) => `${n} aus anderen Sessions`,
+    next: "Als Nächstes für dich",
+    review: "☑ Zur Abnahme",
+    reviewCount: (n) => `${n} Punkte`,
+    nothing: "Nichts offen für dich",
+    board: "Board",
+  },
+  en: {
+    groups: { created: "new", review: "for review", done: "done", dropped: "dropped", changed: "changed" },
+    more: (n) => `+${n} more`,
+    others: (n) => `${n} from other sessions`,
+    next: "Next for you",
+    review: "☑ For review",
+    reviewCount: (n) => `${n} items`,
+    nothing: "Nothing open for you",
+    board: "Board",
+  },
+};
+const CHANGES_MAX = 5; // own changes named; since usually reaches back to the start of the session, so the latest count
+const NEXT_MAX = 3;
+
+/* ------------------------------------------------------------ next steps */
+
+// The order of Next in the web app (nextQueue in src/ui.html, without "Später" and the time filter) – keep both in sync:
+// the constants are compared in test/sync.test.mjs, the order itself in test/footer-ui.test.mjs.
+const BENEFIT_PTS = { low: 1, medium: 2, high: 3 };
+const EFFORT_COST = { XS: 1, S: 2, M: 3, L: 5, XL: 8 };
+const DUE_SOON = 2;
+const isSizable = (it) => SIZED_KINDS.includes(it.kind);
+
+// The human's open A and D that nothing holds up, best first. today: YYYY-MM-DD (UTC here; the browser uses its own day).
+export function nextItems(items, kinds, today = new Date().toISOString().slice(0, 10)) {
+  const kindBy = new Map(kinds.map((k) => [k.code, k]));
+  const open = items.filter(isOpenItem);
+  const byKey = new Map(open.map((i) => [itemKey(i), i]));
+  const waiters = new Map(); // key -> keys of the open items waiting for it (also from other projects, ext_next)
+  const wait = (k, w) => waiters.get(k)?.includes(w) || waiters.set(k, [...(waiters.get(k) || []), w]);
+  for (const i of open) for (const k of waitKeys(i)) wait(k, itemKey(i));
+  for (const i of open) for (const w of i.ext_next || []) wait(itemKey(i), w);
+  const heldUp = (i) => i.status === "blocked" || waitKeys(i).some((k) => byKey.has(k) || (i.ext_open || []).includes(k));
+  const mine = open.filter((i) => {
+    const k = kindBy.get(i.kind);
+    return k?.actionable && i.status !== "review" && (i.owner || k.default_owner) === "user" && !heldUp(i);
+  });
+  // benefit along the chain: [points, known] – the item's own, or the best of what waits for it
+  const memo = new Map();
+  const chainBenefit = (i, seen = new Set()) => {
+    const key = itemKey(i);
+    if (memo.has(key)) return memo.get(key);
+    const known = Boolean(i.benefit && isSizable(i));
+    let best = [known ? BENEFIT_PTS[i.benefit] : isSizable(i) ? BENEFIT_PTS.medium : 0, known];
+    if (seen.has(key)) return best; // cycle
+    seen.add(key);
+    for (const r of waiters.get(key) || []) {
+      const w = byKey.get(r);
+      const [pts, k] = w ? chainBenefit(w, seen) : [0, false];
+      if (pts > best[0] || (pts === best[0] && k && !best[1])) best = [pts, k];
+    }
+    memo.set(key, best);
+    return best;
+  };
+  const cost = (i) => (i.kind === "D" ? EFFORT_COST.S : EFFORT_COST[isSizable(i) && i.effort] || EFFORT_COST.M);
+  const score = (i) => {
+    const holds = Math.min((waiters.get(itemKey(i)) || []).length, 3) * 0.5;
+    return Math.round(((chainBenefit(i)[0] || BENEFIT_PTS.medium) + holds) / cost(i) * 1000) / 1000;
+  };
+  const urgent = (i) => Boolean(i.due) && Math.round((Date.parse(i.due) - Date.parse(today)) / 864e5) <= DUE_SOON;
+  const rank = (i) => [i.status === "doing" ? 0 : 1, urgent(i) ? 0 : 1, urgent(i) ? i.due : "", -score(i), kindBy.get(i.kind)?.sort_order ?? 99, i.created_at || ""];
+  const ranked = mine.map((i) => [i, rank(i)]);
+  ranked.sort(([, x], [, y]) => {
+    for (let n = 0; n < x.length; n++) if (x[n] !== y[n]) return x[n] < y[n] ? -1 : 1;
+    return 0;
+  });
+  return ranked.map(([i]) => i);
+}
+
+/* ---------------------------------------------------------------- changes */
+
+// Who a client is, for comparing (D47): its name and the app it registered as; the version may change in between.
+function clientKey(c) {
+  let v = c;
+  if (typeof v === "string") try { v = JSON.parse(v); } catch { return v; } // "unknown"
+  return v && (v.name || v.app) ? `${v.name || ""}|${v.app || ""}` : "unknown";
+}
+
+// What happened to the items since then: { own: [{ item, group, last }] newest first, others: number of items }.
+// Own = by this session: the same session link, or – where one side has none, as in the claude.ai chat – the same client; what
+// cannot be told apart counts as own, so the AI never hides its work. Others = the AI in other sessions; what the
+// human did on the board is in neither, they know it.
+async function changesSince(db, since, items, { session, client }) {
+  const byKey = new Map(items.map((i) => [itemKey(i), i]));
+  const slugs = [...new Set(items.map((i) => i.project_slug))];
+  if (!slugs.length) return { own: [], others: 0 };
+  const version = sinceVersion(since);
+  const { results } = await db
+    .prepare(
+      `SELECT id, project_slug || ':' || item_ref AS key, action, actor, json_extract(data, '$.status') AS status,
+         json_extract(data, '$.session') AS session, json_extract(data, '$.client') AS client
+       FROM events WHERE ${version === null ? "at >= ?" : "id > ?"} AND item_ref IS NOT NULL
+         AND project_slug IN (SELECT value FROM json_each(?)) ORDER BY id`,
+    )
+    .bind(version === null ? String(since) : version, JSON.stringify(slugs))
+    .all();
+  const isOwn = (e) => {
+    if (session && e.session) return e.session === session;
+    return client === undefined || !e.client || clientKey(e.client) === clientKey(client);
+  };
+  const seen = new Map();
+  for (const e of results) {
+    if (!byKey.has(e.key)) continue; // deleted since, or not in view
+    if (!seen.has(e.key)) seen.set(e.key, { own: 0, others: false, did: new Set() });
+    const s = seen.get(e.key);
+    s.did.add(e.action === "converted" ? "done" : e.action);
+    if (e.status) s.did.add(e.status); // created as done or in review, handed over
+    if (e.actor === "ai") {
+      if (isOwn(e)) s.own = e.id;
+      else s.others = true;
+    }
+  }
+  const own = [];
+  let others = 0;
+  for (const [key, s] of seen) {
+    const it = byKey.get(key);
+    if (!s.own) {
+      if (s.others) others++;
+      continue;
+    }
+    // an idea accepted here is named by what it became
+    if (it.converted_to && seen.get(`${it.project_slug}:${it.converted_to}`)?.own) continue;
+    const group = ["review", "done", "dropped"].includes(it.status) && s.did.has(it.status) ? it.status
+      : isOpenItem(it) && it.status !== "review" && s.did.has("created") ? "created" : "changed";
+    own.push({ item: it, group, last: s.own });
+  }
+  return { own: own.sort((a, b) => b.last - a.last), others };
+}
+
+/* ----------------------------------------------------------------- footer */
+
+// delta: "" when nothing changed since then, as the short line of the other layouts; otherwise there is always an answer.
+export async function changesFooter(db, { projects, items: loaded, kinds, codes, since, delta, lang, label, origin, session, client }) {
+  const T = TEXT[lang] || TEXT.de;
+  // an item shown in several of the projects (also_in, D26) counts once
+  const items = [...new Map(loaded.map((i) => [itemKey(i), i])).values()];
+  const wanted = labelFilter(label);
+  const inLabel = (i) => !wanted.length || labelList(i.labels).some((l) => wanted.includes(l));
+  const view = projects.length === 1 ? projects[0].slug : null; // several projects: every reference with its code
+  const link = (text, hash) => `[${text}](${origin}/#${hash})`;
+  // brackets in a short label would end the link text early
+  const name = (i) => link(`${keyLabel(itemKey(i), view, codes)} ${shortLabel(i).replace(/[[\]\\]/g, (c) => ({ "[": "(", "]": ")" })[c] || "/")}`,
+    `${encodeURIComponent(i.project_slug)}/${i.ref}`);
+  const place = view ? encodeURIComponent(view) : "*";
+
+  const { own, others } = since ? await changesSince(db, since, items.filter(inLabel), { session: String(session || "").trim(), client }) : { own: [], others: 0 };
+  if (delta && !own.length && !others) return "";
+  const lines = [];
+  const named = own.slice(0, CHANGES_MAX);
+  const order = new Map(items.map((i, n) => [i, n]));
+  const parts = Object.entries(T.groups).flatMap(([group, word]) => {
+    const list = named.filter((c) => c.group === group).map((c) => c.item).sort((a, b) => order.get(a) - order.get(b));
+    return list.length ? [`${word}: ${list.map(name).join(", ")}`] : [];
+  });
+  if (own.length > named.length) parts.push(T.more(own.length - named.length));
+  if (others) parts.push(link(T.others(others), "/home"));
+  if (parts.length) lines.push(parts.join(" · "));
+
+  const next = nextItems(items, kinds).filter(inLabel);
+  if (next.length) {
+    const rest = next.length - NEXT_MAX;
+    lines.push(`${T.next}: ${next.slice(0, NEXT_MAX).map(name).join(" · ")}${rest > 0 ? ` (${link(`+${rest}`, `${place}/next`)})` : ""}`);
+  }
+  const review = items.filter((i) => i.status === "review" && inLabel(i));
+  // nothing to add when the first line has just named them
+  if (review.some((i) => !named.some((c) => c.item === i))) {
+    lines.push(`${T.review}: ${review.length === 1 ? name(review[0]) : link(T.reviewCount(review.length), `${place}/review`)}`);
+  }
+  return lines.join("\n") || `${T.nothing} · ${link(T.board, place)}`;
+}

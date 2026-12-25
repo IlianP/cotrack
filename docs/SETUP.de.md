@@ -157,7 +157,7 @@ Ohne Terminal geht das auch im Browser: <https://dash.cloudflare.com> → **Work
    „KI“ protokolliert.
 4. Den passenden Prompt einspielen: [PROMPT.md](PROMPT.md) (Teil 1 + Teil 2) –
    [wozu es ihn braucht](PROMPT.md#wozu-der-prompt--wer-regelt-was), obwohl cotrack einen Server hat.
-5. Optional: in der Web-App ☰ → **Chat-Fußzeile → Anpassen** – Layout der Fußzeile (eine Zeile je Gruppe oder alles in einer Zeile) und
+5. Optional: in der Web-App ☰ → **Chat-Fußzeile → Anpassen** – Layout der Fußzeile (eine Zeile je Gruppe, alles in einer Zeile oder nur Änderungen und nächster Schritt) und
    die Kennzeichen für deine Punkte und die der KI (Standard 👤 / 🤖).
 
 ## Nur im Browser: GitHub + Cloudflare-Dashboard

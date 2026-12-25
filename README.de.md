@@ -154,7 +154,9 @@ Alles, was cotrack kann – von Teilpunkten, Fälligkeiten und Rückgängig bis 
   ChatGPT) kennen ihre Adresse nicht, dort bleibt der Punkt ohne Session.
 - **Chat-Fußzeile** – die Zusammenfassung oben, eine Zeile je Gruppe oder alles in einer Zeile – das stellst du in der
   Web-App ein (☰ → Chat-Fußzeile → Anpassen), ebenso die Kennzeichen 👤 / 🤖; eine kurze „neu / erledigt“-Zeile für Antworten, die
-  etwas ändern; ein Block pro Projekt, wenn mehrere im Spiel sind. Im Board erscheint sie als Leiste unten nur, wenn du sie
+  etwas ändern; ein Block pro Projekt, wenn mehrere im Spiel sind. Willst du den Überblick lieber nur im Board haben, wähle
+  *Änderungen und nächster Schritt*: was die Session geändert hat, deine ein bis drei nächsten Punkte und was zur Abnahme
+  liegt, jeweils als Link in cotrack. Im Board erscheint sie als Leiste unten nur, wenn du sie
   einschaltest (☰ → Chat-Fußzeile → Im Board, pro Gerät: eine Zeile oder eine Zeile je Gruppe); ihre Kennungen öffnen den Punkt.
 - **PrioFlow** – ein Skill, mit dem die KI die offenen Punkte bewertet und dich durch die nächsten führt
   ([Details unten](#prioflow-was-ist-als-nächstes-dran)).
@@ -348,8 +350,8 @@ Das Token bestimmt den Akteur (`user` oder `ai`), der bei jeder Änderung festge
 | POST | `/api/projects/:slug/items/:ref/restore` | einen gelöschten Punkt unter seiner eigenen Kennung zurückholen, aus dem Schnappschuss in seinem letzten Ereignis (nur solange das Löschen sein jüngstes Ereignis ist) |
 | POST | `/api/projects/:slug/items/:ref/convert` | eine Idee annehmen: `{kind: "A"}` → neuer Punkt (die Labels wandern mit), Idee mit Verweis geschlossen |
 | GET / PATCH | `/api/projects/:slug/labels[/:label]` | die Labels des Projekts, abgeleitet aus seinen Punkten: `{labels: [{label, open, total}]}`; `PATCH …/labels/:label {to}` benennt das Label bei allen Punkten um – ist `to` schon vergeben, werden beide zusammengelegt, ein leeres `to` entfernt es überall |
-| GET | `/api/projects/:slug/footer?format=text&since=1492&max=8&delta=1&layout=multi\|single&lang=de\|en&label=` | Chat-Fußzeile (`since`: Stand-Nummer, z. B. aus `/version` oder `cotrack_status` – oder eine ISO-Zeit; `layout=multi`: eine Zeile je Gruppe, `single`: eine Zeile – ohne `layout` gilt die Einstellung der Web-App; `delta=1`: nur `neu: … · zur Abnahme: … · erledigt: …`; `lang`: `neu / erledigt` oder `new / done`; `label`: nur Punkte mit diesem Label) |
-| GET | `/api/footer?projects=CT,TEST&format=text&since=1492&delta=1&layout=` | Fußzeile für mehrere Projekte, je ein Block (`CT ▸ …`) |
+| GET | `/api/projects/:slug/footer?format=text&since=1492&max=8&delta=1&layout=multi\|single\|changes&lang=de\|en&label=&session=` | Chat-Fußzeile (`since`: Stand-Nummer, z. B. aus `/version` oder `cotrack_status` – oder eine ISO-Zeit; `layout=multi`: eine Zeile je Gruppe, `single`: eine Zeile, `changes`: Änderungen und nächster Schritt mit Markdown-Links, wobei `session` eigene Änderungen von fremden trennt – ohne `layout` gilt die Einstellung der Web-App; `delta=1`: nur `neu: … · zur Abnahme: … · erledigt: …`; `lang`: `neu / erledigt` oder `new / done`; `label`: nur Punkte mit diesem Label) |
+| GET | `/api/footer?projects=CT,TEST&format=text&since=1492&delta=1&layout=` | Fußzeile für mehrere Projekte, je ein Block (`CT ▸ …`); mit `layout=changes` teilen sie sich die Zeilen |
 | GET | `/api/projects/:slug/status.md?lang=de\|en` | Abschnitt „Offene Punkte“ für `docs/STATUS.md` |
 | GET | `/api/projects/:slug/events?after=&before=&limit=` | Änderungsprotokoll, neueste zuerst, mit dem aktuellen Titel des Punkts (`before`: weiter zurückblättern, `limit` ≤ 500, Standard 100) |
 | GET | `/api/events?after=&before=&limit=` | Änderungsprotokoll über alle Projekte |
@@ -358,7 +360,7 @@ Das Token bestimmt den Akteur (`user` oder `ai`), der bei jeder Änderung festge
 | GET | `/api/items?owner=user&status=open&format=text` | Punkte über alle Projekte hinweg (als JSON mit `ext_open`/`ext_next` wie in den Projektlisten) |
 | GET / POST | `/api/kinds` | Kategorien auflisten / anlegen oder ändern |
 | GET / DELETE | `/api/oauth/connections[/:id]` | verbundene Apps (OAuth, siehe [docs/MCP.md](docs/MCP.md)): `GET` listet `{connections: [{id, name, host, last_active, expires}]}`, `DELETE` beendet eine (`/:id`) oder alle; nur mit `TOKEN_USER` |
-| GET / PATCH | `/api/settings` | Einstellungen der Instanz `{footer_layout: "multi"\|"single", footer_label_user, footer_label_ai, language: "de"\|"en"}` (Standard `multi`, `👤`, `🤖`, `de`); `null` oder `""` stellt den Standard wieder her; `PATCH` nur mit `TOKEN_USER` |
+| GET / PATCH | `/api/settings` | Einstellungen der Instanz `{footer_layout: "multi"\|"single"\|"changes", footer_label_user, footer_label_ai, language: "de"\|"en"}` (Standard `multi`, `👤`, `🤖`, `de`); `null` oder `""` stellt den Standard wieder her; `PATCH` nur mit `TOKEN_USER` |
 
 </details>
 

@@ -155,7 +155,7 @@ Without a terminal you can do this in the browser: <https://dash.cloudflare.com>
    The assistant gets its own short-lived credentials. It never sees your token, and its changes are logged as "AI".
 4. Install the matching prompt: [PROMPT.en.md](PROMPT.en.md) (part 1 + part 2) –
    [why it is needed](PROMPT.en.md#why-a-prompt--who-controls-what) although cotrack has a server.
-5. Optional: in the web app ☰ → **Chat footer → Customize** – footer layout (one line per group or a single line) and the markers
+5. Optional: in the web app ☰ → **Chat footer → Customize** – footer layout (one line per group, a single line, or only changes and next step) and the markers
    for your items and the AI's (default 👤 / 🤖).
 
 ## Browser only: GitHub + Cloudflare dashboard

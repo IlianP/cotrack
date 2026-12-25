@@ -519,6 +519,8 @@ dialog.pal[open] { display: flex; flex-direction: column; }
 .theme-row .seg.txt button { min-width: 48px; font-size: 13px; }
 .seg button:disabled { opacity: .55; cursor: default; }
 .dlg h4 { margin: 4px 0 0; font-size: 14px; }
+.dlg input:disabled { opacity: .5; }
+.preview .lnk { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .preview {
   margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line);
   font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -1335,9 +1337,15 @@ const STRINGS = {
     footerDialog: "Chat-Fußzeile anpassen",
     settingsIntro: "Gilt auf allen Geräten: für jede KI, die die Fußzeile über cotrack holt (MCP und API), und für ☰ → Chat-Fußzeile → Kopieren. Wann die Fußzeile im Chat erscheint, regelt dein Prompt. Die Leiste unten im Board schaltest du pro Gerät unter ☰ → Chat-Fußzeile → Im Board ein.",
     layoutMulti: "Mehrzeilig – je Gruppe eine Zeile", layoutSingle: "Einzeilig – alles in einer Zeile",
+    layoutChanges: "Änderungen und nächster Schritt",
+    layoutHelp: { list: "Die offenen Punkte nach Gruppen, höchstens acht; bei Änderungen nur „neu: … · erledigt: …“.",
+      changes: "Was die Session geändert hat, deine ein bis drei nächsten Punkte und was zur Abnahme liegt. Der Überblick bleibt im Board." },
     defaultMark: (v) => `${v}  (Standard)`, defaultLayout: "Standard-Layout",
     markerUser: "Kennzeichen für deine Punkte", markerAi: "Kennzeichen für Punkte der KI", previewLabel: "Vorschau:",
     preview: ["D1 Lizenz wählen · A2 Prompt einspielen", "A3 README überarbeiten", "I4 Teilpunkte", "W1 Auth"],
+    // every second part is a link
+    previewChanges: [["neu: ", "A9 Export", " · erledigt: ", "A7 Suche", " · ", "3 aus anderen Sessions"],
+      ["Als Nächstes für dich: ", "D1 Lizenz wählen", " · ", "A2 Prompt einspielen", " (", "+4", ")"], ["☑ Zur Abnahme: ", "2 Punkte"]],
     settingsNote: "Bittest du die KI im Gespräch ausdrücklich um ein anderes Format, geht das vor. Leeres Feld = Standard.",
     settingsMigration: "Noch nicht verfügbar: Die Datenbank braucht Migration 0006 (npm run db:migrate). Bis dahin gelten die Standards.",
     settingsAiToken: "Nur mit deinem eigenen Token änderbar, nicht mit dem KI-Token.",
@@ -1628,9 +1636,15 @@ const STRINGS = {
     footerDialog: "Customize chat footer",
     settingsIntro: "Applies on every device: to every AI that fetches the footer from cotrack (MCP and API) and to ☰ → Chat footer → Copy. When the footer appears in the chat is up to your prompt. The bar at the bottom of the board is turned on per device under ☰ → Chat footer → On the board.",
     layoutMulti: "Multi-line – one line per group", layoutSingle: "Single line – everything on one line",
+    layoutChanges: "Changes and next step",
+    layoutHelp: { list: "The open items by group, at most eight; on changes only \"new: … · done: …\".",
+      changes: "What the session changed, your next one to three items and what is up for review. The overview stays on the board." },
     defaultMark: (v) => `${v}  (default)`, defaultLayout: "Default layout",
     markerUser: "Marker for your items", markerAi: "Marker for the AI's items", previewLabel: "Preview:",
     preview: ["D1 Choose a license · A2 Install the prompt", "A3 Revise the README", "I4 Sub-items", "W1 Auth"],
+    // every second part is a link
+    previewChanges: [["new: ", "A9 Export", " · done: ", "A7 Search", " · ", "3 from other sessions"],
+      ["Next for you: ", "D1 Choose a license", " · ", "A2 Install the prompt", " (", "+4", ")"], ["☑ For review: ", "2 items"]],
     settingsNote: "If you explicitly ask the AI for a different format in the conversation, that wins. Empty field = default.",
     settingsMigration: "Not available yet: the database needs migration 0006 (npm run db:migrate). Until then the defaults apply.",
     settingsAiToken: "Can only be changed with your own token, not with the AI token.",
@@ -1898,8 +1912,10 @@ const PROJECT_SORT_SYM = { changed: "↻", name: "A", opened: "◷" };
 function hashTarget() {
   let raw = "";
   try { raw = decodeURIComponent(location.hash.slice(1)); } catch {}
-  const n = raw.indexOf("/"), ref = n > 0 ? raw.slice(n + 1).toUpperCase() : "";
-  return { slug: n > 0 ? raw.slice(0, n) : raw, ref: /^[A-Z]{1,4}\d{1,6}$/.test(ref) ? ref : "" };
+  if (raw === "/home") return { slug: "", ref: "", view: "home" }; // the overview (links in the chat footer, D38)
+  const n = raw.indexOf("/"), rest = n > 0 ? raw.slice(n + 1) : "", ref = rest.toUpperCase();
+  return { slug: n > 0 ? raw.slice(0, n) : raw, ref: /^[A-Z]{1,4}\d{1,6}$/.test(ref) ? ref : "",
+    view: ["next", "review"].includes(rest) ? rest : "" }; // "#slug/next", "#slug/review": Next, or its review tab
 }
 const state = {
   token: store.get("cotrack.token"),
@@ -5183,9 +5199,16 @@ window.addEventListener("hashchange", () => {
 });
 // Opens the item an address names ("#slug/A14"); the address then goes back to the project, so a reload shows the board.
 async function openHashItem(t) {
+  if (t.view) return openHashView(t);
   if (!t.ref || !t.slug || t.slug === ALL) return;
   history.replaceState(null, "", "#" + encodeURIComponent(t.slug));
   await openItemKey(t.slug + ":" + t.ref);
+}
+function openHashView({ slug, view }) {
+  history.replaceState(null, "", "#" + encodeURIComponent(state.project));
+  if (view === "home") return openHome();
+  state.nextTab = view === "review" ? "review" : "queue";
+  homeGo(slug, "next");
 }
 const itemUrl = (it) => `${location.origin}/#${encodeURIComponent(it.project_slug)}/${it.ref}`;
 // Opens an item by its key ("slug:A4") without leaving the view: from the loaded list, otherwise fetched.
@@ -6242,16 +6265,25 @@ async function openFooterSettings() {
   const canEdit = available && state.actor === "user" && !state.guest;
   const layout = h("select", { disabled: !canEdit },
     h("option", { value: "multi", selected: s.footer_layout === "multi" }, tr("layoutMulti")),
-    h("option", { value: "single", selected: s.footer_layout === "single" }, tr("layoutSingle")));
+    h("option", { value: "single", selected: s.footer_layout === "single" }, tr("layoutSingle")),
+    h("option", { value: "changes", selected: s.footer_layout === "changes" }, tr("layoutChanges"))); // D38
   // An empty field means the built-in default (shown as placeholder).
   const labelInput = (value, def) => h("input", { value: value === def ? "" : value, placeholder: tr("defaultMark", def), maxlength: "16", disabled: !canEdit });
   const user = labelInput(s.footer_label_user, d.footer_label_user);
   const ai = labelInput(s.footer_label_ai, d.footer_label_ai);
   const preview = h("pre", { class: "preview", "aria-live": "polite" });
+  const help = h("p", { class: "small", id: "layoutHelp" });
   const marker = (input, def) => input.value.trim().replace(/:+$/, "") || def;
   // Same rule as groupMark in src/worker.js: a ":" only after a text marker ("Du:"), not after an emoji.
   const mark = (label) => (/[\p{L}\p{N}]$/u.test(label) ? `${label}:` : label);
   const showPreview = () => {
+    const changes = layout.value === "changes";
+    help.textContent = tr("layoutHelp." + (changes ? "changes" : "list"));
+    user.disabled = ai.disabled = !canEdit || changes; // that layout has no groups to mark; what was set stays
+    if (changes) {
+      preview.replaceChildren(...tr("previewChanges").flatMap((line, n) => [n ? "\n" : "", ...line.map((x, i) => (i % 2 ? h("span", { class: "lnk" }, x) : x))]));
+      return;
+    }
     const [mine, theirs, idea, warning] = tr("preview");
     const groups = [`${mark(marker(user, d.footer_label_user))} ${mine}`, `${mark(marker(ai, d.footer_label_ai))} ${theirs}`, "💡 " + idea, "⚠️ " + warning];
     preview.textContent = groups.join(layout.value === "single" ? " · " : "\n");
@@ -6268,6 +6300,7 @@ async function openFooterSettings() {
     h("h3", null, tr("footerDialog")),
     h("p", { class: "small" }, tr("settingsIntro")),
     field(tr("defaultLayout"), layout),
+    help,
     h("div", { class: "row2" }, field(tr("markerUser"), user), field(tr("markerAi"), ai)),
     h("p", { class: "small" }, tr("previewLabel")),
     preview,

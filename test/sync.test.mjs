@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(join(root, file), "utf8");
-const src = { worker: read("src/worker.js"), mcp: read("src/mcp.js"), oauth: read("src/oauth.js"), ui: read("src/ui.html") };
+const src = { worker: read("src/worker.js"), mcp: read("src/mcp.js"), oauth: read("src/oauth.js"), ui: read("src/ui.html"), footer: read("src/next-footer.js") };
 
 // The expression a top-level `const NAME = …` is set to, cut out of the source: from the "=" to the end of the statement
 // (";" or the "," before the next name of the same declaration), skipping strings, templates, regular expressions, comments.
@@ -105,6 +105,7 @@ describe("texts exist in both languages", () => {
 
   it("API text answers and the consent page", () => {
     assertBothLanguages(src.worker, "TEXT", "src/worker.js");
+    assertBothLanguages(src.footer, "TEXT", "src/next-footer.js");
     assertBothLanguages(src.oauth, "PAGE_TEXT", "src/oauth.js");
   });
 });
@@ -116,6 +117,10 @@ describe("copies of the same rule agree", () => {
 
   it("effort and benefit: worker and web app", () => {
     for (const name of ["SIZED_KINDS", "EFFORTS", "BENEFITS"]) same(name, "worker", "ui");
+  });
+
+  it("the order of Next: the weights in the footer and in the web app", () => {
+    for (const name of ["BENEFIT_PTS", "EFFORT_COST", "DUE_SOON"]) same(name, "footer", "ui");
   });
 
   it("limits: sources, further projects, labels, title and description lengths", () => {

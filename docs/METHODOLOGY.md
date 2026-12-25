@@ -7,7 +7,7 @@
 > the same as the web app's; without a choice German). It also sets the language of the server's instructions, tool descriptions and answers. The letters A/D/I/W and the references are language-independent.
 > The history sections below still show the earlier labels ("Du:", "KI:").
 
-## Current: Methodology v3.1 (as of 25 December 2026)
+## Current: Methodology v3.2 (as of 25 December 2026)
 
 | Letter | Meaning | Footer |
 |---|---|---|
@@ -45,6 +45,16 @@
   followed if needed by the line "neu: … · erledigt: …". This is the default; single-line output is still available with `layout=single`. The short line is always one line. Since v2.7 you choose the
   default yourself in the web app (☰ → Chat footer → Customize, stored in cotrack); a `layout` in a single request wins.
   A new installation starts multi-line.
+- **Footer "changes and next step" (v3.2, decision D38), optional:** With the overview on the board you do not need it in the
+  chat as well. If you choose this format in the web app, the footer is at most three lines, every reference with its short
+  name and a link:
+  - **This session's changes:** "new: … · for review: … · done: … · dropped: … · changed: …", the latest five by name. What the
+    AI changed in **other sessions** is only a number that links to the overview; what you changed on the board yourself is
+    left out. The session link tells them apart, without one (claude.ai chat, ChatGPT) the program.
+  - **"Next for you":** one to three items in the order of Next, the rest as a number.
+  - **"☑ For review"** when something waits for your check.
+  - Several projects share the three lines, the references then carry their code. When the footer appears stays the same; on
+    "Status?" it shows the next step instead of the list of all items. The default stays "multi-line".
 - **Who controls what (v2.7):** The **prompt** controls the AI's behaviour (whether and when it uses cotrack, when the footer
   appears, fallback without cotrack). The **server** controls what it can enforce itself (references, audit trail, the look of
   the footer). The **web app settings** set the default for that look. They do not override the prompt; they take effect
@@ -206,6 +216,7 @@
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
+  v3.2 does not change the prompt (you choose the footer's format in the web app, the rules live in the tool descriptions).
   v3.1 does not change the prompt (measures and outcomes of warnings live in the server's instructions).
   v3.0 does not change the prompt (the review pile lives in the server's instructions and the "Rules:" line).
   v2.21 does not change the prompt (the rules for adding and asking live in the server's instructions and the "Rules:" line).

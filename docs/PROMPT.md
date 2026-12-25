@@ -55,7 +55,7 @@ im Prompt. Deshalb braucht es beides.
 |---|---|---|
 | Ob die KI eine Liste führt; dass sie zu Beginn `cotrack_status` aufruft | **Prompt** | Der Server kann die KI zu nichts bringen, er antwortet nur. |
 | Wann sie danach cotrack aufruft (neue Punkte, Erledigtes, Verworfenes), wann die Fußzeile erscheint, Übergabe | **Server**: Zeile „Regeln:“ in der Antwort von `cotrack_status` (seit v2.19) | Kommt in jedem Programm an, auch wo die Server-Anweisung fehlt, und gilt nach jeder Änderung sofort – ohne neu einzuspielen. |
-| Wie die Fußzeile aussieht (Gruppen, Reihenfolge, höchstens acht Einträge, ▶/⏸, ein- oder mehrzeilig, 👤/🤖) | **Server**, Standard in der **Web-App** (☰ → Chat-Fußzeile → Anpassen) | Eine Quelle für alle Chats und Programme. |
+| Wie die Fußzeile aussieht (Gruppen, Reihenfolge, höchstens acht Einträge, ▶/⏸, ein- oder mehrzeilig, 👤/🤖 – oder „Änderungen und nächster Schritt“) | **Server**, Standard in der **Web-App** (☰ → Chat-Fußzeile → Anpassen) | Eine Quelle für alle Chats und Programme. |
 | Sprache dessen, was cotrack der KI schreibt (Anweisung, Werkzeuge, Antworten, Fußzeile) | **Server**, eingestellt in der **Web-App** (☰ → Sprache, dieselbe wie für die Web-App); `lang` in einer Anfrage geht vor | MCP sagt dem Server nicht, welche Sprache der Nutzer spricht. |
 | Kennungen (nie neu vergeben), Abhängigkeiten, wer was geändert hat | **Server** | Die Datenbank erzwingt es. |
 | Welches Projekt zur Unterhaltung gehört | **KI**, nach `COTRACK.md` bzw. `cotrack_projects` | Der Server sieht das Repository nicht. |
@@ -81,6 +81,7 @@ Ob du nach einer neuen Version etwas tun musst, steht in der letzten Spalte.
 
 | Version | Was ist neu | Neu einspielen? |
 |---|---|---|
+| v3.2 (25.12.2026) | **Fußzeile „Änderungen und nächster Schritt“** zur Auswahl (☰ → Chat-Fußzeile → Anpassen): was die Session geändert hat, deine ein bis drei nächsten Punkte, was zur Abnahme liegt – mit Links. | Nein – Prompt unverändert |
 | v3.1 (25.12.2026) | **Warnungen mit Antwort:** Aufgaben und Ideen lassen sich als Maßnahme gegen Warnungen verknüpfen; eine Warnung wird als entschärft, akzeptiert (mit Begründung) oder eingetreten geschlossen. Die Fußzeile nennt nur ungeklärte einzeln. Die Regel steht in der Anweisung des MCP-Servers. | Nein – Prompt unverändert |
 | v3.0 (25.12.2026) | **Prüfstapel:** Was nur du prüfen kannst, setzt die KI als ihre eigene Aufgabe auf „zur Abnahme“, mit einem Satz, wie du prüfst – statt dir eine neue Aufgabe zu geben. Du sagst „Passt“ oder was fehlt. Die Regel steht in der Anweisung des MCP-Servers und in der Zeile „Regeln:“ von `cotrack_status`. | Nein – Prompt unverändert |
 | v2.21 (25.12.2026) | **Anlegen und Fragen:** Die KI legt nur an, was das Gespräch überdauert, Ideen nur auf Wunsch, Rückfragen bleiben im Chat; bei Unsicherheit, Heiklem und Widerspruch zu deinen Festlegungen fragt sie immer. Die Regel steht in der Anweisung des MCP-Servers und in der Zeile „Regeln:“. | Nein – Prompt unverändert |

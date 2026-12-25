@@ -55,7 +55,7 @@ prompt. That is why you need both.
 |---|---|---|
 | Whether the AI keeps a list; that it calls `cotrack_status` at the start | **Prompt** | The server cannot make the AI do anything, it only answers. |
 | When it calls cotrack after that (new, completed, discarded items), when the footer appears, handover | **Server**: the "Rules:" line in the answer of `cotrack_status` (since v2.19) | Reaches every program, also where the server's instructions are missing, and applies right after every change – no reinstalling. |
-| What the footer looks like (groups, order, at most eight entries, ▶/⏸, single- or multi-line, 👤/🤖) | **Server**, default set in the **web app** (☰ → Chat footer → Customize) | One source for all chats and programs. |
+| What the footer looks like (groups, order, at most eight entries, ▶/⏸, single- or multi-line, 👤/🤖 – or "changes and next step") | **Server**, default set in the **web app** (☰ → Chat footer → Customize) | One source for all chats and programs. |
 | Language of what cotrack writes to the AI (instructions, tools, answers, footer) | **Server**, set in the **web app** (☰ → Language, the same as the web app's); `lang` in a request wins | MCP does not tell the server which language the user speaks. |
 | References (never reused), dependencies, who changed what | **Server** | The database enforces it. |
 | Which project the conversation belongs to | **The AI**, from `COTRACK.md` or `cotrack_projects` | The server cannot see the repository. |
@@ -81,6 +81,7 @@ Whether a new version needs anything from you is in the last column.
 
 | Version | What's new | Reinstall? |
 |---|---|---|
+| v3.2 (25 Dec 2026) | **Footer "changes and next step"** as an option (☰ → Chat footer → Customize): what the session changed, your next one to three items, what is up for review – with links. | No – prompt unchanged |
 | v3.1 (25 Dec 2026) | **Warnings with an answer:** actions and ideas can be linked as measures against warnings; a warning is closed as mitigated, accepted (with a reason) or occurred. The footer lists only those without an answer. The rule lives in the MCP server's instructions. | No – prompt unchanged |
 | v3.0 (25 Dec 2026) | **Review pile:** what only you can check, the AI sets "for review" as its own action, with one sentence on how to check – instead of giving you a new task. You say it is fine or what is missing. The rule lives in the MCP server's instructions and in the "Rules:" line of `cotrack_status`. | No – prompt unchanged |
 | v2.21 (25 Dec 2026) | **Adding and asking:** the AI adds only what outlasts the conversation, ideas only on request, questions stay in the chat; when unsure, on sensitive topics and when something contradicts what you settled it always asks. The rule lives in the MCP server's instructions and in the "Rules:" line. | No – prompt unchanged |
