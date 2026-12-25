@@ -146,6 +146,51 @@ describe("web app: review pile (A89)", { skip }, () => {
     await close();
   });
 
+  it("dialog: what is missing is never lost, and a click that saved nothing leaves nothing behind", async () => {
+    const p = await freshProject("rvkeep");
+    const fresh = async (title) => {
+      const r = await review(p, title);
+      const o = await open(`${p}/${r.ref}`);
+      const box = o.page.locator("dialog[open] .rv-box");
+      await box.waitFor();
+      return { r, ...o, box, save: () => o.page.locator("dialog[open] button[type=submit]").click(),
+        status: (v) => o.page.locator('dialog[open] select:has(option[value="review"])').selectOption(v) };
+    };
+    // typed, but the status set by hand and saved with "Speichern"
+    const a = await fresh("Status von Hand");
+    await a.box.getByRole("button", { name: "Nacharbeit …" }).click();
+    await a.page.keyboard.type("Knopf fehlt");
+    await a.status("doing");
+    await a.save();
+    await until(async () => (await item(p, a.r.ref)).status === "doing", "saved with the status chosen");
+    assert.equal((await item(p, a.r.ref)).review_note, "Knopf fehlt");
+    assert.deepEqual(a.errors, []);
+    await a.close();
+
+    // "Passt" fails (no connection), then the item is handed back instead: it must not end up accepted
+    const b = await fresh("Netz weg");
+    await b.page.route("**/api/projects/*/items/*", (route) => (route.request().method() === "PATCH" ? route.abort() : route.continue()));
+    await b.box.getByRole("button", { name: "Passt" }).click();
+    await until(async () => /Fehler/.test(await b.page.locator("#toast").textContent()), "says that it failed");
+    await b.page.unrouteAll({ behavior: "ignoreErrors" });
+    await b.box.getByRole("button", { name: "Nacharbeit …" }).click();
+    await b.page.keyboard.type("Doch nicht gut");
+    await b.box.getByRole("button", { name: "Zurück an die KI" }).click();
+    await until(async () => (await item(p, b.r.ref)).status === "open", "handed back");
+    assert.equal((await item(p, b.r.ref)).review_note, "Doch nicht gut");
+    await b.close();
+
+    // "Passt" with an empty title: the browser stops it. Filled in and saved, the item is still up for review
+    const c = await fresh("Leerer Titel");
+    await c.page.locator("dialog[open] input[required]").fill("");
+    await c.box.getByRole("button", { name: "Passt" }).click();
+    await c.page.locator("dialog[open] input[required]").fill("Neuer Titel");
+    await c.save();
+    await until(async () => (await item(p, c.r.ref)).title === "Neuer Titel", "saved");
+    assert.equal((await item(p, c.r.ref)).status, "review");
+    await c.close();
+  });
+
   it("phone: the filter row fits with the review toggle; compact rows carry the sign; the overview leads to the pile", async () => {
     const p = await freshProject("rvphone");
     for (const kind of ["D", "I", "W"]) for (let n = 0; n < 12; n++) await add(p, { kind, title: `${kind} ${n}` });

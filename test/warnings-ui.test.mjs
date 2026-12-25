@@ -91,6 +91,29 @@ describe("web app: warnings (A91)", { skip }, () => {
     await close();
   });
 
+  it("a status picked by hand wins over a typed reason, and a click that saved nothing leaves nothing behind", async () => {
+    const p = await freshProject("wkeep");
+    const a = await add(p, { kind: "W", title: "Verwerfen" }), b = await add(p, { kind: "W", title: "Leerer Titel" });
+    const { page, errors, close } = await open(`${p}/${a.ref}`);
+    const box = page.locator("dialog[open] .w-box");
+    await box.getByRole("button", { name: "Akzeptieren …" }).click();
+    await box.locator("textarea").fill("Egal");
+    await page.locator('dialog[open] select:has(option[value="dropped"])').selectOption("dropped");
+    await page.locator("dialog[open] button[type=submit]").click();
+    await until(async () => (await item(p, a.ref)).status === "dropped", "dropped as picked");
+    assert.equal((await item(p, a.ref)).resolution, null);
+
+    await page.goto(`${BASE}/?t=2#${p}/${b.ref}`);
+    await page.locator("dialog[open] input[required]").fill("");
+    await box.getByRole("button", { name: "Entschärft" }).click(); // the browser asks for the title
+    await page.locator("dialog[open] input[required]").fill("Wieder da");
+    await page.locator("dialog[open] button[type=submit]").click();
+    await until(async () => (await item(p, b.ref)).title === "Wieder da", "saved");
+    assert.equal((await item(p, b.ref)).status, "open");
+    assert.deepEqual(errors, []);
+    await close();
+  });
+
   it("an action's dialog names the warnings it is against; without open warnings the field is not there", async () => {
     const p = await freshProject("wfield");
     const a = await add(p, { kind: "A", title: "Härten", owner: "ai" });

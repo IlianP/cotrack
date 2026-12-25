@@ -20,12 +20,20 @@ checking task for the user.
 - **Web app**: board – review items first in number order (`sortItems`), sign, note instead of description (`reviewLine`), the `☑ n` toggle
   (`state.owner = "review"`, never saved with the filters, gone when the pile is empty); Next – second tab (`state.nextTab`,
   `renderReview`, `reviewCard`), opened by itself when nothing else is yours; dialog – `rvBox` at the top, its buttons save the whole
-  dialog; otherwise the note is a field below the status. `reviewActions` is shared by Next and dialog. Undo needs nothing special:
+  dialog (`act(fields)`: valid for that one attempt, never by changing the form fields); otherwise the note is a field below the status. `reviewActions` is shared by Next and dialog. Undo needs nothing special:
   `review_note` is in `UNDO_FIELDS`/`EXPECT_COLS`. Overview: one row per project leads to the pile.
 - **Migration 0015** builds `items` anew (SQLite cannot change a CHECK constraint); a further status needs the same again – copy the current
   column list, and `test/migration.test.mjs` tells whether anything got lost. The deploy runs it before the new worker
   (`npm run db:migrate` = build command), and either order works: the old worker runs on the new table, the new worker on the old one
   (only setting `review` answers 503 `review_unavailable`, `missingReview`).
-- **Going back** to a worker without the status: first
-  `UPDATE items SET status = 'open' WHERE status = 'review'` – it would neither list nor count such items – then deploy the old version.
-  The table and `review_note` can stay.
+- **Never run 0015 by hand** (`d1 execute --file`), only through `npm run db:migrate`, which applies each file once: a second run builds the
+  table from its own column list and so drops every column added later, without an error.
+- **Going back** to a worker without the status, which would neither list nor count such items: first the two statements below, then
+  deploy the old version. The table can stay. The note moves into the description – left in `review_note`, it would read as "needs work"
+  once the new version is back.
+
+  ```sql
+  UPDATE items SET body = COALESCE(body || char(10), '') || 'Prüfhinweis: ' || review_note
+    WHERE status = 'review' AND review_note IS NOT NULL;
+  UPDATE items SET status = 'open', review_note = NULL WHERE status = 'review';
+  ```
