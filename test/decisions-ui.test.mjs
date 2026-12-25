@@ -165,7 +165,8 @@ describe("web app: decision log (A92)", { skip }, () => {
     assert.match(await page.locator("#toast span").textContent(), REFUSED);
     assert.equal((await item(p, d.ref)).confirmed_by, null);
     await card("Adressen").locator(".check").click(); // seen now
-    await until(async () => (await item(p, d.ref)).confirmed_by === "user", "confirmed");
+    await until(async () => (await card("Adressen").count()) === 0, "confirmed, and the board loaded anew"); // before the next change, or it would see that one
+    assert.equal((await item(p, d.ref)).confirmed_by, "user");
     // closed without a word, the description is what was seen
     await change(p, old.ref, { body: "Entschieden: Terrakotta" });
     await card("Von früher").locator(".check").click();
@@ -186,15 +187,23 @@ describe("web app: decision log (A92)", { skip }, () => {
     await change(p, d.ref, { result: "Mit Kürzel", rationale: "Englisch kommt doch", title: "Adressen der Seiten" });
     await ok.click();
     await until(async () => /Mit Kürzel.*Englisch kommt doch/.test(await dlg.locator(".rv-how").textContent()), "the new outcome in the dialog");
-    assert.match(await page.locator("#toast span").textContent(), REFUSED);
+    // said where it can be seen: a toast would lie behind the dialog
+    const said = async () => {
+      await dlg.locator(".stale").waitFor();
+      assert.match((await dlg.locator(".stale").allTextContents()).join("|"), REFUSED);
+      assert.ok(await dlg.locator(".stale").evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + 5, r.y + r.height / 2) === el; }), "nothing covers it");
+    };
+    await said();
     assert.equal(await dlg.locator("input").first().inputValue(), "Adressen der Seiten", "all of it is fresh");
     assert.deepEqual([(await item(p, d.ref)).confirmed_by, (await item(p, d.ref)).title], [null, "Adressen der Seiten"]);
     // typed something: the dialog stays as it is
     await dlg.locator("input").first().fill("Mein Titel");
+    await page.evaluate(() => document.querySelector("#dlg .stale").remove());
     await change(p, d.ref, { result: "Doch ohne" });
     await ok.click();
-    await until(async () => REFUSED.test(await page.locator("#toast span").textContent()), "refused");
+    await until(async () => (await dlg.locator(".stale").count()) === 1, "refused");
     await new Promise((r) => setTimeout(r, 300));
+    await said();
     assert.equal(await dlg.locator("input").first().inputValue(), "Mein Titel");
     assert.deepEqual([(await item(p, d.ref)).confirmed_by, (await item(p, d.ref)).title], [null, "Adressen der Seiten"]);
     assert.deepEqual(errors, []);

@@ -999,6 +999,7 @@ dialog.pal[open] { display: flex; flex-direction: column; }
 .rv-box { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); }
 .dlg .rv-box textarea, .dlg textarea.note-input { min-height: 60px; }
+.dlg .stale { margin: 0; color: var(--amber); font-weight: 600; }
 .dlg label[hidden] { display: none; }
 .nx-tabs .n { font-variant-numeric: tabular-nums; margin-left: 6px; color: var(--muted); }
 .nx-tabs [aria-pressed="true"] .n { color: inherit; }
@@ -6209,11 +6210,12 @@ function openEdit(it) {
       if (UNDO_FIELDS.some((x) => (it[x] ?? null) !== (item[x] ?? null))) undoToast(said || tr(how, it.ref), () => revertChange(it, item));
       else toast(tr("saved", it.ref));
     } catch (err) {
+      if (!chosen?.expect || !isConflict(err)) return toast(tr("error", err.message));
       // "Passt" to a decision that has changed since the dialog opened (A92): nothing was saved. It opens again as it is now – unless
-      // something was typed, that stays.
-      const changed = chosen?.expect && isConflict(err), untouched = formValues(f.title.form) === dialogInitial;
-      toast(changed ? tr("dChanged", it.ref) : tr("error", err.message));
-      if (changed && untouched) { await refresh(false).catch(() => {}); openItemKey(itemKey(it)); }
+      // something was typed, that stays. Said in the dialog itself, a toast would lie behind it.
+      if (formValues(f.title.form) === dialogInitial) { await refresh(false).catch(() => {}); await openItemKey(itemKey(it)); }
+      $("#dlg .stale")?.remove();
+      $("#dlg h3")?.after(h("p", { class: "stale", role: "alert" }, tr("dChanged", it.ref)));
     }
   };
   // No confirmation (D33): the toast offers to undo, and Verlauf can restore it later.

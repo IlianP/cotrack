@@ -32,7 +32,7 @@ made is provisional until the human confirms it.
 - **Web app**: `inPile` = in review or provisional (board order, `☑ n` toggle, Next's second tab, overview); `reviewActions` and `reviewLine` know both,
   `confirmDecision` and `backFields` (objection = open, owner user, `review_note`) do the rest. "Passt" sends what the card showed (`expect` from
   `seenDecision`: outcome and rationale, without an outcome the description); on 409 nothing is confirmed, the card or dialog shows the new state
-  and the toast says so (a dialog with something typed in stays as it is). `decisionBox` at the top of a D's dialog, the outcome field
+  and says so – the dialog in itself, a toast would lie behind it (one with something typed in stays as it is). `decisionBox` at the top of a D's dialog, the outcome field
   in Next writes `result` (before migration 0017 the description, as before). ☰ → Entscheidungen: `openDecisions`, `GET …/decisions.md`
   (`buildDecisionsMarkdown`).
 - **Going back**: the columns can stay; a worker before this version shows provisional decisions simply as done – and **nowhere the outcome and
