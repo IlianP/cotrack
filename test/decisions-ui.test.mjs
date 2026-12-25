@@ -90,6 +90,12 @@ describe("web app: decision log (A92)", { skip }, () => {
     await until(async () => (await item(p, d.ref)).status === "done", "decided");
     const it1 = await item(p, d.ref);
     assert.deepEqual([it1.result, it1.body, it1.decided_by], ["Zwei", "a) Eins\nb) Zwei", "user"]);
+    // undo: open again without an outcome, what was typed is back in the field
+    await page.locator("#toast button").click();
+    await until(async () => (await item(p, d.ref)).status === "open", "undone");
+    const back = await item(p, d.ref);
+    assert.deepEqual([back.result, back.decided_by, back.closed_at, back.updated_at], [null, null, null, d.updated_at]);
+    await until(async () => (await page.locator("#next .nx-card textarea").inputValue().catch(() => "")) === "Zwei", "the draft");
     assert.deepEqual(errors, []);
     await close();
   });

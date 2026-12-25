@@ -17,6 +17,7 @@ Developer notes moved out of `CLAUDE.md` (A174): the footer's delta, the footer 
   - **Next** (`nextItems`) is a second copy of the order in `nextQueue` (`src/ui.html`), without "Später" and the time filter – change both;
     `test/sync.test.mjs` compares the weights, `test/footer-ui.test.mjs` the order itself. "Due soon" goes by the UTC day.
   - The settings dialog opens for guests of the open demo as well – to look at the layouts, without "Speichern" (`canTry`).
+  - Going back: a worker from before D38 does not know the stored value and shows everything in one line; choosing a layout there overwrites it.
   - Links: `#slug/A7`, and for the rest `#slug/next`, `#slug/review` (`*` = all projects) and `#/home` for the overview (`hashTarget`,
     `openHashView`). A page from before D38 just opens the project.
 - Instance settings (table `settings`, migration 0006; web app ☰ → Chat-Fußzeile → Anpassen; `GET/PATCH /api/settings`) set the footer's
