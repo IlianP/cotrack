@@ -37,6 +37,8 @@ the guard rails: what breaks silently when it is missed.
   (`STRINGS`, `MSG`, `TEXT`, `PAGE_TEXT`, every `tr("…")`/`data-t` key), constants held twice, and the outline of the
   documents that exist in German and English – add a new pair there when you add one here. Tests run **locally only – never in GitHub
   Actions or any other CI** (the user's decision: Actions minutes cost real money); do not add workflows that run them.
+- `test/migration.test.mjs` fills a demo database with the schema of 0014, runs the new worker on it, applies the later migrations and
+  compares every row; it also runs the demo's nightly reset. A migration that touches `items` must keep it green.
 - `test/zz-oauth-limits.test.mjs` uses the limits up and must stay the last file (alphabetical order) – share one registered
   client per test file (`oauthConnect(name, clientId)`).
 
@@ -56,7 +58,7 @@ the guard rails: what breaks silently when it is missed.
 - Setup guide for people new to Cloudflare in both languages: `docs/SETUP.md` ↔ `docs/SETUP.de.md` – keep in sync. User-facing
   setup docs use the placeholder `<your-address>` / `<deine-adresse>`, never the author's instance.
 - Held twice – keep in sync (`src/worker.js` ↔ `src/ui.html` unless named): `SIZED_KINDS`/`EFFORTS`/`BENEFITS`;
-  `MAX_SOURCES`; `MAX_ALSO_IN`; `MAX_LABELS`/`LABEL_MAX`/`LABEL_RE`; the sub-item regex `CHECK_LINE_RE`
+  `REVIEW_KINDS`, `REVIEW_NOTE_MAX`, the statuses (also `STATUS` in `src/mcp.js`); `MAX_SOURCES`; `MAX_ALSO_IN`; `MAX_LABELS`/`LABEL_MAX`/`LABEL_RE`; the sub-item regex `CHECK_LINE_RE`
   (`parseChecks`); reference keys (`itemKey`, `waitKeys`, `keyLabel` ↔ `waitKey`, `keyRef`); `repoList`; footer markers
   (`groupMark` ↔ `mark`); `TITLE_TARGET` and `BODY_HINT_AT` (`src/mcp.js` ↔ `src/ui.html`); `UNDO_FIELDS` (page) ⊆
   `EXPECT_COLS` (worker); `const UI_VERSION` in `src/ui.html` holds its placeholder exactly once; `demo/data.mjs` ↔
@@ -68,6 +70,8 @@ the guard rails: what breaks silently when it is missed.
   changes to the web app: `docs/dev/demo.md` (`demo/`, `[env.demo]` in `wrangler.toml`, `guestGuard` in `src/worker.js`).
 - OAuth endpoints, limits, connected apps (W6, W7, I25, migration 0012) – `issueTokens` writes only while its code or
   refresh token still exists: `docs/dev/oauth.md` (`src/oauth.js`).
+- Review pile A89 (migration 0015) – status `review` + `review_note`, open until the user says it is fine; the worker must run
+  without the migration; statuses are listed in five places (sync test): `docs/dev/review.md`.
 - Sub-items D16 – a checklist in the body of an action, max 8 on the server: `docs/dev/items.md` (`parseChecks`).
 - Effort and benefit D21 – A and I only; `confirmed` only when the user named them: `docs/dev/items.md`.
 - Short titles D23 and brief descriptions D25 – hints, no hard limits: `docs/dev/items.md` (`titleHint`, `bodyHint`).

@@ -128,6 +128,18 @@ describe("copies of the same rule agree", () => {
     same("BODY_HINT_AT", "mcp", "ui");
   });
 
+  it("review pile: which kinds, how long the note, and the same statuses everywhere", () => {
+    same("REVIEW_KINDS", "worker", "ui");
+    same("REVIEW_NOTE_MAX", "worker", "ui");
+    const statuses = valueOf(src.worker, "STATUSES", "worker");
+    assert.deepEqual(valueOf(src.mcp, "STATUS", "mcp"), statuses);
+    assert.deepEqual(Object.keys(valueOf(src.ui, "STRINGS", "ui").de.statuses).sort(), [...statuses].sort());
+    assert.deepEqual(Object.keys(valueOf(src.worker, "TEXT", "worker").de.statuses).sort(), [...statuses].sort());
+    // the table's own list (the newest migration that defines it)
+    const table = readdirSync(join(root, "migrations")).sort().map((f) => /CHECK \(status IN \(([^)]*)\)\)/.exec(read(`migrations/${f}`))?.[1]).filter(Boolean).at(-1);
+    assert.deepEqual(table.split(",").map((x) => x.trim().replace(/'/g, "")).sort(), [...statuses].sort());
+  });
+
   it("sub-items: worker and web app read the same lines", () => {
     // The worker keeps more groups (it rewrites the line); what matches is the same.
     const plain = (re) => re.source.replace(/(?<!\\)[()]/g, "") + "/" + re.flags;

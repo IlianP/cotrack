@@ -8,5 +8,9 @@ Developer notes moved out of `CLAUDE.md` (A174): which working rules sit in the 
   when the AI adds, closes or shows the footer goes into that line (both languages), not back into the prompt.
 - No test tasks for trifles (methodology v2.18): the AI does not add an A for the user to test/try out/review what it can test
   itself – the result goes into the chat. The rule lives in `INSTRUCTIONS` and the `owner` description of `cotrack_add`
-  (`src/mcp.js`, test in `test/api.test.mjs`); first step of A89/A94/A95/D44. Likewise no A that only deletes a branch
+  (`src/mcp.js`, test in `test/api.test.mjs`); what only the user can check goes into the review pile (A89, `docs/dev/review.md`). Likewise no A that only deletes a branch
   (the user's decision, CT:A165): stale branches do no harm here – the rule sits in the `owner` description and the rules line.
+- Adding and asking (D28, D44, A94/A95, methodology v2.21): add only what outlasts the conversation; ideas only on request
+  (`ideaHint` in `src/mcp.js` from `IDEA_HINT_AT` = 15 open ideas); questions stay in the chat, a D only when it outlasts it;
+  always ask when unsure, on sensitive topics, on contradicting the user's settled choices. In `INSTRUCTIONS` (close to the
+  4,000 limit – shorten elsewhere before adding), the `rules` line and `kind` of `cotrack_add`; test in `test/api.test.mjs`.

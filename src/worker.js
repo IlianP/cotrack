@@ -11,9 +11,16 @@ import { handleOAuth, listConnections, endConnections } from "./oauth.js";
 import { seedStatements } from "../demo/data.mjs";
 import { DEMO_SLUGS_ALL as DEMO_SLUGS, contentAll } from "../demo/data.en.mjs"; // German and English (A132)
 
-const STATUSES = ["open", "doing", "blocked", "done", "dropped"];
-const OPEN = ["open", "doing", "blocked"];
+const STATUSES = ["open", "doing", "blocked", "review", "done", "dropped"];
+const OPEN = ["open", "doing", "blocked", "review"];
 const CLOSED = ["done", "dropped"];
+const OPEN_SQL = OPEN.map((s) => `'${s}'`).join(","); // for "status IN (…)"
+export const isOpenItem = (i) => OPEN.includes(i.status);
+// Review pile (A89, D28, migration 0015): "review" = the AI has delivered, the human checks – open until they say it is fine.
+// Only actions. review_note: in review how to check it; on an item that is open again what is missing (see keepsNote).
+// REVIEW_KINDS and REVIEW_NOTE_MAX exist in src/ui.html too – keep them in sync.
+const REVIEW_KINDS = ["A"];
+const REVIEW_NOTE_MAX = 500;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const KIND_RE = /^[A-Z]{1,4}$/;
 const REF_RE = /^([A-Z]{1,4})(\d{1,6})$/;
@@ -36,7 +43,7 @@ export const LANGS = ["de", "en"];
 const TEXT = {
   de: {
     owners: { user: "Du", ai: "KI" },
-    statuses: { open: "offen", doing: "in Arbeit", blocked: "blockiert", done: "erledigt", dropped: "verworfen" },
+    statuses: { open: "offen", doing: "in Arbeit", blocked: "blockiert", review: "zur Abnahme", done: "erledigt", dropped: "verworfen" },
     none: "(keine)",
     statusHeading: "## Offene Punkte",
     statusAsOf: "Stand",
@@ -46,7 +53,7 @@ const TEXT = {
   },
   en: {
     owners: { user: "You", ai: "AI" },
-    statuses: { open: "open", doing: "in progress", blocked: "blocked", done: "done", dropped: "dropped" },
+    statuses: { open: "open", doing: "in progress", blocked: "blocked", review: "for review", done: "done", dropped: "dropped" },
     none: "(none)",
     statusHeading: "## Open points",
     statusAsOf: "As of",
@@ -64,8 +71,10 @@ export const kindName = (k, lang) => (lang === "en" && k.name === KIND_DE_NAMES[
 const FOOTER_OWNER_LABELS = { user: "👤", ai: "🤖" };
 // A group marker gets a ":" only when it ends in text ("Du:", "KI:"); emoji markers stand alone like 💡 and ⚠️.
 const groupMark = (label) => (/[\p{L}\p{N}]$/u.test(label) ? `${label}:` : label);
-// Footer wording per language (`lang=de|en`, default de): only the "new / done" short line.
-const FOOTER_DELTA_LABELS = { de: { created: "neu", done: "erledigt" }, en: { created: "new", done: "done" } };
+// Footer wording per language (`lang=de|en`, default de): the short line "new / for review / done" and the review counter at
+// the end of the human's group ("☑ 9 prüfen", A89) – one number instead of nine entries.
+const FOOTER_DELTA_LABELS = { de: { created: "neu", review: "zur Abnahme", done: "erledigt" }, en: { created: "new", review: "for review", done: "done" } };
+const FOOTER_REVIEW = { de: (n) => `☑ ${n} prüfen`, en: (n) => `☑ ${n} to review` };
 // Footer layout (decided 2026-11-06): "multi" = one line per group (👤 / 🤖 / 💡 / ⚠️),
 // "single" = everything in one line. Built-in default only: since v2.7 the human picks the default in the
 // web app (setting `footer_layout`), and a `layout` parameter in a request wins over both.
@@ -624,7 +633,7 @@ export async function buildStats(db, { project = null, projects = null, tz = 0, 
   const dayNum = (key) => Date.parse(key + "T00:00:00Z") / DAY_MS;
   const key = (slug, ref) => slug + ":" + ref;
   const byKey = new Map(items.map((i) => [key(i.project_slug, i.ref), i]));
-  const isOpen = (i) => OPEN.includes(i.status);
+  const isOpen = isOpenItem;
   const ownerOf = (i) => {
     const k = kindBy.get(i.kind);
     return k?.actionable ? i.owner || k.default_owner || "user" : null;
@@ -810,7 +819,7 @@ export async function buildStats(db, { project = null, projects = null, tz = 0, 
   const forecast = {};
   for (const owner of ["user", "ai"]) {
     const mine = items.filter((i) => i.kind === "A" && ownerOf(i) === owner);
-    const open = mine.filter(isOpen);
+    const open = mine.filter((i) => isOpen(i) && i.status !== "review"); // in review the work is done
     const recent = mine.filter((i) => i.status === "done" && i.closed_at && i.effort && dayNum(dayKey(i.closed_at)) >= paceFrom);
     const hours = (xs) => xs.reduce((s, i) => s + (EFFORT_HOURS[i.effort] || 0), 0);
     const pace = hours(recent) / 4;
@@ -856,7 +865,7 @@ export async function listProjects(db, includeArchived) {
   const { results } = await db
     .prepare(
       `SELECT p.*,
-         (SELECT COUNT(*) FROM items i WHERE i.project_slug = p.slug AND i.status IN ('open','doing','blocked')) AS open_count
+         (SELECT COUNT(*) FROM items i WHERE i.project_slug = p.slug AND i.status IN (${OPEN_SQL})) AS open_count
        FROM projects p WHERE p.archived = 0 OR ? = 1 ORDER BY p.updated_at DESC`,
     )
     .bind(includeArchived ? 1 : 0)
@@ -1086,7 +1095,7 @@ async function queryItems(db, f) {
     where.push("i.project_slug = ?");
     args.push(f.project);
   }
-  if (f.status === "open") where.push("i.status IN ('open','doing','blocked')");
+  if (f.status === "open") where.push(`i.status IN (${OPEN_SQL})`);
   else if (f.status === "closed") where.push("i.status IN ('done','dropped')");
   else if (STATUSES.includes(f.status)) {
     where.push("i.status = ?");
@@ -1133,7 +1142,7 @@ export async function successorsOf(db, slug, ref) {
   const { results } = await db
     .prepare(
       `SELECT project_slug, kind || seq AS ref FROM items
-       WHERE status IN ('open','doing','blocked')
+       WHERE status IN (${OPEN_SQL})
          AND ((project_slug = ? AND ',' || waiting_on || ',' LIKE ?) OR ',' || waiting_on || ',' LIKE ?)
        ORDER BY project_slug != ?, project_slug, kind, seq`,
     )
@@ -1215,7 +1224,7 @@ export async function annotateLinks(db, items) {
     ? await db
         .prepare(
           `SELECT project_slug, kind || seq AS ref, waiting_on FROM items
-           WHERE status IN ('open','doing','blocked') AND waiting_on IS NOT NULL
+           WHERE status IN (${OPEN_SQL}) AND waiting_on IS NOT NULL
              AND (waiting_on LIKE '%:%' OR project_slug IN (${slugs.map(() => "?").join(",")}))`,
         )
         .bind(...slugs)
@@ -1287,6 +1296,11 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
   };
   row.closed_at = CLOSED.includes(row.status) ? t : null;
   assertCheckLimit(kind.code, row.body);
+  // Delivered but not tracked before: created right in review (A89); the column is only written then (migration 0015).
+  if (row.status === "review") {
+    row.review_note = reviewNote(input.review_note);
+    assertReview(kind.code, row.review_note, actor);
+  } else if (reviewNote(input.review_note)) throw new HttpError(400, "invalid_field", "review_note (only with status review)");
   // Only written when given, so the insert also works on a database without migration 0009 as long as nobody sizes.
   const effort = normEffort(input.effort), benefit = normBenefit(input.benefit);
   if (effort || benefit) {
@@ -1353,6 +1367,7 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
       .bind(project.slug, actor, JSON.stringify({ title: row.title, owner: row.owner, status: row.status,
         ...(row.sized_by ? { effort: row.effort, benefit: row.benefit, sized_by: row.sized_by } : {}),
         ...(row.also_in ? { also_in: row.also_in } : {}), ...(row.labels ? { labels: row.labels } : {}),
+        ...(row.review_note ? { review_note: row.review_note } : {}),
         ...(session ? { session } : {}), ...clientNote(client) }), t, row.id),
   );
   stmts.push(touchProject(db, project.slug, t));
@@ -1362,7 +1377,7 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
 
 // expect (optional, e.g. from undo in the web app): { field: value } the item must still hold when the update is written;
 // compared in the UPDATE itself, so a change by someone else in between is not overwritten (409 conflict instead).
-const EXPECT_COLS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "labels", "effort", "benefit", "sized_by", "last_session"];
+const EXPECT_COLS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "labels", "effort", "benefit", "sized_by", "last_session", "review_note"];
 const SESSION_COLS = ["first_session", "last_session"];
 function expectPredicate(input, item) {
   const e = input.expect;
@@ -1443,6 +1458,12 @@ export async function updateItem(db, project, item, input, actor, { client } = {
         set("closed_at", CLOSED.includes(st) ? t : null);
       }
     }
+    if ("review_note" in input || "status" in changes) {
+      const had = item.review_note ?? null; // undefined before migration 0015
+      const note = "review_note" in input ? reviewNote(input.review_note) : keepsNote(item.status, changes.status) ? had : null;
+      if (note !== had) changes.review_note = note;
+      if ((changes.status ?? item.status) === "review") assertReview(item.kind, note, actor);
+    }
     if ("body" in changes && !ticks) assertCheckLimit(item.kind, changes.body);
     const cols = Object.keys(changes);
     if (!cols.length) return item;
@@ -1504,6 +1525,22 @@ export async function updateItem(db, project, item, input, actor, { client } = {
   }
 }
 
+// The review note (A89): one short text, a sentence or two.
+const reviewNote = (v) => text(v, "review_note", REVIEW_NOTE_MAX);
+// Does the note still fit after a status change that sends none? In review it says how to check – that stays with the item when it
+// is closed (and when that is undone), but not when it goes back to work. On an open item it says what is missing after "needs
+// work" – that stays while the AI works on it and is gone once the item is delivered again or closed.
+const keepsNote = (from, to) => {
+  const phase = (s) => (s === "review" ? "review" : CLOSED.includes(s) ? "closed" : "work");
+  const a = phase(from), b = phase(to);
+  return a === b || (a !== "work" && b !== "work");
+};
+function assertReview(kind, note, actor) {
+  if (!REVIEW_KINDS.includes(kind)) throw new HttpError(400, "invalid_field", `status review is only for ${REVIEW_KINDS.join(", ")}`);
+  // The human may set it by hand without a note; the AI has to say how to check.
+  if (!note && actor === "ai") throw new HttpError(400, "missing_field", "review_note (one sentence: where and how to check)");
+}
+
 // For an undo (input.undo): { at, by } the item had before its latest change – only when that latest change is the one
 // being undone (it set updated_at, by the same actor) and the undo sets back every field it set; otherwise null and the
 // undo counts as a change of its own. Each write of an item logs one event; what it left on the item is its own time and
@@ -1539,11 +1576,13 @@ async function undoStamp(db, project, item, changes, actor) {
   return stamp;
 }
 
-// also_in needs migration 0010; without it, say so instead of failing with an internal error.
+// also_in needs migration 0010, the review status and its note 0015; without them, say so instead of failing with an internal error.
+const missingReview = (err) => /(no such column:?\s*(\w+\.)?|has no column named )review_note|CHECK constraint failed:\s*status/i.test(String(err?.message ?? err));
 async function batchSharing(db, stmts) {
   try {
     return await db.batch(stmts);
   } catch (err) {
+    if (missingReview(err)) throw new HttpError(503, "review_unavailable", "apply migration 0015 first (npm run db:migrate)");
     if (missingAlsoIn(err)) throw new HttpError(503, "also_in_unavailable", "apply migration 0010 first (npm run db:migrate)");
     throw err;
   }
@@ -1564,7 +1603,7 @@ async function deleteItem(db, project, item, actor) {
 // the item's latest one (nothing was restored or created under the reference since); refs are never reused, so the
 // reference is still free. Items that waited on it keep their waiting_on, so the links come back by themselves.
 const RESTORE_COLS = ["kind", "seq", "title", "short", "body", "owner", "status", "waiting_on", "source", "due", "converted_to",
-  "created_by", "created_at", "closed_at", "effort", "benefit", "sized_by", "also_in", "labels", "first_session", "last_session"];
+  "created_by", "created_at", "closed_at", "effort", "benefit", "sized_by", "also_in", "labels", "first_session", "last_session", "review_note"];
 export async function restoreItem(db, project, ref, actor) {
   const { qualifier, ref: plainRef } = splitRef(ref);
   if (qualifier && (await getProject(db, qualifier)).slug !== project.slug) {
@@ -1770,8 +1809,13 @@ export function buildFooter(
   const lbl = (key) => keyLabel(key, viewSlug, codes);
   const kindBy = new Map(kinds.map((k) => [k.code, k]));
   const groups = new Map();
+  let toReview = 0; // waiting for the human's check (A89): only counted, whoever is responsible
   for (const it of items) {
     if (!OPEN.includes(it.status) || hide?.has(itemKey(it))) continue;
+    if (it.status === "review") {
+      toReview++;
+      continue;
+    }
     const k = kindBy.get(it.kind);
     let key, label, weight;
     if (!k || k.actionable) {
@@ -1784,7 +1828,7 @@ export function buildFooter(
       label = k.footer_label || groupMark(k.name);
       weight = 10 + k.sort_order;
     }
-    if (!groups.has(key)) groups.set(key, { label, weight, items: [] });
+    if (!groups.has(key)) groups.set(key, { key, label, weight, items: [] });
     groups.get(key).items.push(it);
   }
   const ordered = [...groups.values()].sort((a, b) => a.weight - b.weight);
@@ -1808,6 +1852,7 @@ export function buildFooter(
   const status = new Map(items.map((i) => [itemKey(i), i.status]));
   const shownKeys = new Set(ordered.flatMap((g, i) => g.items.slice(0, shown[i]).map(itemKey)));
   const stillOpen = (it, k) => blockerOpen(it, k, status);
+  const review = toReview ? (FOOTER_REVIEW[lang] || FOOTER_REVIEW.de)(toReview) : "";
   const parts = ordered
     .map((g, i) => {
       if (!shown[i]) return null;
@@ -1819,9 +1864,13 @@ export function buildFooter(
         return `${lbl(itemKey(it))}${marks.length ? " " + marks.join(" ") : ""} ${shortLabel(it)}${progress ? " " + progress : ""}`;
       });
       const hidden = g.items.length - shown[i];
-      return `${g.label} ${entries.join(" · ")}${hidden ? ` (+${hidden})` : ""}`;
+      return `${g.label} ${entries.join(" · ")}${hidden ? ` (+${hidden})` : ""}${review && g.key === "o:user" ? ` · ${review}` : ""}`;
     })
     .filter(Boolean);
+  // Nothing else of the human's in the line: the counter gets their marker for itself.
+  if (review && !ordered.some((g, i) => g.key === "o:user" && shown[i])) {
+    parts.unshift(`${groupMark(labels.user || FOOTER_OWNER_LABELS.user)} ${review}`);
+  }
   const delta = [];
   if (since || changed) {
     const own = items.filter((i) => !hide?.has(itemKey(i)));
@@ -1831,11 +1880,15 @@ export function buildFooter(
       ? (i) => changed.closed.has(itemKey(i)) || changed.created.has(itemKey(i))
       : (i) => i.closed_at && i.closed_at >= since;
     const isDone = (i) => i.status === "done" && isClosed(i);
+    // handed over for review (A89); an ISO time only knows the latest change of the item
+    const isReview = (i) => i.status === "review" && (changed ? changed.review.has(itemKey(i)) : i.updated_at >= since);
     // each item once, in its latest state: one added and finished since then is only "erledigt", not "neu" as well
-    const created = own.filter((i) => isNew(i) && !isDone(i)).map((i) => lbl(itemKey(i)));
+    const created = own.filter((i) => isNew(i) && !isDone(i) && !isReview(i)).map((i) => lbl(itemKey(i)));
+    const review = own.filter(isReview).map((i) => lbl(itemKey(i)));
     const done = own.filter(isDone).map((i) => lbl(itemKey(i)));
     const dl = FOOTER_DELTA_LABELS[lang] || FOOTER_DELTA_LABELS.de;
     if (created.length) delta.push(`${dl.created}: ${created.join(", ")}`);
+    if (review.length) delta.push(`${dl.review}: ${review.join(", ")}`);
     if (done.length) delta.push(`${dl.done}: ${done.join(", ")}`);
   }
   // deltaOnly = the short line "neu: … · erledigt: …" (empty when nothing changed), always a single line.
@@ -1997,20 +2050,26 @@ function sinceVersion(since) {
   return /^\d+$/.test(s) ? Number(s) : null;
 }
 
-// Keys ("slug:REF") of the given items created or closed (done, converted) by events after `version`.
+// Keys ("slug:REF") of the given items created, put into review or closed (done, converted) by events after `version`.
 async function changedSince(db, version, items) {
-  const changed = { created: new Set(), closed: new Set() };
+  const changed = { created: new Set(), closed: new Set(), review: new Set() };
   const slugs = [...new Set(items.map((i) => i.project_slug))];
   if (!slugs.length) return changed;
   const { results } = await db
     .prepare(
-      `SELECT project_slug, item_ref, action FROM events
-       WHERE id > ? AND item_ref IS NOT NULL AND action IN ('created', 'done', 'converted')
+      `SELECT project_slug, item_ref, action, data LIKE '%"status":"review"%' AS review FROM events
+       WHERE id > ? AND item_ref IS NOT NULL AND action != 'deleted'
+         AND (action IN ('created', 'done', 'converted') OR data LIKE '%"status":"review"%')
          AND project_slug IN (SELECT value FROM json_each(?))`,
     )
     .bind(version, JSON.stringify(slugs))
     .all();
-  for (const e of results) (e.action === "created" ? changed.created : changed.closed).add(`${e.project_slug}:${e.item_ref}`);
+  for (const e of results) {
+    const key = `${e.project_slug}:${e.item_ref}`;
+    if (e.action === "created") changed.created.add(key);
+    else if (e.action === "done" || e.action === "converted") changed.closed.add(key);
+    if (e.review) changed.review.add(key);
+  }
   return changed;
 }
 
@@ -2089,6 +2148,8 @@ export function itemsAsText(items, kinds, { withProject = false, lang = "de", vi
       parts.push(`⇄${refList(it.also_in).map((s) => codes?.get(s) || s).join(",")}`);
     }
     if (it.status !== "open") parts.push(`[${T.statuses[it.status]}]`);
+    // came back from the review: what is missing, so the AI sees it at the start of a session
+    if (it.review_note && isOpenItem(it) && it.status !== "review") parts.push(`↩ ${clip(it.review_note, 100)}`);
     if (it.owner && (!k || it.owner !== k.default_owner)) parts.push(`@${T.owners[it.owner] || it.owner}`);
     if (it.converted_to) parts.push(`→${it.converted_to}`);
     if (it.due) parts.push(`📅${it.due}`);
@@ -2096,6 +2157,11 @@ export function itemsAsText(items, kinds, { withProject = false, lang = "de", vi
   });
   return lines.length ? lines.join("\n") + "\n" : T.none + "\n";
 }
+
+const clip = (s, max) => {
+  const flat = s.replace(/\s+/g, " ");
+  return flat.length > max ? flat.slice(0, max - 1) + "…" : flat;
+};
 
 // "⏱S·★hoch" – a trailing "?" marks an estimate (set by the AI, not yet confirmed by the human).
 export function sizeText(it, lang = "de") {
@@ -2108,7 +2174,7 @@ export function sizeText(it, lang = "de") {
 export function buildStatusMarkdown(project, items, kinds, origin, lang = "de", codes = null) {
   const T = TEXT[lang] || TEXT.de;
   const kindBy = new Map(kinds.map((k) => [k.code, k]));
-  const open = items.filter((i) => OPEN.includes(i.status));
+  const open = items.filter(isOpenItem);
   const cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ");
   const lines = [
     T.statusHeading,
