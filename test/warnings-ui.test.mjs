@@ -101,6 +101,7 @@ describe("web app: warnings (A91)", { skip }, () => {
     await add(p, { kind: "W", title: "Kosten" });
     await page.goto(`${BASE}/?t=2#${p}/${a.ref}`);
     const cell = page.locator('dialog[open] [data-field="mitigates"]');
+    await cell.waitFor();
     // the last of the optional fields, a slim button like the others while empty (I34)
     assert.deepEqual(await page.$$eval("dialog[open] .opt:not([hidden])", (els) => els.map((c) => c.dataset.field)),
       ["checks", "effort", "benefit", "short", "source", "waiting_on", "due", "labels", "also_in", "mitigates"]);
