@@ -204,5 +204,5 @@ Optionally Cloudflare can publish automatically on every push: fork the reposito
 | The web app says "unauthorized" | Token copied wrongly, or the token from step 7 is missing. |
 | Error "no such table" | `npm run db:migrate` was not run. |
 | npm warns `EBADENGINE`, or wrangler does not start | Node.js is too old – install the current LTS (22 or newer). |
-| `review_unavailable` when something is set "for review" | The same: `npm run db:migrate` was not run after the update. Everything else keeps working. |
+| `review_unavailable` or `warnings_unavailable` (something is set "for review", a measure is linked, a warning accepted) | The same: `npm run db:migrate` was not run after the update. Everything else keeps working. |
 | "Customize chat footer" says "Not available yet … migration" (German: „Noch nicht verfügbar … Migration“) | `npm run db:migrate` was not run after the update. |

@@ -5828,7 +5828,7 @@ function warningBox(it, close) {
   }
   if (!it.measures) return null; // database without migration 0016
   const path = P(it.project_slug) + "/items/";
-  const pool = openItemsOf(it.project_slug, () => draw());
+  const pool = openItemsOf(it.project_slug);
   const reason = h("textarea", { rows: 2, maxlength: 1000, placeholder: tr("wReasonPh") });
   const again = h("input", { type: "date" });
   const where = h("div", { class: "w-form" }), actions = h("div", { class: "nx-actions" });
@@ -5858,16 +5858,18 @@ function warningBox(it, close) {
     } catch (err) { toast(tr("error", err.message)); }
   }
   const draw = () => {
-    const st = warningState(it), title = (ref) => pool.list.find((i) => i.ref === ref)?.title || "";
+    const st = warningState(it);
     box.classList.toggle("ask", st === "check"); // not "check": that is the round button's class
     where.replaceChildren(h("p", null, h("b", null, tr("wBox" + st[0].toUpperCase() + st.slice(1)))),
       h("ul", null, it.measures.map((m) => h("li", null, isOpen(m) ? "🛡 " : "✓ ", refLink(it.project_slug + ":" + m.ref),
-        ` ${[title(m.ref), STATUS_LABELS[m.status]].filter(Boolean).join(" · ")}`))));
+        ` ${m.title} · ${STATUS_LABELS[m.status]}`))));
   };
   actions.append(button(warningState(it) === "check" ? "primary" : "btn", tr("wMitigated"), () => close({ status: "done", resolution: "mitigated" })),
     button("btn", tr("wAccept"), () => show(accept)), button("btn", tr("wLink"), () => show(linking)));
   draw(); show(null);
   box.append(where, actions, accept, linking);
+  // a reason typed but saved with "Speichern" counts as accepted
+  box.pending = () => (!accept.hidden && reason.value.trim() ? { status: "done", resolution: "accepted", result: reason.value.trim(), due: again.value } : null);
   return box;
 }
 
@@ -6027,7 +6029,7 @@ function openEdit(it) {
     const typed = missing || rvBox?.querySelector("textarea").value.trim(); // typed but saved with "Speichern": the same
     if (typed && body.status === "review") Object.assign(body, { status: "open", owner: "ai", review_note: typed });
     if (against?.changed()) body.mitigates = against.value.value;
-    if (answer) Object.assign(body, answer);
+    Object.assign(body, answer || wBox?.pending?.());
     if (ai.changed()) body.also_in = ai.value.value;
     if (lb.changed()) body.labels = lb.value.value;
     if (isTask) {

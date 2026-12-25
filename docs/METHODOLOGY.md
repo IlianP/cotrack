@@ -7,14 +7,14 @@
 > the same as the web app's; without a choice German). It also sets the language of the server's instructions, tool descriptions and answers. The letters A/D/I/W and the references are language-independent.
 > The history sections below still show the earlier labels ("Du:", "KI:").
 
-## Current: Methodology v3.0 (as of 25 December 2026)
+## Current: Methodology v3.1 (as of 25 December 2026)
 
 | Letter | Meaning | Footer |
 |---|---|---|
 | **A** | Action – for you ("Du") or the AI; responsibility can change, the reference stays | under "👤" or "🤖" |
 | **D** | Decision – yours to make, the AI prepares options; the outcome is recorded | under "👤", before the actions |
 | **I** | Idea – if accepted it becomes A or D, if declined it is "dropped" | 💡 |
-| **W** | Warning/risk – stays until resolved or explicitly accepted; problems that have occurred become A/D | ⚠️ |
+| **W** | Warning/risk – stays until it has an answer: settled, explicitly accepted or occurred (then A/D) | ⚠️, listed only without a measure |
 
 - **Numbering:** per category, never reused.
 - **Dependencies:** only "A4 waits for D2" is stored. What is displayed is the sequence: **"D2 ▶A4"** (D2 first, then A4),
@@ -132,6 +132,18 @@
     ("Claude Code ↗", "claude.ai ↗", "ChatGPT ↗"): "Created in Claude Code ↗ · last worked on in Claude Code ↗", with a single
     session "Worked on in Claude Code ↗" (D46) – no session, no line; the history shows a ↗ per row. The board does not show it.
   - Footer and prompt stay unchanged; the rule lives in the server's instructions and in the tool descriptions.
+- **Warnings get an answer (v3.1, decision D28, A91):** An open warning either has **no answer yet** or has a **measure**; it is
+  closed with an **outcome**.
+  - **Measure:** an action or idea names the warnings it helps against (`mitigates`, e.g. "W1, W6", in the same project). The
+    warning shows its measures by itself (`🛡 A7`), also "idea only". When the idea is accepted, the link moves along.
+  - **Measure done:** nothing closes by itself. The warning shows "settled?", and the AI asks you "Does that settle W1?" – if
+    not, a further measure is linked.
+  - **Outcome** (`resolution`, the status stays "done"): **mitigated** (settled) · **accepted** – only you, with a reason (`result`) and, if
+    you like, a date to look again (the "Due" field) · **occurred**, when it becomes an action or a decision. Once that date has
+    come, `cotrack_status` names the accepted warning again. Reopened, the outcome is gone.
+  - **Footer:** only warnings without an answer and those whose measure is done are listed (`W1 ✓A7 Auth`); the others are
+    counted: `⚠️ W4 Assignment (+1 with a measure)`.
+  - The prompt is unchanged; the rule lives in the server's instructions and the tool descriptions.
 - **Review pile (v3.0, decision D28, A89):** When you have to check or approve something, the AI adds **no new action for you**. It
   sets **its own** to the status **"for review"** (`review`) and says in one sentence **where and how you check** (`review_note`).
   What it can test itself (tests, build, container) it still tests itself.
@@ -194,6 +206,7 @@
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
+  v3.1 does not change the prompt (measures and outcomes of warnings live in the server's instructions).
   v3.0 does not change the prompt (the review pile lives in the server's instructions and the "Rules:" line).
   v2.21 does not change the prompt (the rules for adding and asking live in the server's instructions and the "Rules:" line).
   v2.20 does not change the prompt (the rule for labels lives in the server's instructions and in the "Rules:" line of `cotrack_status`).

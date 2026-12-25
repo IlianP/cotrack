@@ -18,7 +18,7 @@ describe("measures against a warning (A91)", () => {
     const a = await add(p, { kind: "A", title: "Login einbauen", owner: "ai", mitigates: "w1, W2" });
     assert.equal(a.mitigates, "W1,W2");
     const i = await add(p, { kind: "I", title: "Budget-Alarm", mitigates: "W2" });
-    assert.deepEqual((await listed(p, "W2")).measures, [{ ref: a.ref, kind: "A", status: "open" }, { ref: i.ref, kind: "I", status: "open" }]);
+    assert.deepEqual((await listed(p, "W2")).measures, [{ ref: a.ref, kind: "A", status: "open", title: "Login einbauen" }, { ref: i.ref, kind: "I", status: "open", title: "Budget-Alarm" }]);
     assert.deepEqual((await item(p, "W2")).measures.map((m) => m.ref), [a.ref, i.ref], "a single item too");
     assert.match(await footer(p), /⚠️ W3 Zuordnung \(\+2 mit Maßnahme\)$/);
     assert.match(await footer(p, "&max=1"), /^🤖 A1 Login einbauen\n💡|⚠️/);
@@ -81,10 +81,19 @@ describe("how a warning ended (A91)", () => {
     assert.equal((await patch(p, w.ref, { result: "" })).status, 400, "still accepted, so the reason stays");
     const open = (await patch(p, w.ref, { status: "open" })).body.item;
     assert.deepEqual([open.resolution, open.result, open.due], [null, null, null]);
+    // the dialog sends the date it shows: unchanged, it goes as well; a new one stays
+    await patch(p, w.ref, { resolution: "accepted", result: "Doch", due: "2027-02-17" });
+    assert.equal((await patch(p, w.ref, { status: "open", due: "2027-02-17" })).body.item.due, null);
+    await patch(p, w.ref, { resolution: "accepted", result: "Doch", due: "2027-02-17" });
+    assert.equal((await patch(p, w.ref, { status: "open", due: "2027-03-01" })).body.item.due, "2027-03-01");
+    await patch(p, w.ref, { resolution: "accepted", result: "Nur ich nutze es", due: "2027-02-17" });
+    const last = (await patch(p, w.ref, { status: "open" })).body.item;
+    assert.equal(last.status, "open");
     const back = (await patch(p, w.ref, { status: "done", resolution: "accepted", result: "Nur ich nutze es", due: "2027-02-17", undo: true })).body.item;
-    assert.deepEqual([back.status, back.resolution, back.due, back.updated_at], ["done", "accepted", "2027-02-17", done.updated_at]);
+    assert.deepEqual([back.status, back.resolution, back.due, back.result], ["done", "accepted", "2027-02-17", "Nur ich nutze es"]);
     const log = (await events(p, w.ref)).map((e) => e.data?.resolution);
-    assert.deepEqual(log, ["accepted", null, "accepted", undefined]);
+    assert.deepEqual([log[0], log[1], log.at(-2), log.at(-1)], ["accepted", null, "accepted", undefined]);
+    assert.ok((await events(p, w.ref))[0].data.undo?.at, "undone as a whole: changed time as before");
   });
 
   it("only on warnings, only when closed", async () => {

@@ -58,7 +58,7 @@ the guard rails: what breaks silently when it is missed.
 - Setup guide for people new to Cloudflare in both languages: `docs/SETUP.md` ↔ `docs/SETUP.de.md` – keep in sync. User-facing
   setup docs use the placeholder `<your-address>` / `<deine-adresse>`, never the author's instance.
 - Held twice – keep in sync (`src/worker.js` ↔ `src/ui.html` unless named): `SIZED_KINDS`/`EFFORTS`/`BENEFITS`;
-  `REVIEW_KINDS`, `REVIEW_NOTE_MAX`, the statuses (also `STATUS` in `src/mcp.js`); `MAX_SOURCES`; `MAX_ALSO_IN`; `MAX_LABELS`/`LABEL_MAX`/`LABEL_RE`; the sub-item regex `CHECK_LINE_RE`
+  `REVIEW_KINDS`, `REVIEW_NOTE_MAX`, `MEASURE_KINDS`, `RESOLUTIONS`, `warningState`, the statuses (also `STATUS` in `src/mcp.js`); `MAX_SOURCES`; `MAX_ALSO_IN`; `MAX_LABELS`/`LABEL_MAX`/`LABEL_RE`; the sub-item regex `CHECK_LINE_RE`
   (`parseChecks`); reference keys (`itemKey`, `waitKeys`, `keyLabel` ↔ `waitKey`, `keyRef`); `repoList`; footer markers
   (`groupMark` ↔ `mark`); `TITLE_TARGET` and `BODY_HINT_AT` (`src/mcp.js` ↔ `src/ui.html`); `UNDO_FIELDS` (page) ⊆
   `EXPECT_COLS` (worker); `const UI_VERSION` in `src/ui.html` holds its placeholder exactly once; `demo/data.mjs` ↔
@@ -72,6 +72,8 @@ the guard rails: what breaks silently when it is missed.
   refresh token still exists: `docs/dev/oauth.md` (`src/oauth.js`).
 - Review pile A89 (migration 0015) – status `review` + `review_note`, open until the user says it is fine; the worker must run
   without the migration; statuses are listed in five places (sync test): `docs/dev/review.md`.
+- Warnings A91 (migration 0016) – `mitigates` on A/I, `resolution`/`result` on a closed W; a warning's measures are computed, nothing
+  closes by itself: `docs/dev/warnings.md`.
 - Sub-items D16 – a checklist in the body of an action, max 8 on the server: `docs/dev/items.md` (`parseChecks`).
 - Effort and benefit D21 – A and I only; `confirmed` only when the user named them: `docs/dev/items.md`.
 - Short titles D23 and brief descriptions D25 – hints, no hard limits: `docs/dev/items.md` (`titleHint`, `bodyHint`).

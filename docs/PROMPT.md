@@ -81,6 +81,7 @@ Ob du nach einer neuen Version etwas tun musst, steht in der letzten Spalte.
 
 | Version | Was ist neu | Neu einspielen? |
 |---|---|---|
+| v3.1 (25.12.2026) | **Warnungen mit Antwort:** Aufgaben und Ideen lassen sich als Maßnahme gegen Warnungen verknüpfen; eine Warnung wird als entschärft, akzeptiert (mit Begründung) oder eingetreten geschlossen. Die Fußzeile nennt nur ungeklärte einzeln. Die Regel steht in der Anweisung des MCP-Servers. | Nein – Prompt unverändert |
 | v3.0 (25.12.2026) | **Prüfstapel:** Was nur du prüfen kannst, setzt die KI als ihre eigene Aufgabe auf „zur Abnahme“, mit einem Satz, wie du prüfst – statt dir eine neue Aufgabe zu geben. Du sagst „Passt“ oder was fehlt. Die Regel steht in der Anweisung des MCP-Servers und in der Zeile „Regeln:“ von `cotrack_status`. | Nein – Prompt unverändert |
 | v2.21 (25.12.2026) | **Anlegen und Fragen:** Die KI legt nur an, was das Gespräch überdauert, Ideen nur auf Wunsch, Rückfragen bleiben im Chat; bei Unsicherheit, Heiklem und Widerspruch zu deinen Festlegungen fragt sie immer. Die Regel steht in der Anweisung des MCP-Servers und in der Zeile „Regeln:“. | Nein – Prompt unverändert |
 | v2.20 (16.12.2026) | **Labels:** Punkte können Labels für Teilbereiche eines Projekts tragen (z. B. ein Spiel im Projekt „games“). Steht `label:` in der `COTRACK.md`, filtert die KI danach und setzt das Label an neuen Punkten. Die Regel steht in der Anweisung des MCP-Servers und in der Zeile „Regeln:“ von `cotrack_status`. | Nein – Prompt unverändert |

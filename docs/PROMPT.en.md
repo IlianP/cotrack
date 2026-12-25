@@ -81,6 +81,7 @@ Whether a new version needs anything from you is in the last column.
 
 | Version | What's new | Reinstall? |
 |---|---|---|
+| v3.1 (25 Dec 2026) | **Warnings with an answer:** actions and ideas can be linked as measures against warnings; a warning is closed as mitigated, accepted (with a reason) or occurred. The footer lists only those without an answer. The rule lives in the MCP server's instructions. | No – prompt unchanged |
 | v3.0 (25 Dec 2026) | **Review pile:** what only you can check, the AI sets "for review" as its own action, with one sentence on how to check – instead of giving you a new task. You say it is fine or what is missing. The rule lives in the MCP server's instructions and in the "Rules:" line of `cotrack_status`. | No – prompt unchanged |
 | v2.21 (25 Dec 2026) | **Adding and asking:** the AI adds only what outlasts the conversation, ideas only on request, questions stay in the chat; when unsure, on sensitive topics and when something contradicts what you settled it always asks. The rule lives in the MCP server's instructions and in the "Rules:" line. | No – prompt unchanged |
 | v2.20 (16 Dec 2026) | **Labels:** items can carry labels for parts of a project (e.g. one game in a project "games"). With `label:` in `COTRACK.md` the AI filters by it and sets the label on new items. The rule lives in the MCP server's instructions and in the "Rules:" line of `cotrack_status`. | No – prompt unchanged |

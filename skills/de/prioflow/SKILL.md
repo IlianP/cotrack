@@ -64,7 +64,7 @@ Schätzungen; vom Nutzer bestätigte Werte (ohne „?“) änderst du nicht. Ein
 der ersten drei passen („Aufwand/Nutzen so richtig?“). Bestätigt oder korrigiert er sie, speicherst du sie sofort mit
 `confirmed: true` (nur dann).
 
-**Warnungen als Gewicht:** Ein A oder D, das eine offene Warnung entschärft, rückt nach vorn.
+**Warnungen als Gewicht:** Ein A oder D, das eine offene Warnung entschärft (`🛡W1`), rückt nach vorn.
 **Gleichstand:** D vor A, älter vor neuer.
 **Zurückgestellt:** Was der Nutzer in dieser Unterhaltung mit „später“ zurückgestellt hat, schlägst du hier nicht wieder vor.
 
@@ -122,8 +122,10 @@ je ein Satz mit Empfehlung. Mögliche Antworten:
 Schreib Ideen nie inhaltlich um. Zugesagte Ideen werden umgewandelt.
 
 **Warnungen (W)** werden nicht abgearbeitet. Einmal pro Aufruf darfst du nach einer Warnung fragen, die lange offen ist
-und auf die kein A oder D hinarbeitet: „W4 bewusst akzeptieren?“ Wird sie akzeptiert, hängst du „Akzeptiert <Datum>“ an
-die Beschreibung an und setzt den Status `done`. Ist ein Risiko eingetreten, wird daraus ein A oder D.
+und keine Maßnahme hat (kein `🛡`): „W4 bewusst akzeptieren – warum ist das vertretbar?“ Wird sie akzeptiert, schließt du sie mit
+`resolution: "accepted"`, der Begründung in `result` und auf Wunsch `due` (wann erneut prüfen). Hilft schon ein A oder I dagegen,
+verknüpfst du es (`mitigates`). Bei `🛡✓A7` (Maßnahme erledigt) fragst du „W1 damit entschärft?“ – ja: `resolution: "mitigated"`.
+Ist ein Risiko eingetreten, wird daraus mit `cotrack_convert` ein A oder D.
 
 ## 5. Nach jedem Punkt
 

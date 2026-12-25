@@ -63,7 +63,7 @@ Weigh four criteria against each other:
 user confirmed (no "?") you don't change. Once per call, ask briefly whether your estimates for the first three fit
 ("Effort/benefit right?"). If the user confirms or corrects them, save them right away with `confirmed: true` (only then).
 
-**Warnings as weight:** an A or D that defuses an open warning moves up.
+**Warnings as weight:** an A or D that defuses an open warning (`🛡W1`) moves up.
 **Ties:** D before A, older before newer.
 **Postponed:** what the user postponed with "later" in this conversation is not proposed again here.
 
@@ -121,8 +121,10 @@ sentence each with a recommendation. Possible answers:
 Never rewrite the content of an idea. Accepted ideas are converted.
 
 **Warnings (W)** are not worked through. Once per call you may ask about a warning that has been open for a long time
-and that no A or D is working on: "Accept W4 deliberately?" If accepted, append "Accepted <date>" to the description and
-set the status to `done`. If a risk has materialised, it becomes an A or D.
+and has no measure (no `🛡`): "Accept W4 deliberately – why is that acceptable?" If accepted, close it with
+`resolution: "accepted"`, the reason in `result` and, if wanted, `due` (when to look again). If an A or I already helps against it,
+link it (`mitigates`). With `🛡✓A7` (measure done) ask "Does that settle W1?" – yes: `resolution: "mitigated"`. If a risk has
+materialised, turn it into an A or D with `cotrack_convert`.
 
 ## 5. After each item
 

@@ -7,14 +7,14 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v3.0 (Stand 25. Dezember 2026)
+## Gültig: Methodik v3.1 (Stand 25. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
 | **A** | Aufgabe – für dich (Du) oder die KI; Zuständigkeit kann wechseln, Kennung bleibt | unter „👤“ bzw. „🤖“ |
 | **D** | Entscheidung – triffst du, die KI bereitet Optionen vor; Ergebnis wird festgehalten | unter „👤“, vor den Aufgaben |
 | **I** | Idee – bei Zusage wird daraus A oder D, bei Absage „verworfen“ | 💡 |
-| **W** | Warnung/Risiko – bleibt bis erledigt oder ausdrücklich akzeptiert; eingetretene Probleme werden zu A/D | ⚠️ |
+| **W** | Warnung/Risiko – bleibt, bis sie eine Antwort hat: entschärft, ausdrücklich akzeptiert oder eingetreten (dann A/D) | ⚠️, einzeln nur ohne Maßnahme |
 
 - **Nummerierung:** je Kategorie, nie neu vergeben.
 - **Abhängigkeiten:** gespeichert wird nur „A4 wartet auf D2“. Angezeigt wird die Reihenfolge: **„D2 ▶A4“** (D2 zuerst, dann A4),
@@ -132,6 +132,18 @@
     („Claude Code ↗“, „claude.ai ↗“, „ChatGPT ↗“): „Angelegt in Claude Code ↗ · zuletzt bearbeitet in Claude Code ↗“, bei nur
     einer Session „Bearbeitet in Claude Code ↗“ (D46) – ohne Session keine Zeile; der Verlauf zeigt je Zeile ein ↗. Das Board zeigt ihn nicht.
   - Fußzeile und Prompt bleiben unverändert; die Regel steht in der Server-Anweisung und in den Werkzeugbeschreibungen.
+- **Warnungen bekommen eine Antwort (v3.1, Entscheidung D28, A91):** Eine offene Warnung ist entweder **ungeklärt** oder hat eine
+  **Maßnahme**; geschlossen wird sie mit einem **Ausgang**.
+  - **Maßnahme:** Eine Aufgabe oder Idee nennt die Warnungen, gegen die sie hilft (`mitigates`, z. B. „W1, W6“, im selben Projekt).
+    Die Warnung zeigt ihre Maßnahmen von selbst (`🛡 A7`), auch „nur Idee“. Wird die Idee zugesagt, wandert die Verknüpfung mit.
+  - **Maßnahme erledigt:** Nichts schließt sich von allein. Die Warnung zeigt „entschärft?“, die KI fragt dich: „W1 damit
+    entschärft?“ – bei Nein kommt eine weitere Maßnahme dazu.
+  - **Ausgang** (`resolution`, Status bleibt „erledigt“): **entschärft** · **akzeptiert** – nur du, mit Begründung (`result`) und auf
+    Wunsch einem Termin zum erneuten Prüfen (Feld „Fällig“) · **eingetreten**, wenn daraus eine Aufgabe oder Entscheidung wird.
+    Ist der Prüftermin erreicht, nennt `cotrack_status` die akzeptierte Warnung wieder. Wieder geöffnet, ist der Ausgang weg.
+  - **Fußzeile:** Einzeln stehen nur ungeklärte Warnungen und solche mit erledigter Maßnahme (`W1 ✓A7 Auth`); die übrigen zählen
+    mit: `⚠️ W4 Zuordnung (+1 mit Maßnahme)`.
+  - Prompt unverändert; die Regel steht in der Server-Anweisung und den Werkzeugbeschreibungen.
 - **Prüfstapel (v3.0, Entscheidung D28, A89):** Muss etwas von dir geprüft oder freigegeben werden, legt die KI **keine neue
   Aufgabe für dich** an, sondern setzt **ihre eigene** auf den Status **„zur Abnahme“** (`review`) und schreibt in einem Satz
   dazu, **wo und wie du prüfst** (`review_note`). Was sie selbst testen kann (Tests, Build, Container), testet sie weiter selbst.
@@ -196,6 +208,7 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
+  v3.1 ändert den Prompt nicht (Maßnahme und Ausgang von Warnungen stehen in der Server-Anweisung).
   v3.0 ändert den Prompt nicht (der Prüfstapel steht in der Server-Anweisung und der Zeile „Regeln:“).
   v2.21 ändert den Prompt nicht (Anlege- und Fragen-Regeln stehen in der Server-Anweisung und der Zeile „Regeln:“).
   v2.20 ändert den Prompt nicht (die Regel für Labels steht in der Server-Anweisung und in der Zeile „Regeln:“ von `cotrack_status`).

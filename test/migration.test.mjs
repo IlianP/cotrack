@@ -134,6 +134,19 @@ describe("migrations on a database in use (A89)", () => {
       assert.deepEqual([rev.status, rev.body.error], [503, "review_unavailable"]);
       assert.equal((await w.call(path, { method: "POST", body: { kind: "A", title: "x", status: "review" } })).status, 503);
       assert.equal((await w.call(at)).body.item.status, "open", "nothing half saved");
+      // warnings (0016): as before, without signs; only a measure or an outcome needs the migration
+      const risk = await w.call(path, { method: "POST", body: { kind: "W", title: "Risiko" } });
+      assert.equal(risk.body.item?.status, "open", JSON.stringify(risk.body));
+      const ref = risk.body.item.ref;
+      assert.equal((await w.call(path)).body.items.find((i) => i.ref === ref).measures, undefined);
+      assert.match((await w.call(`/api/projects/${COPIED}/footer?format=text&lang=de`)).body, new RegExp(`⚠️ .*${ref} Risiko`));
+      assert.equal((await w.call(at, { method: "PATCH", body: { mitigates: ref } })).body.error, "warnings_unavailable");
+      assert.equal((await w.call(`${path}/${ref}`, { method: "PATCH", body: { resolution: "mitigated" } })).body.error, "warnings_unavailable");
+      const done = await w.call(`${path}/${ref}`, { method: "PATCH", body: { status: "done" } });
+      assert.equal(done.body.item?.status, "done", JSON.stringify(done.body));
+      assert.equal((await w.call(`${path}/${ref}`, { method: "PATCH", body: { status: "open" } })).body.item?.status, "open");
+      const conv = await w.call(`${path}/${ref}/convert`, { method: "POST", body: { kind: "A" } });
+      assert.equal(conv.body.from?.status, "done", JSON.stringify(conv.body));
       assert.equal((await w.call(at, { method: "DELETE" })).status, 200);
       assert.equal((await w.call(at + "/restore", { method: "POST" })).status, 201);
     } finally { await w.stop(); }
@@ -148,7 +161,7 @@ describe("migrations on a database in use (A89)", () => {
     const known = Object.keys(was.rows.items[0]);
     assert.deepEqual(is.rows.items.map((r) => Object.fromEntries(known.map((c) => [c, r[c]]))), was.rows.items);
     const added = Object.keys(is.rows.items[0]).filter((c) => !known.includes(c));
-    assert.ok(added.includes("review_note"));
+    for (const c of ["review_note", "mitigates", "resolution", "result"]) assert.ok(added.includes(c), c);
     assert.ok(is.rows.items.every((r) => added.every((c) => r[c] === null)), "new columns are empty");
     for (const t of Object.keys(was.rows)) if (t !== "items") assert.deepEqual(is.rows[t], was.rows[t], t);
     const others = (d) => d.schema.filter((x) => !(x.type === "table" && x.name === "items"));

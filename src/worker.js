@@ -1255,13 +1255,13 @@ export async function annotateLinks(db, items) {
 }
 
 // measures of a warning (A91) = the actions and ideas of its project that name it in `mitigates` – not the dropped ones, and not
-// a converted idea (the action it became carries the link on). [{ ref, kind, status }]; left out before migration 0016.
+// a converted idea (the action it became carries the link on). [{ ref, kind, status, title }]; left out before migration 0016.
 export async function annotateMeasures(db, items) {
   const warnings = items.filter((i) => i.kind === WARNING_KIND && i.mitigates !== undefined);
   if (!warnings.length) return items;
   const { results } = await db
     .prepare(
-      `SELECT project_slug, kind, kind || seq AS ref, status, mitigates FROM items
+      `SELECT project_slug, kind, kind || seq AS ref, status, title, mitigates FROM items
        WHERE mitigates IS NOT NULL AND converted_to IS NULL AND status != 'dropped' AND project_slug IN (SELECT value FROM json_each(?))
        ORDER BY kind, seq`,
     )
@@ -1270,7 +1270,7 @@ export async function annotateMeasures(db, items) {
   for (const w of warnings) {
     w.measures = results
       .filter((m) => m.project_slug === w.project_slug && refList(m.mitigates).includes(w.ref))
-      .map(({ ref, kind, status }) => ({ ref, kind, status }));
+      .map(({ ref, kind, status, title }) => ({ ref, kind, status, title }));
   }
   return items;
 }
@@ -1594,7 +1594,8 @@ function resolutionChanges(item, input, changes) {
   if (resolution === "accepted" && !result) throw new HttpError(400, "missing_field", "result (one sentence: why the risk is acceptable)");
   if (resolution !== had.resolution) out.resolution = resolution;
   if (result !== had.result) out.result = result;
-  if (!closed && had.resolution === "accepted" && item.due && !("due" in input)) out.due = null;
+  // (the web app's dialog always sends the date it shows, so an unchanged one counts as not given)
+  if (!closed && had.resolution === "accepted" && item.due && !("due" in changes)) out.due = null;
   return out;
 }
 function normResolution(v) {
