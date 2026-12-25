@@ -185,7 +185,7 @@
     Die Kurzzeile nennt sie beim Übergeben: „neu: … · zur Abnahme: A75 · erledigt: …“.
   - **Web-App:** Auf dem Board stehen sie oben in der Spalte, mit Prüfhinweis; `☑ 3` in der Filterleiste zeigt nur sie. Next hat
     dafür den Reiter „Prüfen“ mit „Passt“ und „Nacharbeit …“, der Punkt selbst beides ganz oben. Alles lässt sich rückgängig machen.
-  - Nur Aufgaben (A). Eine eigene Prüf-Aufgabe für dich gibt es nur noch, wenn du sie ausdrücklich willst; legt die KI doch eine
+  - Nur Aufgaben (A), seit v3.3 dazu die vorläufigen Entscheidungen der KI. Eine eigene Prüf-Aufgabe für dich gibt es nur noch, wenn du sie ausdrücklich willst; legt die KI doch eine
     an („PR #12 prüfen und mergen“), erinnert die Antwort des Servers an den Prüfstapel.
   - Prompt unverändert; die Regel steht in der Server-Anweisung, der Zeile „Regeln:“ und den Werkzeugbeschreibungen.
 - **Anlegen und Fragen (v2.21, Entscheidungen D28 und D44, A94/A95):** Das Board ist eine **Zusagen-Liste**, kein

@@ -7,6 +7,8 @@ checking task for the user.
   `isOpenItem` in `src/worker.js`; `isOpen` in the page): the item still blocks what waits for it, counts as open in statistics – only the
   forecast leaves its effort out. Whose turn: the human's, whoever is `owner` (`turnOf` in `src/ui.html`); the API's `owner` filter and the
   stored owner stay the AI's, `status=review` lists the pile.
+- **Also in the pile, without the status:** the AI's provisional decisions (A92, `docs/dev/decisions.md`) – closed, but waiting for a yes
+  (`isProvisional`, in the page `inPile`; lists take them along with `pile=1`).
 - **`review_note`** (`REVIEW_NOTE_MAX`): one text with two meanings, told apart by the status – in review how to check, on an item open
   again what is missing ("Nacharbeit", `↩` in text lists, `needsWork` in the page). On a closed item: how it was checked.
   `keepsNote` decides whether it survives a status change that sends none: review ↔ closed and work → work keep it, everything else clears

@@ -185,7 +185,7 @@
     The short line names them when they are handed over: "new: … · for review: A75 · done: …".
   - **Web app:** on the board they come first in their column, with the note; `☑ 3` in the filter bar shows only them. Next has a
     tab "To check" with "Looks good" and "Needs work …", and the item itself offers both at the top. Everything can be undone.
-  - Actions (A) only. A checking action of its own for you exists only when you explicitly want one; if the AI adds one anyway
+  - Actions (A) only, since v3.3 also the provisional decisions of the AI. A checking action of its own for you exists only when you explicitly want one; if the AI adds one anyway
     ("Review and merge PR #12"), the server's answer points to the review pile.
   - The prompt is unchanged; the rule lives in the server's instructions, the "Rules:" line and the tool descriptions.
 - **Adding and asking (v2.21, decisions D28 and D44, A94/A95):** The board is a **list of commitments**, not a work
