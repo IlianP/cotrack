@@ -60,8 +60,10 @@ like, `due` (when to look again).
 **Decisions (decision D28):** `decided_by` (`user` or `ai`) with `result` and `rationale` closes a D; `cotrack_add` adds one already made
 that way. One by the AI needs both texts and is provisional: `cotrack_status` shows it as `[provisional]`, it counts in "☑ n to review"
 and appears in `cotrack_list` with `status: "review"`; the answer tells the AI to name it to you. If you agree, it sends `confirmed: true`;
-if you object, the decision is open again, for you, with `review_note` = your objection. When the AI closes a D without an outcome, the
-answer reminds it.
+if you object, the decision is open again, for you, with `review_note` = your objection. When the AI closes a D without `decided_by`
+(converting it included), it counts as the AI's, so it is provisional; the answer asks for the outcome and who decided.
+`decided_by: "user"` only counts when you said so: the answer reminds the AI, and the entry is marked "according to the AI". To change the
+outcome or rationale of a decision of yours, the AI has to send `decided_by` along, otherwise the server refuses (`missing_field`).
 
 **Labels (decision D48):** labels divide a project into parts, e.g. the games in a project "games". `labels` on
 `cotrack_add`/`cotrack_update` sets them (comma separated, at most 5, lower case, without "#"), `label` filters

@@ -61,7 +61,9 @@ mit `result` (Begründung, Pflicht) und auf Wunsch `due` (wann erneut prüfen).
 damit eine schon getroffene an. Eine der KI braucht beide Texte und gilt vorläufig: Sie steht in `cotrack_status` als `[vorläufig]`,
 zählt zu „☑ n prüfen“ und erscheint in `cotrack_list` mit `status: "review"`; die Antwort trägt der KI auf, sie dir zu nennen. Sagst du ja,
 sendet sie `confirmed: true`; widersprichst du, wird sie wieder offen, bei dir, mit `review_note` = dein Einwand. Schließt die KI eine D ohne
-Ergebnis, erinnert die Antwort daran.
+`decided_by` (auch durch Umwandeln), gilt sie als ihre, also vorläufig; die Antwort bittet um das Ergebnis und wer entschieden hat.
+`decided_by: "user"` gilt nur, wenn du es gesagt hast: Die Antwort erinnert daran, der Eintrag trägt „laut KI“. Ändert die KI Ergebnis
+oder Begründung einer Entscheidung von dir, muss sie `decided_by` mitsenden, sonst lehnt der Server ab (`missing_field`).
 
 **Labels (Entscheidung D48):** Labels gliedern ein Projekt in Teilbereiche, z. B. die Spiele im Projekt „games“. `labels`
 bei `cotrack_add`/`cotrack_update` setzt sie (durch Komma, höchstens 5, klein, ohne „#“), `label` filtert `cotrack_status`,

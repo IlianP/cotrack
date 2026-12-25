@@ -159,7 +159,10 @@
   - **"Looks good"** confirms it. An **objection** opens it again, for you, with your reason (`↩`); the old outcome stays readable
     until you decide anew. If you change outcome or rationale yourself, that counts as confirmed; if the AI changes a
     confirmed decision, it goes back to the review pile.
-  - What you have settled the AI still does not change on its own (v2.21): when something contradicts it, it asks.
+  - **The AI has to say whose word it is:** a decision it closes without saying so counts as its own and sits in the review pile.
+    When it records that you decided or agreed, the entry is marked **"according to the AI"** until you change something about it yourself.
+  - What you have settled the AI still does not change on its own (v2.21): when something contradicts it, it asks. The server takes
+    a new outcome or rationale for a decision of yours only when the AI says who has decided that now.
   - **Web app:** ☰ → Decisions lists them all, newest first, and copies them as Markdown (also `decisions.md` in the API). In Next
     and in the item you enter the outcome directly. Older decisions stay as they are; the list reads their outcome from the
     description ("Decided …", "Outcome …").

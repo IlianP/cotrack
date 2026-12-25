@@ -88,7 +88,7 @@ describe("web app: review pile (A89)", { skip }, () => {
     await until(async () => (await item(p, a.ref)).status === "review", "undone");
     assert.equal((await item(p, a.ref)).review_note, "Seite am Handy öffnen");
     // nothing else is yours: the pile opens by itself
-    await api(`/projects/${p}/items/D1`, { method: "PATCH", body: { status: "done" }, token: AI });
+    await api(`/projects/${p}/items/D1`, { method: "PATCH", body: { status: "done" } }); // (closed by the AI, it would join the pile, A92)
     await page.reload();
     await page.locator(".rv-card").first().waitFor();
     await page.locator(".rv-card").first().getByRole("button", { name: "Passt" }).click();

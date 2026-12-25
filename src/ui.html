@@ -1396,7 +1396,8 @@ const STRINGS = {
     // decision log (A92)
     dProvisional: "vorläufig", dProvisionalTitle: "Von der KI entschieden – gilt, bis du bestätigst oder widersprichst",
     dResult: "Ergebnis", dResultPh: "z. B. Mehrzeilig behalten", dRationale: "Begründung", dRationalePh: "Warum – und was hast du verworfen?",
-    dAi: "Die KI hat entschieden:", dBy: { user: "Entschieden von dir", ai: "Entschieden von der KI", confirmed: "Entschieden von der KI, von dir bestätigt" },
+    dAi: "Die KI hat entschieden:", dAiClosed: "Von der KI geschlossen:", dBy: { user: "Entschieden von dir", ai: "Entschieden von der KI", confirmed: "Entschieden von der KI, von dir bestätigt" },
+    dSaidByAi: "(laut KI)", dChanged: (ref) => `Nicht bestätigt: ${ref} hat sich inzwischen geändert – bitte neu ansehen`,
     dNone: "Kein Ergebnis festgehalten", dInBody: "Ergebnis steht in der Beschreibung", dOld: "Bisher entschieden (gilt nicht mehr):",
     dDecide: "Entscheiden …", dChange: "Ändern …", dAddResult: "Ergebnis nachtragen …", dSaveNow: "Speichern",
     dObject: "Einspruch …", dObjectWhat: "Was spricht dagegen? (freiwillig)", dObjectPh: "z. B. Zu teuer, ich will beim alten Anbieter bleiben", dReopen: "Wieder öffnen",
@@ -1708,7 +1709,8 @@ const STRINGS = {
     // decision log (A92)
     dProvisional: "provisional", dProvisionalTitle: "Decided by the AI – stands until you confirm or object",
     dResult: "Outcome", dResultPh: "e.g. keep multi-line", dRationale: "Rationale", dRationalePh: "Why – and what did you turn down?",
-    dAi: "The AI decided:", dBy: { user: "Decided by you", ai: "Decided by the AI", confirmed: "Decided by the AI, confirmed by you" },
+    dAi: "The AI decided:", dAiClosed: "Closed by the AI:", dBy: { user: "Decided by you", ai: "Decided by the AI", confirmed: "Decided by the AI, confirmed by you" },
+    dSaidByAi: "(according to the AI)", dChanged: (ref) => `Not confirmed: ${ref} has changed in the meantime – please look again`,
     dNone: "No outcome recorded", dInBody: "The outcome is in the description", dOld: "Decided before (no longer applies):",
     dDecide: "Decide …", dChange: "Change …", dAddResult: "Add the outcome …", dSaveNow: "Save",
     dObject: "Object …", dObjectWhat: "What speaks against it? (optional)", dObjectPh: "e.g. Too expensive, I want to stay with the old provider", dReopen: "Open again",
@@ -2117,7 +2119,7 @@ async function revertChange(before, after) {
       }
       toast(kept ? tr("undoPartial", label, kept) : tr("undone", label));
     } catch (e) {
-      if (attempt < 2 && /^conflict/.test(e.message)) continue;
+      if (attempt < 2 && isConflict(e)) continue;
       toast(tr("error", e.message));
     }
     break;
@@ -2315,10 +2317,17 @@ function oldOutcome(it) {
   return at < 0 ? null : body.slice(at).split(/\n\s*\n/)[0].replace(/\s+/g, " ").trim();
 }
 const turnOf = (i) => (inPile(i) ? "user" : i.owner || kindBy(i.kind)?.default_owner || "");
+// What a decision of the AI says: [label, outcome]. One it closed without a word has the outcome from the description, or none.
+const clipped = (s) => (s.length > 240 ? s.slice(0, 240).trimEnd() + " …" : s);
+const aiOutcome = (it) => (it.result ? [tr("dAi"), it.result] : [tr("dAiClosed"), clipped(oldOutcome(it) || tr("dNone"))]);
+// What you see when you say yes to it – sent along, so the server refuses (409) when that has changed since.
+const seenDecision = (it) => Object.fromEntries(["result", "rationale", ...(it.result ? [] : ["body"])].map((f) => [f, it[f] ?? null]));
+const isConflict = (e) => /^conflict/.test(e.message);
 // short (the board): the outcome without its rationale
 function reviewLine(it, short) {
   if (isProvisional(it)) {
-    return h("div", { class: "rv-how" }, h("p", null, h("b", null, tr("dAi")), " ", it.result),
+    const [label, outcome] = aiOutcome(it);
+    return h("div", { class: "rv-how" }, h("p", null, h("b", null, label), " ", outcome),
       it.rationale && !short ? h("p", null, h("b", null, tr("dRationale") + ":"), " ", it.rationale) : null);
   }
   if (isReview(it)) return h("p", { class: "rv-how" }, h("b", null, tr("rvHow")), " ", it.review_note || tr("rvNoHow"));
@@ -2849,7 +2858,7 @@ function renderItem(it, k, before) {
     if (waits.length) mini.push(h("span", { class: "pill wait", title: `${tr("waitingFor")}: ${waits.map((k) => keyRef(k)).join(", ")}` },
       "⏸ ", waits.length > 1 ? waits.length : state.project === ALL ? "" : refLink(waits[0])));
     if (isReview(it)) mini.push(h("span", { class: "pill rv", title: it.review_note || tr("rvNoHow") }, tr("rvSign")));
-    else if (isProvisional(it)) mini.push(h("span", { class: "pill rv", title: `${tr("dAi")} ${it.result}` }, tr("rvSign")));
+    else if (isProvisional(it)) mini.push(h("span", { class: "pill rv", title: aiOutcome(it).join(" ") }, tr("rvSign")));
     else if (needsWork(it)) mini.push(h("span", { class: "pill back", title: `${tr(it.kind === "D" ? "dObjection" : "rvMissing")} ${it.review_note}` }, "↩"));
     if (it.status === "doing" || it.status === "blocked") mini.push(h("span", { class: "dot st-" + it.status, role: "img", title: STATUS_LABELS[it.status], "aria-label": STATUS_LABELS[it.status] }));
     else if (it.status === "dropped" || (closed && it.resolution)) mini.push(h("span", { class: "pill" }, statusLabel(it)));
@@ -3176,6 +3185,7 @@ function reviewCard(it) {
       h("button", { type: "button", class: "ref", title: tr("copyRef"), onclick: () => copy(`${refLabel(it)} ${it.title}`) }, refLabel(it)),
       pr ? h("span", { class: "pill", title: pr.slug }, pr.name) : null,
       it.due ? duePill(it) : null,
+      it.converted_to ? h("span", { class: "pill" }, "→ ", refLink(it.project_slug + ":" + it.converted_to)) : null,
       holds.length ? h("span", { class: "pill follows", title: tr("followedBy") }, "▶ ", refLinks(holds)) : null,
       h("span", { class: "spacer" }),
       srcs.map(([line, l]) => h("a", { class: "pill", href: l.href, title: line, target: "_blank", rel: "noopener noreferrer" }, "🔗 " + l.label))),
@@ -3185,13 +3195,17 @@ function reviewCard(it) {
     reviewActions(it, { ok: () => (isProvisional(it) ? confirmDecision(it) : setStatus(it, "done")), back: (text) => sendBack(it, text), keep: true,
       more: [h("span", { class: "spacer" }), h("button", { type: "button", class: "btn", onclick: () => openEdit(it) }, tr("nextEdit"))] }));
 }
-// Yes to a decision of the AI (A92): it stays closed and is no longer provisional.
+// Yes to a decision of the AI (A92): it stays closed and is no longer provisional. Only to what the card shows: changed since, the
+// card is drawn again and says so.
 async function confirmDecision(it) {
   try {
-    const { item } = await api(P(it.project_slug) + "/items/" + it.ref, { method: "PATCH", body: { confirmed_by: "user" } });
+    const { item } = await api(P(it.project_slug) + "/items/" + it.ref, { method: "PATCH", body: { confirmed_by: "user", expect: seenDecision(it) } });
     undoToast(tr("dOkToast", refLabel(it)), () => revertChange(it, item));
-    await refresh(false);
-  } catch (e) { toast(tr("error", e.message)); }
+  } catch (e) {
+    toast(isConflict(e) ? tr("dChanged", refLabel(it)) : tr("error", e.message));
+    if (!isConflict(e)) return;
+  }
+  await refresh(false).catch(() => {});
 }
 // "Passt" and "Nacharbeit …" for an item up for review – on its card in Next and in its dialog. The text field is there from the
 // start (hidden), so an untouched dialog has nothing to save. keep: draft and open field survive live updates (Next).
@@ -3409,7 +3423,7 @@ function histDetails(e) {
   else if (e.action === "restored") parts.push(ev.itemRestored);
   else if (ev[e.action] && e.action !== "updated" && e.action !== "checked") parts.push(ev[e.action]);
   if (e.action === "created" || e.action === "deleted" || e.action === "converted" || e.action === "restored") {
-    if (e.action === "created" && c.decided_by) parts.push(`${tr("dResult")}: ${c.result}`, tr("dHist." + c.decided_by));
+    if (e.action === "created" && c.decided_by) parts.push(...(c.result ? [`${tr("dResult")}: ${c.result}`] : []), tr("dHist." + c.decided_by));
     else if (e.action === "created" && c.owner) parts.push(`${tr("responsible")}: ${ownerLabel(c.owner)}`);
     return parts;
   }
@@ -5978,7 +5992,9 @@ function warningBox(it, close) {
 }
 
 // Who made the decision, in words; one closed before there was a log says where its outcome is, if anywhere.
-const decidedBy = (it) => (it.decided_by ? tr("dBy." + (it.confirmed_by ? "confirmed" : it.decided_by)) : tr(oldOutcome(it) ? "dInBody" : "dNone"));
+// Your word as the AI wrote it down (said_by, from the event) says so.
+const decidedBy = (it) => (it.decided_by ? tr("dBy." + (it.confirmed_by ? "confirmed" : it.decided_by)) + (it.said_by === "ai" ? " " + tr("dSaidByAi") : "")
+  : tr(oldOutcome(it) ? "dInBody" : "dNone"));
 // The box at the top of a decision's dialog (A92): record the outcome of an open one, or read – and correct – that of a closed one.
 // close(fields) saves the dialog with them.
 function decisionBox(it, close) {
@@ -6034,7 +6050,7 @@ function openEdit(it) {
   const act = (fields) => { action = fields; f.title.form.requestSubmit(); action = null; }; // save() takes it synchronously
   const provisional = isProvisional(it); // a decision of the AI to confirm (A92) has the same box
   const rvBox = inPile(it) ? h("div", { class: "rv-box" }, reviewLine(it), reviewActions(it, {
-    ok: () => act(provisional ? { confirmed_by: "user" } : { status: "done" }), back: (text) => act(backFields(it, text)) })) : null;
+    ok: () => act(provisional ? { confirmed_by: "user", expect: seenDecision(it) } : { status: "done" }), back: (text) => act(backFields(it, text)) })) : null;
   // Warnings (A91): how to answer them, at the top; actions and ideas name the warnings they are against.
   const wBox = it.kind === "W" ? warningBox(it, act) : it.kind === DECISION_KIND && !provisional ? decisionBox(it, act) : null;
   const against = MEASURE_KINDS.includes(it.kind) ? againstPicker(it) : null;
@@ -6192,7 +6208,13 @@ function openEdit(it) {
         : isReview(it) && item.status === "done" ? "rvOkToast" : isReview(it) && needsWork(item) ? "rvBackToast" : "saved";
       if (UNDO_FIELDS.some((x) => (it[x] ?? null) !== (item[x] ?? null))) undoToast(said || tr(how, it.ref), () => revertChange(it, item));
       else toast(tr("saved", it.ref));
-    } catch (err) { toast(tr("error", err.message)); }
+    } catch (err) {
+      // "Passt" to a decision that has changed since the dialog opened (A92): nothing was saved. It opens again as it is now – unless
+      // something was typed, that stays.
+      const changed = chosen?.expect && isConflict(err), untouched = formValues(f.title.form) === dialogInitial;
+      toast(changed ? tr("dChanged", it.ref) : tr("error", err.message));
+      if (changed && untouched) { await refresh(false).catch(() => {}); openItemKey(itemKey(it)); }
+    }
   };
   // No confirmation (D33): the toast offers to undo, and Verlauf can restore it later.
   const del = async () => {
@@ -6474,12 +6496,11 @@ async function openDecisions() {
   catch (err) { return toast(tr("error", err.message)); }
   const list = demoVisible(items).filter((i) => i.status === "done").sort((a, b) => String(b.closed_at).localeCompare(String(a.closed_at)));
   const day = (iso) => (iso ? new Date(iso).toLocaleDateString(LOCALE, { dateStyle: "medium" }) : "");
-  const short = (s) => (s.length > 240 ? s.slice(0, 240).trimEnd() + " …" : s);
   openDialog(
     h("h3", null, tr("decTitle"), h("button", { class: "close-x", "aria-label": tr("close"), title: tr("close") }, "×")),
     list.length ? h("ul", { class: "dec-list", style: `--kc:${kindBy("D")?.color || "#d97706"}` }, list.map((it) => h("li", null,
       h("div", { class: "dec-top" }, h("button", { type: "button", class: "ref", title: tr("openRef", refLabel(it)), onclick: () => openEdit(it) }, refLabel(it)), h("b", null, it.title)),
-      it.result ? h("p", null, it.result) : oldOutcome(it) ? h("p", null, short(oldOutcome(it))) : null,
+      it.result ? h("p", null, it.result) : oldOutcome(it) ? h("p", null, clipped(oldOutcome(it))) : isProvisional(it) ? h("p", null, tr("dNone")) : null,
       it.rationale ? h("p", { class: "small" }, it.rationale) : null,
       h("p", { class: "small dec-by" }, decidedBy(it), " · ", day(it.closed_at),
         isProvisional(it) ? h("span", { class: "pill st-review", title: tr("dProvisionalTitle") }, tr("dProvisional")) : null)))) : h("p", { class: "small" }, tr("decEmpty")),

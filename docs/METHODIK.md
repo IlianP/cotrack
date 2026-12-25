@@ -159,7 +159,10 @@
   - **„Passt“** bestätigt sie. **Einspruch** macht sie wieder offen, bei dir, mit deinem Einwand (`↩`); das alte Ergebnis bleibt
     zum Nachlesen stehen, bis du neu entscheidest. Änderst du Ergebnis oder Begründung selbst, gilt das als Bestätigung; ändert
     die KI eine bestätigte Entscheidung, liegt sie wieder im Prüfstapel.
-  - Was du festgelegt hast, ändert die KI weiterhin nicht von sich aus (v2.21): Bei Widerspruch fragt sie.
+  - **Wessen Wort es ist, muss die KI sagen:** Schließt sie eine Entscheidung ohne diese Angabe, gilt sie als ihre und liegt im
+    Prüfstapel. Hält sie fest, dass du entschieden oder zugestimmt hast, steht **„laut KI“** dabei, bis du selbst etwas daran änderst.
+  - Was du festgelegt hast, ändert die KI weiterhin nicht von sich aus (v2.21): Bei Widerspruch fragt sie. Ergebnis oder Begründung
+    einer Entscheidung von dir nimmt der Server von ihr nur an, wenn sie dazusagt, wer das jetzt entschieden hat.
   - **Web-App:** ☰ → Entscheidungen zeigt alle, neueste zuerst, und kopiert sie als Markdown (auch `decisions.md` der API). In Next
     und im Punkt trägst du das Ergebnis direkt ein. Ältere Entscheidungen bleiben, wie sie sind; die Liste liest ihr Ergebnis aus der
     Beschreibung („Entschieden …“, „Ergebnis …“).

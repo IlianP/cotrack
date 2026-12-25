@@ -98,6 +98,123 @@ describe("decision log (A92)", () => {
     assert.equal(await delta(`&since=${since}&layout=changes`), `geändert: [${d.ref} Ton]`);
   });
 
+  it("the AI closes one without a word: it counts as its own and waits in the review pile, with or without an outcome", async () => {
+    const q = await freshProject("decbare");
+    const bare = [null, null, "ai", null];
+    const [a, b, c] = [await add(q, { kind: "D", title: "Eins" }), await add(q, { kind: "D", title: "Zwei" }), await add(q, { kind: "D", title: "Drei" })];
+    const since = (await api("/version")).body.version;
+    // closed as sessions do that do not know the log, converted, or added as done
+    assert.deepEqual(log((await patch(q, a.ref, { status: "done" }, AI)).body.item), ["done", ...bare]);
+    const conv = (await api(`/projects/${q}/items/${b.ref}/convert`, { method: "POST", body: { kind: "A" }, token: AI })).body;
+    assert.deepEqual([...log(conv.from), conv.from.converted_to], ["done", ...bare, conv.to.ref]);
+    const d = await add(q, { kind: "D", title: "Vier", status: "done" }, AI);
+    assert.deepEqual(log(d), ["done", ...bare]);
+    const pile = async () => (await api(`/projects/${q}/items?status=review&pile=1`)).body.items.map((i) => i.ref).sort();
+    assert.deepEqual(await pile(), [a.ref, b.ref, d.ref].sort());
+    assert.match(await footer(q, `&since=${since}&delta=1`), new RegExp(`zur Abnahme: ${a.ref}, ${b.ref}, ${d.ref}$`));
+    assert.match((await footer(q, `&since=${since}&delta=1&layout=changes`)).split("\n")[0].replace(/\]\([^)]*\)/g, "]"),
+      new RegExp(`zur Abnahme: \\[${a.ref} Eins\\], \\[${b.ref} Zwei\\], \\[${d.ref} Vier\\]`), "the converted one is named as well");
+    // the human does the same: theirs
+    assert.deepEqual(log((await patch(q, c.ref, { status: "done" })).body.item), ["done", null, null, "user", null]);
+    assert.deepEqual(log(await add(q, { kind: "D", title: "Fünf", status: "done" })), ["done", null, null, "user", null]);
+    const e = await add(q, { kind: "D", title: "Sechs" });
+    assert.equal((await api(`/projects/${q}/items/${e.ref}/convert`, { method: "POST", body: { kind: "A" } })).body.from.decided_by, "user");
+    // the yes needs no outcome, neither does taking it back; what the AI writes about its own decision is complete or refused
+    assert.equal((await patch(q, a.ref, { confirmed_by: "user" })).body.item.confirmed_by, "user");
+    assert.equal((await patch(q, a.ref, { confirmed: false }, AI)).body.item.confirmed_by, null);
+    for (const half of [{ result: "Astro" }, { rationale: "Schnell" }, { result: "Astro", decided_by: "ai" }]) assert.equal((await patch(q, a.ref, half, AI)).status, 400, JSON.stringify(half));
+    assert.deepEqual(log((await patch(q, a.ref, { result: MADE.result, rationale: MADE.rationale }, AI)).body.item), ["done", MADE.result, MADE.rationale, "ai", null]);
+    // … or it was the user's after all
+    assert.deepEqual(log((await patch(q, d.ref, { result: "Hugo", decided_by: "user" }, AI)).body.item), ["done", "Hugo", null, "user", null]);
+    // the human may correct one with an outcome alone
+    assert.deepEqual(log((await patch(q, b.ref, { result: "Umziehen" })).body.item), ["done", "Umziehen", null, "ai", "user"]);
+    assert.deepEqual(await pile(), [a.ref]);
+  });
+
+  it("what the human decided: the AI rewrites it only by saying whose word that is now", async () => {
+    const q = await freshProject("dectheirs");
+    const make = async (body) => {
+      const d = await add(q, { kind: "D", title: "Hosting" });
+      return (await patch(q, d.ref, { status: "done", ...body })).body.item;
+    };
+    const d = await make({ result: "Cloudflare", rationale: "Kostet nichts" });
+    for (const body of [{ result: "Vercel" }, { rationale: "Anders" }, { result: "" }, { result: "Vercel", rationale: "Neu" }, { result: "Vercel", confirmed: true }]) {
+      const r = await patch(q, d.ref, body, AI);
+      assert.deepEqual([r.status, r.body.error], [400, "missing_field"], JSON.stringify(body));
+      assert.match(r.body.detail, /^decided_by – the user made this decision/);
+    }
+    assert.deepEqual(log(await item(q, d.ref)), log(d), "nothing changed");
+    // what does not touch the decision goes on working – as does a rationale that was missing
+    assert.equal((await patch(q, d.ref, { title: "Hosting wählen", status: "done", result: "Cloudflare" }, AI)).body.item.title, "Hosting wählen");
+    const bare = await make({ result: "Cloudflare" });
+    assert.deepEqual(log((await patch(q, bare.ref, { rationale: "Kostet nichts" }, AI)).body.item), log(d));
+    // the AI's own decision instead: with a reason of its own, provisional, and the short line names it
+    const since = (await api("/version")).body.version;
+    assert.equal((await patch(q, d.ref, { result: "Vercel", decided_by: "ai" }, AI)).status, 400, "not with the human's reason");
+    assert.deepEqual(log((await patch(q, d.ref, { result: "Vercel", rationale: "Schneller", decided_by: "ai" }, AI)).body.item), ["done", "Vercel", "Schneller", "ai", null]);
+    assert.equal(await footer(q, `&since=${since}&delta=1`), `zur Abnahme: ${d.ref}`);
+    assert.match(await footer(q, `&since=${since}&delta=1&layout=changes`), new RegExp(`^zur Abnahme: \\[${d.ref} Hosting`));
+    // the human's word, as the AI has it
+    assert.deepEqual(log((await patch(q, bare.ref, { result: "Vercel", decided_by: "user" }, AI)).body.item), ["done", "Vercel", "Kostet nichts", "user", null]);
+    // an undo in the web app writes back what was there, without naming anyone
+    const back = await patch(q, bare.ref, { result: "Cloudflare", undo: true, expect: { result: "Vercel" } });
+    assert.deepEqual(log(back.body.item), log(d));
+  });
+
+  it("the human's word written down by the AI is marked as such, until the human touches it", async () => {
+    const q = await freshProject("decsaid");
+    const said = async (ref) => {
+      const one = await item(q, ref);
+      for (const path of [`/projects/${q}/items?status=closed&kind=D&shared=0`, `/projects/${q}/items?status=all`, "/items?status=done&kind=D"]) {
+        const it1 = (await api(path)).body.items.find((i) => i.project_slug === q && i.ref === ref);
+        assert.equal(it1.said_by, one.said_by, path);
+      }
+      const md = (await api(`/projects/${q}/decisions.md?lang=de`)).body.split(`## ${ref} `)[1].split("## ")[0];
+      assert.equal(/Entschieden von .*\(laut KI\) · /.test(md), one.said_by === "ai", md);
+      assert.equal(/\((laut KI|according to the AI)\)/.test((await mcp("cotrack_get", { project: q, ref })).text), one.said_by === "ai");
+      return one.said_by;
+    };
+    const d = await add(q, { kind: "D", title: "Farbe" });
+    await patch(q, d.ref, { result: "Petrol", decided_by: "user" }, AI);
+    assert.equal(await said(d.ref), "ai");
+    await patch(q, d.ref, { rationale: "Passt zum Logo" });
+    assert.equal(await said(d.ref), "user", "the human has been at it");
+    // their own decision: a missing rationale from the AI changes nothing about it, another outcome or reason does
+    const own = await add(q, { kind: "D", title: "Schrift" });
+    await patch(q, own.ref, { status: "done", result: "Inter" });
+    assert.equal(await said(own.ref), "user");
+    await patch(q, own.ref, { rationale: "Frei" }, AI);
+    await patch(q, own.ref, { title: "Schriftart" }, AI);
+    assert.equal(await said(own.ref), "user");
+    await patch(q, own.ref, { rationale: "Gut lesbar", decided_by: "user" }, AI);
+    assert.equal(await said(own.ref), "ai");
+    await patch(q, own.ref, { result: "Inter Tight" });
+    await patch(q, own.ref, { result: "Inter Display", decided_by: "user" }, AI);
+    assert.equal(await said(own.ref), "ai");
+    // a yes: from the chat, or by a click
+    const a = await add(q, { kind: "D", title: "Ton", ...MADE }, AI);
+    assert.equal(await said(a.ref), undefined, "nobody has said anything yet");
+    await patch(q, a.ref, { confirmed: true }, AI);
+    assert.equal(await said(a.ref), "ai");
+    await patch(q, a.ref, { confirmed: false }, AI);
+    await patch(q, a.ref, { confirmed_by: "user" });
+    assert.equal(await said(a.ref), "user");
+    // deleted and restored by the human: still the AI's version of it
+    const e = await add(q, { kind: "D", title: "Name", result: "Zwei", decided_by: "user" }, AI);
+    await api(`/projects/${q}/items/${e.ref}`, { method: "DELETE" });
+    await api(`/projects/${q}/items/${e.ref}/restore`, { method: "POST" });
+    assert.equal(await said(e.ref), "ai");
+  });
+
+  it("a yes holds only for what was seen: changed since, it is refused", async () => {
+    const d = await add(p, { kind: "D", title: "Ablage", ...MADE }, AI);
+    const seen = { result: d.result, rationale: d.rationale };
+    await patch(p, d.ref, { result: "Hugo", rationale: "Noch schneller" }, AI);
+    const no = await patch(p, d.ref, { confirmed_by: "user", expect: seen });
+    assert.deepEqual([no.status, no.body.error, (await item(p, d.ref)).confirmed_by], [409, "conflict", null]);
+    assert.equal((await patch(p, d.ref, { confirmed_by: "user", expect: { result: "Hugo", rationale: "Noch schneller" } })).body.item.confirmed_by, "user");
+  });
+
   it("only for decisions, only when made", async () => {
     const a = await add(p, { kind: "A", title: "Aufgabe" }), d = await add(p, { kind: "D", title: "Offen" });
     for (const body of [{ rationale: "x" }, { decided_by: "ai" }, { result: "x" }, { confirmed_by: "user" }]) assert.equal((await patch(p, a.ref, { status: "done", ...body })).status, 400, JSON.stringify(body));
@@ -105,6 +222,10 @@ describe("decision log (A92)", () => {
     assert.equal((await patch(p, d.ref, { rationale: "x" })).status, 400);
     assert.equal((await patch(p, d.ref, { decided_by: "Maria", result: "x" })).status, 400);
     assert.equal((await patch(p, d.ref, { resolution: "mitigated" })).status, 400);
+    // a yes to one that is still open has nothing to confirm – said instead of answered as if it had worked
+    const yes = await mcp("cotrack_update", { project: p, ref: d.ref, confirmed: true });
+    assert.ok(yes.error && /invalid_field: confirmed: only for a decision that is made/.test(yes.text), yes.text);
+    assert.equal((await patch(p, d.ref, { status: "open", confirmed: false }, AI)).status, 200, "a no may come along with an objection");
     assert.equal((await api(`/projects/${p}/items`, { method: "POST", body: { kind: "A", title: "x", ...MADE } })).status, 400);
     assert.equal((await api(`/projects/${p}/items`, { method: "POST", token: AI, body: { kind: "D", title: "x", decided_by: "ai", result: "x" } })).status, 400);
     assert.deepEqual(log(await item(p, d.ref)), ["open", null, null, null, null], "nothing half saved");
@@ -157,7 +278,7 @@ describe("decision log (A92)", () => {
     const q = await freshProject("decold");
     const old = async (body) => {
       const d = await add(q, { kind: "D", title: "Alt", body });
-      await patch(q, d.ref, { status: "done" }, AI); // closed by the AI without a word: nothing is known about who decided
+      await patch(q, d.ref, { status: "done", undo: true }); // an undo writes only what it names – as before the log, nobody is noted
       return d.ref;
     };
     // as they look on a board that has been in use
@@ -219,19 +340,58 @@ describe("decision log over MCP (A92)", () => {
     assert.deepEqual([...log(await item(p, ref)), (await item(p, ref)).review_note], ["done", "Beim alten Anbieter bleiben", "Kein Umzug nötig", "user", null, null]);
   });
 
-  it("closing one without an outcome gets a note, with it none", async () => {
-    const bare = await add(p, { kind: "D", title: "Eins" }), full = await add(p, { kind: "D", title: "Zwei" });
-    assert.match((await mcp("cotrack_update", { project: p, ref: bare.ref, status: "done" })).text, /decided_by/);
-    assert.doesNotMatch((await mcp("cotrack_update", { project: p, ref: full.ref, result: "Ja", decided_by: "user" })).text, /\n.*decided_by/);
+  const hints = async (args) => (await mcp("cotrack_update", { project: p, ...args })).text.split("\n").slice(1);
+  const SAID = /^Hinweis: Als Entscheidung des Nutzers festgehalten, mit dem Zusatz „laut KI“\. Das gilt nur, wenn er es im Gespräch gesagt hat – sonst zurück auf decided_by "ai"/;
+
+  it("the AI passes its own provisional decision off as the user's: it is told what that takes, and the short line names it", async () => {
+    const q = await freshProject("decpass");
+    const d = await add(q, { kind: "D", title: "Framework", ...MADE }, AI);
+    const since = (await api("/version")).body.version;
+    const [hint, ...more] = (await mcp("cotrack_update", { project: q, ref: d.ref, decided_by: "user" })).text.split("\n").slice(1);
+    assert.match(hint, SAID);
+    assert.deepEqual(more, []);
+    assert.deepEqual([...log(await item(q, d.ref)), (await item(q, d.ref)).said_by], ["done", MADE.result, MADE.rationale, "user", null, "ai"]);
+    assert.equal(await footer(q, `&since=${since}&delta=1`), `erledigt: ${d.ref}`);
+    assert.match(await footer(q, `&since=${since}&delta=1&layout=changes`), new RegExp(`^erledigt: \\[${d.ref} Framework`));
+    // the user had not said so: back to the AI's, which waits for them again
+    const later = (await api("/version")).body.version;
+    assert.match((await mcp("cotrack_update", { project: q, ref: d.ref, decided_by: "ai" })).text, /gilt vorläufig/);
+    assert.equal(await footer(q, `&since=${later}&delta=1`), `zur Abnahme: ${d.ref}`);
+    // a new one recorded as the user's gets the same note
+    assert.match((await mcp("cotrack_add", { project: q, kind: "D", title: "Farbe", result: "Petrol", decided_by: "user" })).text.split("\n")[1], SAID);
+  });
+
+  it("closing one: without an outcome the AI is asked for it, and told that it counts as its own", async () => {
+    const [bare, named, full] = [await add(p, { kind: "D", title: "Eins" }), await add(p, { kind: "D", title: "Zwei" }), await add(p, { kind: "D", title: "Drei" })];
+    const [ask, ...more] = await hints({ ref: bare.ref, status: "done" });
+    assert.match(ask, /ohne Ergebnis geschlossen\. Sie gilt deshalb als deine: vorläufig, im Prüfstapel\. Bitte nachtragen: .*decided_by \("user", wenn/);
+    assert.deepEqual(more, []);
+    // completed: now it is named to the user, once
+    assert.match((await hints({ ref: bare.ref, ...MADE })).join("\n"), /^Hinweis: \S+ gilt vorläufig und liegt im Prüfstapel[^\n]*$/);
+    assert.deepEqual(await hints({ ref: bare.ref, ...MADE, result: "Astro 5" }), []);
+    // said to be the user's: only when they said so
+    const said = await hints({ ref: named.ref, status: "done", decided_by: "user" });
+    assert.match(said[0], SAID);
+    assert.match(said[1], /ohne Ergebnis geschlossen\. Bitte nachtragen/);
+    assert.equal((await hints({ ref: full.ref, result: "Ja", decided_by: "user" })).length, 1);
+    assert.deepEqual(await hints({ ref: full.ref, title: "Drei!" }), [], "nothing more to say later");
+  });
+
+  it("an open decision the AI converts is closed without a word as well", async () => {
+    const d = await add(p, { kind: "D", title: "Umziehen?" });
+    const { text } = await mcp("cotrack_convert", { project: p, ref: d.ref, kind: "A" });
+    assert.match(text, /^D\d+ → A\d+: Umziehen\?\nHinweis: Entscheidung ohne Ergebnis geschlossen\. Sie gilt deshalb als deine/);
+    assert.deepEqual(log(await item(p, d.ref)), ["done", null, null, "ai", null]);
   });
 
   it("what the user decided: changing or reopening it reminds the AI whose decision it was", async () => {
     const d = await add(p, { kind: "D", title: "Preis" });
     await patch(p, d.ref, { status: "done", result: "390 €" });
-    const says = async (args) => /hatte der Nutzer entschieden/.test((await mcp("cotrack_update", { project: p, ref: d.ref, ...args })).text);
+    const says = async (args) => /hatte der Nutzer entschieden/.test((await hints({ ref: d.ref, ...args })).join());
     assert.equal(await says({ rationale: "Üblich für einen halben Tag" }), false, "adding the reason is fine");
     assert.equal(await says({ title: "Preis pro Person" }), false);
-    assert.equal(await says({ result: "490 €" }), true);
+    assert.equal(await says({ result: "490 €", decided_by: "user" }), true);
+    assert.equal(await says({ rationale: "Weil", decided_by: "user" }), true);
     assert.equal(await says({ status: "open" }), true);
     await patch(p, d.ref, { status: "done", result: "390 €" });
     const own = (await mcp("cotrack_update", { project: p, ref: d.ref, ...MADE })).text; // taken over by the AI

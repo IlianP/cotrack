@@ -64,7 +64,7 @@ const TEXT = {
     decisionsNone: "Noch keine Entscheidungen.",
     decisionResult: "Ergebnis",
     decisionRationale: "Begründung",
-    decisionBy: (by, confirmed) => `Entschieden von ${by === "ai" ? "der KI" : "dir"}${by !== "ai" ? "" : confirmed ? ", von dir bestätigt" : " – vorläufig, noch nicht bestätigt"}`,
+    decisionBy: (by, confirmed, saidByAi) => `Entschieden von ${by === "ai" ? "der KI" : "dir"}${by !== "ai" ? "" : confirmed ? ", von dir bestätigt" : " – vorläufig, noch nicht bestätigt"}${saidByAi ? " (laut KI)" : ""}`,
     decisionUnknown: "Kein Ergebnis festgehalten.",
     none: "(keine)",
     statusHeading: "## Offene Punkte",
@@ -83,7 +83,7 @@ const TEXT = {
     decisionsNone: "No decisions yet.",
     decisionResult: "Outcome",
     decisionRationale: "Rationale",
-    decisionBy: (by, confirmed) => `Decided by ${by === "ai" ? "the AI" : "you"}${by !== "ai" ? "" : confirmed ? ", confirmed by you" : " – provisional, not confirmed yet"}`,
+    decisionBy: (by, confirmed, saidByAi) => `Decided by ${by === "ai" ? "the AI" : "you"}${by !== "ai" ? "" : confirmed ? ", confirmed by you" : " – provisional, not confirmed yet"}${saidByAi ? " (according to the AI)" : ""}`,
     decisionUnknown: "No outcome recorded.",
     none: "(none)",
     statusHeading: "## Open points",
@@ -399,7 +399,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
     if (q.get("format") === "text") {
       return plain(itemsAsText(items, await listKinds(db, true), { withProject: true, lang: await langFor(db, q), codes: await projectCodes(db) }));
     }
-    return json({ items });
+    return json({ items: await annotateSaidBy(db, items) });
   }
 
   if (seg[0] === "projects") {
@@ -426,7 +426,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
             const [kinds, lang, codes] = await Promise.all([listKinds(db, true), langFor(db, q), projectCodes(db)]);
             return plain(itemsAsText(items, kinds, { lang, viewSlug: project.slug, codes, label: q.get("label") }));
           }
-          return json({ items });
+          return json({ items: await annotateSaidBy(db, items) });
         }
         if (method === "POST") return json({ item: await createItem(db, project, await readJson(req), actor) }, 201);
       }
@@ -436,7 +436,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
       }
       const item = await getItemByRef(db, project.slug, seg[3]);
       if (seg.length === 4) {
-        if (method === "GET") return json({ item: (await annotateMeasures(db, [item]))[0] });
+        if (method === "GET") return json({ item: (await annotateSaidBy(db, await annotateMeasures(db, [item])))[0] });
         if (method === "PATCH") return json({ item: await updateItem(db, project, item, await readJson(req), actor) });
         if (method === "DELETE") return json({ deleted: await deleteItem(db, project, item, actor) });
       }
@@ -487,7 +487,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
       }
       if (sub === "decisions.md") { // the decision log (A92)
         const [items, lang] = await Promise.all([listItems(db, { project: project.slug, status: "closed", kind: DECISION_KIND }), langFor(db, q)]);
-        return plain(buildDecisionsMarkdown(project, items, url.origin, lang), "text/markdown; charset=utf-8");
+        return plain(buildDecisionsMarkdown(project, await annotateSaidBy(db, items), url.origin, lang), "text/markdown; charset=utf-8");
       }
     }
   }
@@ -1332,6 +1332,27 @@ export async function annotateMeasures(db, items) {
   return items;
 }
 
+// Who wrote down the human's word on a decision (A92) – that they made it, or their yes to one of the AI: said_by "ai" is shown as
+// "laut KI". The event that says so knows the actor, so it needs no column. (A rationale the AI adds later does not make it its word.)
+export async function annotateSaidBy(db, items) {
+  const said = items.filter((i) => i.kind === DECISION_KIND && i.status === "done" && (i.decided_by === "user" || i.confirmed_by));
+  if (!said.length) return items;
+  const has = (f) => `json_type(e.data, '$.${f}') IS NOT NULL`;
+  const { results } = await db
+    .prepare(
+      `SELECT e.project_slug || ':' || e.item_ref AS key, e.actor, MAX(e.id) FROM json_each(?) j
+       JOIN events e ON e.project_slug = json_extract(j.value, '$[0]') AND e.item_ref = json_extract(j.value, '$[1]')
+       WHERE e.action NOT IN ('deleted', 'restored')
+         AND (${has("decided_by")} OR ${has("confirmed_by")} OR ${has("result")} OR (e.actor = 'user' AND ${has("rationale")}))
+       GROUP BY e.project_slug, e.item_ref`,
+    )
+    .bind(JSON.stringify(said.map((i) => [i.project_slug, i.ref])))
+    .all();
+  const by = new Map(results.map((r) => [r.key, r.actor]));
+  for (const i of said) i.said_by = by.get(itemKey(i)) ?? null;
+  return items;
+}
+
 // Where an open warning stands (A91): "open" = no measure yet, "idea" = only ideas, "measure" = an action is under way,
 // "check" = its measures are done – is it settled? null: closed, no warning, or not known. Same function in src/ui.html.
 export function warningState(it) {
@@ -1432,7 +1453,8 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
   if (mitigates) row.mitigates = mitigates;
   // … and a decision already made, with its outcome (migration 0017, A92).
   if (input.resolution || (input.result && kind.code !== DECISION_KIND)) throw new HttpError(400, "invalid_field", "resolution and result belong to closing a warning (PATCH)");
-  if (DECISION_COLS.some((c) => input[c])) Object.assign(row, decisionChanges({ kind: kind.code, status: "open" }, input, { status: row.status }, actor));
+  const made = kind.code === DECISION_KIND && row.status === "done" && (await hasColumn(db, "decided_by"));
+  if (made || DECISION_COLS.some((c) => input[c])) Object.assign(row, decisionChanges({ kind: kind.code, status: "open" }, input, { status: row.status }, actor));
   else if (input.confirmed === true && kind.code === DECISION_KIND) throw new HttpError(400, "invalid_field", "confirmed needs decided_by ai");
   // Where it was created (D35, migration 0011); a conversion keeps where the idea came from.
   const session = normSession(input.session);
@@ -1621,6 +1643,8 @@ export async function updateItem(db, project, item, input, actor, { client } = {
     // Likewise for dependencies: a removed link is otherwise gone from the items (see linkedScope).
     if ("waiting_on" in changes) data = { ...data, waiting_on_was: item.waiting_on ?? null };
     if ("mitigates" in changes) data = { ...data, mitigates_was: item.mitigates ?? null };
+    // Said again whose word a decision is (A92): the event keeps it although the item does not change by it (see annotateSaidBy).
+    if (item.kind === DECISION_KIND && input.decided_by && !("decided_by" in changes) && item.decided_by) data = { ...data, decided_by: item.decided_by };
     // The session is a note on the event ("session"), not a field change – null when the link was removed.
     data = Object.fromEntries(Object.entries(data).filter(([c]) => !SESSION_COLS.includes(c)));
     if (session || "last_session" in changes) data.session = session ?? null;
@@ -1680,10 +1704,11 @@ function resolutionChanges(item, input, changes) {
   if (!closed && had.resolution === "accepted" && item.due && !("due" in changes)) out.due = null;
   return out;
 }
-// The decision log (A92). Outcome, rationale and who decided belong to a decision with the status "done". One by the AI needs both
-// texts and stays provisional until confirmed: `confirmed: true` (or confirmed_by "user"; false takes it back), or the human changing it. The AI changing
-// a confirmed one makes it provisional again. Closed by the human without a word: decided by them. Reopened (an objection), it counts as
-// undecided – the old outcome stays readable until the next one replaces it. Returns the changes to make.
+// The decision log (A92). Outcome, rationale and who decided belong to a decision with the status "done". Closed without a word it was decided
+// by whoever closed it. One by the AI is provisional until confirmed: `confirmed: true` (or confirmed_by "user"; false takes it back), or the
+// human changing it; what the AI records of its own needs both texts. The AI changing a confirmed one makes it provisional again; what the
+// human decided it rewrites only by saying whose word that is now. Reopened (an objection), a decision counts as undecided – the old outcome
+// stays readable until the next one replaces it. Returns the changes to make.
 const DECISION_COLS = ["result", "rationale", "decided_by", "confirmed_by"];
 function decisionChanges(item, input, changes, actor) {
   const given = (c) => input[c] !== undefined && input[c] !== null && input[c] !== "";
@@ -1705,13 +1730,20 @@ function decisionChanges(item, input, changes, actor) {
   };
   if (closed) {
     next.decided_by = given("decided_by") ? normDecider(input.decided_by) : was || input.undo ? had.decided_by : null;
-    // the human closed it, or records the outcome of an old one
-    if (!next.decided_by && !input.undo && actor === "user" && (!was || named.length)) next.decided_by = "user";
     if (!input.undo) {
-      if (next.decided_by === "ai" && !(next.result && next.rationale)) {
+      const byAi = actor !== "user", theirs = was && had.decided_by === "user";
+      // (a missing rationale the AI may add to the human's decision, that changes nothing about it)
+      if (byAi && theirs && !given("decided_by") && (next.result !== had.result || (had.rationale && next.rationale !== had.rationale))) {
+        throw new HttpError(400, "missing_field", "decided_by – the user made this decision: user (only if they said so) or ai (yours, provisional)");
+      }
+      if (next.result && !next.decided_by && byAi) throw new HttpError(400, "missing_field", "decided_by (user or ai)");
+      // closed without a word, or the human records the outcome of an old one
+      if (!next.decided_by && (!was || (!byAi && named.length))) next.decided_by = byAi ? "ai" : "user";
+      const wrote = given("result") || given("rationale") || (was && (next.result !== had.result || next.rationale !== had.rationale));
+      const borrowed = theirs && next.result !== had.result && !given("rationale"); // the human's reason does not carry the AI's outcome
+      if (next.decided_by === "ai" && (given("decided_by") || (byAi && wrote)) && (!(next.result && next.rationale) || borrowed)) {
         throw new HttpError(400, "missing_field", "result and rationale (what the AI decided and why, with the options turned down)");
       }
-      if (next.result && !next.decided_by) throw new HttpError(400, "missing_field", "decided_by (user or ai)");
     }
     if (next.decided_by === "ai") {
       const same = was && ["result", "rationale", "decided_by"].every((c) => next[c] === had[c]);
@@ -1724,7 +1756,7 @@ function decisionChanges(item, input, changes, actor) {
     const what = `${named.join(", ")}: only for a decision that is made`;
     if (!given("decided_by")) throw new HttpError(400, "missing_field", `decided_by (user or ai) – ${what}`);
     throw new HttpError(400, "invalid_field", `${what} (status done)`);
-  }
+  } else if (input.confirmed === true) throw new HttpError(400, "invalid_field", "confirmed: only for a decision that is made (status done) – close it with result, rationale and decided_by");
   return Object.fromEntries(DECISION_COLS.filter((c) => next[c] !== had[c]).map((c) => [c, next[c]]));
 }
 function normDecider(v) {
@@ -1907,7 +1939,8 @@ export async function convertItem(db, project, item, input, actor, { client } = 
   // A warning turned into an action or decision has occurred (A91; the column exists since migration 0016).
   // The reason and the date to look again belonged to accepting it.
   const occurred = item.kind === WARNING_KIND && item.resolution !== undefined;
-  const ended = occurred ? { resolution: "occurred", ...(item.result ? { result: null } : {}), ...(item.resolution === "accepted" && item.due ? { due: null } : {}) } : {};
+  const ended = occurred ? { resolution: "occurred", ...(item.result ? { result: null } : {}), ...(item.resolution === "accepted" && item.due ? { due: null } : {}) }
+    : decisionChanges(item, {}, { status: "done" }, actor); // an open decision is closed by this, without a word (A92)
   await db.batch([
     db
       .prepare(
@@ -2307,17 +2340,17 @@ export function sinceVersion(since) {
   return /^\d+$/.test(s) ? Number(s) : null;
 }
 
-// Keys ("slug:REF") of the given items created, put into review or closed (done, converted) by events after `version`. A decision of the
-// AI (A92) counts as closed again when it was confirmed or lost its confirmation – which of the two, its state tells.
+// Keys ("slug:REF") of the given items created, put into review or closed (done, converted) by events after `version`. A decision (A92)
+// counts as closed again when it was confirmed, lost its confirmation or changed hands – what it is now, its state tells.
 async function changedSince(db, version, items) {
   const changed = { created: new Set(), closed: new Set(), review: new Set() };
   const slugs = [...new Set(items.map((i) => i.project_slug))];
   if (!slugs.length) return changed;
   const { results } = await db
     .prepare(
-      `SELECT project_slug, item_ref, action, data LIKE '%"status":"review"%' AS review, data LIKE '%"confirmed_by":%' AS confirmed FROM events
+      `SELECT project_slug, item_ref, action, data LIKE '%"status":"review"%' AS review, data LIKE '%"confirmed_by":%' OR data LIKE '%"decided_by":%' AS decided FROM events
        WHERE id > ? AND item_ref IS NOT NULL AND action != 'deleted'
-         AND (action IN ('created', 'done', 'converted') OR data LIKE '%"status":"review"%' OR data LIKE '%"confirmed_by":%')
+         AND (action IN ('created', 'done', 'converted') OR data LIKE '%"status":"review"%' OR data LIKE '%"confirmed_by":%' OR data LIKE '%"decided_by":%')
          AND project_slug IN (SELECT value FROM json_each(?))`,
     )
     .bind(version, JSON.stringify(slugs))
@@ -2325,7 +2358,7 @@ async function changedSince(db, version, items) {
   for (const e of results) {
     const key = `${e.project_slug}:${e.item_ref}`;
     if (e.action === "created") changed.created.add(key);
-    else if (e.action === "done" || e.action === "converted" || e.confirmed) changed.closed.add(key);
+    else if (e.action === "done" || e.action === "converted" || e.decided) changed.closed.add(key);
     if (e.review) changed.review.add(key);
   }
   return changed;
@@ -2477,7 +2510,7 @@ export function buildDecisionsMarkdown(project, items, origin, lang = "de") {
     lines.push(`## ${it.ref} ${flat(it.title)}`, "");
     lines.push(it.result ? `- **${T.decisionResult}:** ${flat(it.result)}` : `- ${oldOutcome(it) || T.decisionUnknown}`);
     if (it.rationale) lines.push(`- **${T.decisionRationale}:** ${flat(it.rationale)}`);
-    lines.push(`- ${it.decided_by ? T.decisionBy(it.decided_by, it.confirmed_by) + " · " : ""}${String(it.closed_at || "").slice(0, 10)} · ${origin}/#${encodeURIComponent(project.slug)}/${it.ref}`, "");
+    lines.push(`- ${it.decided_by ? T.decisionBy(it.decided_by, it.confirmed_by, it.said_by === "ai") + " · " : ""}${String(it.closed_at || "").slice(0, 10)} · ${origin}/#${encodeURIComponent(project.slug)}/${it.ref}`, "");
   }
   return lines.join("\n");
 }
@@ -2662,12 +2695,11 @@ const clientNote = (client) => {
 
 // The session columns need migration 0011. AIs send a session with nearly every change, so without the migration it is
 // left out of the item (the event still records it) instead of failing the write. Once there, remembered per isolate.
-let sessionColumnsReady = false;
-async function sessionColumns(db) {
-  if (!sessionColumnsReady) {
-    sessionColumnsReady = !!(await db.prepare("SELECT 1 FROM pragma_table_info('items') WHERE name = 'last_session'").first());
-  }
-  return sessionColumnsReady;
+const sessionColumns = (db) => hasColumn(db, "last_session");
+const columnsReady = new Set();
+async function hasColumn(db, name) {
+  if (!columnsReady.has(name) && (await db.prepare("SELECT 1 FROM pragma_table_info('items') WHERE name = ?").bind(name).first())) columnsReady.add(name);
+  return columnsReady.has(name);
 }
 
 function normEffort(v) {

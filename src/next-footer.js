@@ -112,7 +112,8 @@ async function changesSince(db, since, items, { session, client }) {
   const { results } = await db
     .prepare(
       `SELECT id, project_slug || ':' || item_ref AS key, action, actor, json_extract(data, '$.status') AS status,
-         json_type(data, '$.confirmed_by') AS confirmed, json_extract(data, '$.session') AS session, json_extract(data, '$.client') AS client
+         COALESCE(json_type(data, '$.confirmed_by'), json_type(data, '$.decided_by')) AS decided,
+         json_extract(data, '$.session') AS session, json_extract(data, '$.client') AS client
        FROM events WHERE ${version === null ? "at >= ?" : "id > ?"} AND item_ref IS NOT NULL
          AND project_slug IN (SELECT value FROM json_each(?)) ORDER BY id`,
     )
@@ -129,7 +130,7 @@ async function changesSince(db, since, items, { session, client }) {
     const s = seen.get(e.key);
     s.did.add(e.action === "converted" ? "done" : e.action);
     if (e.status) s.did.add(e.status); // created as done or in review, handed over
-    if (e.confirmed) s.did.add("done"); // a decision of the AI (A92) was confirmed, or lost its confirmation (null in the data) and waits again
+    if (e.decided) s.did.add("done"); // a decision (A92) was confirmed, lost its confirmation (null in the data) or changed hands – see its state
     if (e.actor === "ai") {
       if (isOwn(e)) s.own = e.id;
       else s.others = true;
@@ -143,8 +144,8 @@ async function changesSince(db, since, items, { session, client }) {
       if (s.others) others++;
       continue;
     }
-    // an idea accepted here is named by what it became
-    if (it.converted_to && seen.get(`${it.project_slug}:${it.converted_to}`)?.own) continue;
+    // an idea accepted here is named by what it became (a decision the AI closed that way still waits for a yes)
+    if (it.converted_to && !isProvisional(it) && seen.get(`${it.project_slug}:${it.converted_to}`)?.own) continue;
     const group = isProvisional(it) && s.did.has("done") ? "review" // a decision of the AI (A92) waits for a yes
       : ["review", "done", "dropped"].includes(it.status) && s.did.has(it.status) ? it.status
       : isOpenItem(it) && it.status !== "review" && s.did.has("created") ? "created" : "changed";

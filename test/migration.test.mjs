@@ -189,6 +189,24 @@ describe("migrations on a database in use (A89)", () => {
     exec("DELETE FROM items WHERE id IN ('b1', 'b2', 'b3');");
   });
 
+  it("the way back in docs/dev/decisions.md lists what is provisional and copies outcome and rationale into the description, once", () => {
+    const [list, copy] = /```sql\n([\s\S]*?)```/.exec(readFileSync(join(root, "docs/dev/decisions.md"), "utf8"))[1].split(";").map((x) => x.trim());
+    const add = (n, body, { by = null, yes = null, why = null, result = "Zwei", status = "done" }) => `INSERT INTO items (id, project_slug, kind, seq, title, body, status,
+      result, rationale, decided_by, confirmed_by, created_by, updated_by, created_at, updated_at) VALUES ('d${n}', '${COPIED}', 'D', ${300 + n}, 'x', ${lit(body)}, '${status}',
+      ${lit(result)}, ${lit(why)}, ${lit(by)}, ${lit(yes)}, 'ai', 'ai', '', '');`;
+    exec(add(1, "a) Eins\nb) Zwei\n", { by: "user", why: "Weil" }) + add(2, null, { by: "ai" }) + add(3, "", { by: "ai", yes: "user", why: "Weil" })
+      + add(4, "Text", { status: "open" }) + add(5, "Text", { by: "ai", result: null }));
+    assert.deepEqual(query(list).map((r) => r.ref), ["D302", "D305"]);
+    const bodies = () => query("SELECT body FROM items WHERE id IN ('d1', 'd2', 'd3', 'd4', 'd5') ORDER BY id").map((r) => r.body);
+    const want = ["a) Eins\nb) Zwei\n\nEntschieden: Zwei\nBegründung: Weil", "Entschieden: Zwei\nEntschieden von der KI, nicht bestätigt",
+      "Entschieden: Zwei\nBegründung: Weil\nEntschieden von der KI", "Text", "Text"];
+    exec(copy + ";");
+    assert.deepEqual(bodies(), want);
+    exec(copy + ";");
+    assert.deepEqual(bodies(), want, "the second time changes nothing");
+    exec("DELETE FROM items WHERE id IN ('d1', 'd2', 'd3', 'd4', 'd5');");
+  });
+
   it("the nightly reset works on it: demo projects with their review pile, the copied project from its older snapshot", async () => {
     const snap = query("SELECT * FROM demo_snap_items ORDER BY rowid");
     const w = await serve();

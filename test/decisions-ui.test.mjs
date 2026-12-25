@@ -24,7 +24,9 @@ describe("web app: decision log (A92)", { skip }, () => {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(`${BASE}/?t=${Math.random()}#${path}`);
-    return { page, errors, close: () => ctx.close() };
+    // stale: the page no longer hears of changes (its poll fails), as in the seconds before the next one
+    const stale = () => page.route(/\/version(\?|$)/, (r) => r.abort().catch(() => {}));
+    return { page, errors, stale, close: async () => { await page.unrouteAll({ behavior: "ignoreErrors" }); await ctx.close(); } };
   }
   const add = async (p, body, token = AI) => (await api(`/projects/${p}/items`, { method: "POST", body, token })).body.item;
   const until = async (check, what) => {
@@ -145,12 +147,120 @@ describe("web app: decision log (A92)", { skip }, () => {
     await close();
   });
 
+  const change = (p, ref, body, token = AI) => api(`/projects/${p}/items/${ref}`, { method: "PATCH", body, token });
+  const REFUSED = /^Nicht bestätigt: \S+ hat sich inzwischen geändert – bitte neu ansehen$/;
+
+  it("Passt on the board: a decision the AI has changed since is not confirmed but shown anew", async () => {
+    const p = await freshProject("decstale");
+    const d = await add(p, { kind: "D", title: "Adressen", ...MADE });
+    const old = await add(p, { kind: "D", title: "Von früher", body: "Entschieden: Petrol" });
+    await change(p, old.ref, { status: "done" });
+    const { page, errors, stale, close } = await open(p);
+    const card = (title) => page.locator("#board .item", { hasText: title });
+    await card("Adressen").waitFor();
+    await stale();
+    await change(p, d.ref, { result: "Mit Kürzel", rationale: "Englisch kommt doch" });
+    await card("Adressen").locator(".check").click();
+    await until(async () => /Mit Kürzel/.test(await card("Adressen").textContent()), "the new outcome");
+    assert.match(await page.locator("#toast span").textContent(), REFUSED);
+    assert.equal((await item(p, d.ref)).confirmed_by, null);
+    await card("Adressen").locator(".check").click(); // seen now
+    await until(async () => (await item(p, d.ref)).confirmed_by === "user", "confirmed");
+    // closed without a word, the description is what was seen
+    await change(p, old.ref, { body: "Entschieden: Terrakotta" });
+    await card("Von früher").locator(".check").click();
+    await until(async () => /Terrakotta/.test(await card("Von früher").textContent()), "the new description");
+    assert.match(await page.locator("#toast span").textContent(), REFUSED);
+    assert.equal((await item(p, old.ref)).confirmed_by, null);
+    assert.deepEqual(errors, []);
+    await close();
+  });
+
+  it("Passt in the dialog: changed since, it opens again as it is now; what was typed is not lost", async () => {
+    const p = await freshProject("decstaledlg");
+    const d = await add(p, { kind: "D", title: "Adressen", ...MADE });
+    const { page, errors, stale, close } = await open(`${p}/${d.ref}`);
+    const dlg = page.locator("dialog[open]"), ok = dlg.locator(".rv-box").getByRole("button", { name: "Passt" });
+    await ok.waitFor();
+    await stale();
+    await change(p, d.ref, { result: "Mit Kürzel", rationale: "Englisch kommt doch", title: "Adressen der Seiten" });
+    await ok.click();
+    await until(async () => /Mit Kürzel.*Englisch kommt doch/.test(await dlg.locator(".rv-how").textContent()), "the new outcome in the dialog");
+    assert.match(await page.locator("#toast span").textContent(), REFUSED);
+    assert.equal(await dlg.locator("input").first().inputValue(), "Adressen der Seiten", "all of it is fresh");
+    assert.deepEqual([(await item(p, d.ref)).confirmed_by, (await item(p, d.ref)).title], [null, "Adressen der Seiten"]);
+    // typed something: the dialog stays as it is
+    await dlg.locator("input").first().fill("Mein Titel");
+    await change(p, d.ref, { result: "Doch ohne" });
+    await ok.click();
+    await until(async () => REFUSED.test(await page.locator("#toast span").textContent()), "refused");
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(await dlg.locator("input").first().inputValue(), "Mein Titel");
+    assert.deepEqual([(await item(p, d.ref)).confirmed_by, (await item(p, d.ref)).title], [null, "Adressen der Seiten"]);
+    assert.deepEqual(errors, []);
+    await close();
+  });
+
+  it("closed by the AI without an outcome: the card says so, or what the description tells; the pill of a converted one", async () => {
+    const p = await freshProject("decbareui");
+    const [a, b, c] = [await add(p, { kind: "D", title: "Eins" }), await add(p, { kind: "D", title: "Zwei", body: "a) x\n\nEntschieden: Petrol\n\nNebenbei" }), await add(p, { kind: "D", title: "Drei" })];
+    for (const { ref } of [a, b]) await change(p, ref, { status: "done" });
+    const to = (await api(`/projects/${p}/items/${c.ref}/convert`, { method: "POST", body: { kind: "A" }, token: AI })).body.to;
+    const { page, errors, close } = await open(p + "/review");
+    const cards = page.locator("#next .rv-card");
+    await cards.first().waitFor();
+    assert.deepEqual(await cards.locator(".rv-how").allTextContents(),
+      ["Von der KI geschlossen: Kein Ergebnis festgehalten", "Von der KI geschlossen: Entschieden: Petrol", "Von der KI geschlossen: Kein Ergebnis festgehalten"]);
+    assert.match(await cards.nth(2).locator(".nx-top").textContent(), new RegExp(`→ ${to.ref}`));
+    await cards.first().getByRole("button", { name: "Passt" }).click();
+    await until(async () => (await item(p, a.ref)).confirmed_by === "user", "a yes needs no outcome");
+    assert.deepEqual(errors, []);
+    await close();
+    // the compact board has it in the tooltip
+    const board = await open(p, { dense: "1" });
+    const signs = board.page.locator('#board section[data-kind="D"] .pill.rv');
+    await signs.first().waitFor();
+    assert.deepEqual(await signs.evaluateAll((l) => l.map((x) => x.title)), ["Von der KI geschlossen: Entschieden: Petrol", "Von der KI geschlossen: Kein Ergebnis festgehalten"]);
+    await board.page.evaluate(() => openDecisions());
+    const rows = board.page.locator("dialog[open] .dec-list li");
+    await rows.first().waitFor();
+    const row = async (title) => (await rows.allTextContents()).find((t) => t.includes(title));
+    assert.match(await row("Drei"), /DreiKein Ergebnis festgehaltenEntschieden von der KI · .*vorläufig$/);
+    assert.match(await row("Eins"), /EinsEntschieden von der KI, von dir bestätigt · /);
+    assert.deepEqual(board.errors, []);
+    await board.close();
+  });
+
+  it("the human's word written down by the AI says so in the list and the dialog, until the human changes it", async () => {
+    const p = await freshProject("decsaidui");
+    const d = await add(p, { kind: "D", title: "Farbe", result: "Petrol", decided_by: "user" });
+    const own = await add(p, { kind: "D", title: "Schrift" });
+    await change(p, own.ref, { status: "done", result: "Inter" }, USER);
+    const { page, errors, close } = await open(`${p}/${d.ref}`);
+    const dlg = page.locator("dialog[open]");
+    await dlg.locator(".w-box").waitFor();
+    assert.match(await dlg.locator(".w-box").textContent(), /Entschieden von dir \(laut KI\)/);
+    await page.evaluate(() => { closeDialog(); openDecisions(); });
+    const by = page.locator("dialog[open] .dec-by");
+    await until(async () => (await by.count()) === 2, "the list");
+    assert.deepEqual((await by.allTextContents()).map((t) => t.split(" · ")[0]), ["Entschieden von dir", "Entschieden von dir (laut KI)"]);
+    await page.locator("dialog[open] .dec-list li").nth(1).locator(".ref").click();
+    await dlg.getByRole("button", { name: "Ändern …" }).click();
+    await dlg.locator(".w-box textarea").nth(1).fill("Passt zum Logo");
+    await dlg.locator(".w-box .primary").click();
+    await until(async () => (await item(p, d.ref)).rationale === "Passt zum Logo", "saved");
+    await page.evaluate(() => openDecisions());
+    await until(async () => (await by.allTextContents()).map((t) => t.split(" · ")[0]).join() === "Entschieden von dir,Entschieden von dir", "both are the human's now");
+    assert.deepEqual(errors, []);
+    await close();
+  });
+
   it("the list of decisions: newest first, with who decided, and a link to each", async () => {
     const p = await freshProject("declist");
     const d = await add(p, { kind: "D", title: "Alt" });
     await api(`/projects/${p}/items/${d.ref}`, { method: "PATCH", body: { status: "done" } });
     const before = await add(p, { kind: "D", title: "Von früher", body: "Vor- und Nachteile\n\nEntschieden (3.11.): " + "Petrol, ".repeat(60) });
-    await api(`/projects/${p}/items/${before.ref}`, { method: "PATCH", token: AI, body: { status: "done" } });
+    await api(`/projects/${p}/items/${before.ref}`, { method: "PATCH", body: { status: "done", undo: true } }); // nobody is noted, as before the log
     const a = await add(p, { kind: "D", title: "Neu", ...MADE });
     const { page, errors, close } = await open(p, { viewport: { width: 390, height: 844 } });
     await page.locator("#board .item").first().waitFor();

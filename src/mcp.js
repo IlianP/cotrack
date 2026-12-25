@@ -50,6 +50,7 @@ import {
   isProvisional,
   warningState,
   annotateMeasures,
+  annotateSaidBy,
 } from "./worker.js";
 import { oauthAuth, wwwAuthenticate, saveClientInfo, clientOrigin } from "./oauth.js";
 
@@ -262,8 +263,8 @@ function toolList(lang) {
     type: "string",
     enum: ["user", "ai"],
     description: t(
-      "Nur D, mit result: wer entschieden hat; schließt die Entscheidung. user = der Nutzer (auch im Chat). ai = du selbst – nur Wesentliches, das schwer umkehrbar ist, oder kritische Annahmen, sparsam: Sie gilt vorläufig, blockiert nichts und liegt im Prüfstapel, bis er bestätigt (confirmed true) oder widerspricht. Nenne sie ihm in deiner Antwort",
-      "D only, with result: who decided; closes the decision. user = the user (also in the chat). ai = you yourself – only what matters and is hard to undo, or critical assumptions, sparingly: it is provisional, blocks nothing and stays in the review pile until they confirm (confirmed true) or object. Name it to them in your answer",
+      "Nur D, mit result: wer entschieden hat; schließt die Entscheidung. Fehlt es beim Schließen, gilt sie als deine; änderst du result oder rationale einer Entscheidung des Nutzers, ist es Pflicht. user = der Nutzer, nur wenn er es gesagt hat (auch im Chat). ai = du selbst – nur Wesentliches, das schwer umkehrbar ist, oder kritische Annahmen, sparsam: Sie gilt vorläufig, blockiert nichts und liegt im Prüfstapel, bis er bestätigt (confirmed true) oder widerspricht. Nenne sie ihm in deiner Antwort",
+      "D only, with result: who decided; closes the decision. Left out when closing, it counts as yours; required when you change the outcome or rationale of a decision of the user. user = the user, only if they said so (also in the chat). ai = you yourself – only what matters and is hard to undo, or critical assumptions, sparingly: it is provisional, blocks nothing and stays in the review pile until they confirm (confirmed true) or object. Name it to them in your answer",
     ),
   };
   return [
@@ -716,12 +717,13 @@ const MSG = {
     decision: (it) => [
       ...(it.result ? [`${it.status === "done" ? "Ergebnis" : "Bisheriges Ergebnis (gilt nicht mehr)"}: ${it.result}`] : []),
       ...(it.rationale ? [`Begründung: ${it.rationale}`] : []),
-      ...(it.decided_by ? [`Entschieden von: ${it.decided_by === "user" ? "Du" : it.confirmed_by ? "KI, vom Nutzer bestätigt" : "KI – vorläufig, vom Nutzer noch nicht bestätigt"}`] : []),
+      ...(it.decided_by ? [`Entschieden von: ${it.decided_by === "user" ? "Du" : it.confirmed_by ? "KI, vom Nutzer bestätigt" : "KI – vorläufig, vom Nutzer noch nicht bestätigt"}${it.said_by === "ai" ? " (laut KI)" : ""}`] : []),
     ],
     decidedByAi: (ref) => `Hinweis: ${ref} gilt vorläufig und liegt im Prüfstapel. Nenn es dem Nutzer in deiner Antwort; sagt er ja: cotrack_update confirmed true; widerspricht er: status "open", owner "user", review_note = sein Einwand.`,
     selfConfirmed: "Hinweis: Bestätigt. Das gilt nur, wenn der Nutzer zugestimmt hat – sonst mit confirmed false zurücknehmen.",
     userDecided: "Hinweis: Das hatte der Nutzer entschieden. Ändere es nur auf seine Ansage – hat er das nicht gesagt, stell es wieder her und frag ihn.",
-    noOutcome: "Hinweis: Entscheidung ohne Ergebnis geschlossen. Bitte nachtragen: result, rationale und decided_by (user oder ai).",
+    saidByUser: "Hinweis: Als Entscheidung des Nutzers festgehalten, mit dem Zusatz „laut KI“. Das gilt nur, wenn er es im Gespräch gesagt hat – sonst zurück auf decided_by \"ai\" (mit result und rationale).",
+    noOutcome: (mine) => `Hinweis: Entscheidung ohne Ergebnis geschlossen.${mine ? " Sie gilt deshalb als deine: vorläufig, im Prüfstapel." : ""} Bitte nachtragen: result, rationale und decided_by ("user", wenn der Nutzer entschieden hat, sonst "ai").`,
     askSettled: (refs) => `Hinweis: Damit ist die Maßnahme gegen ${refs} erledigt. Frag den Nutzer: „${refs} damit entschärft?“ Ja → cotrack_update resolution "mitigated"; nein → weitere Maßnahme verknüpfen (mitigates).`,
     noResolution:
       "Hinweis: Warnung ohne Ausgang geschlossen. Wenn du ihn kennst, nachtragen: resolution \"mitigated\", \"occurred\" oder – nur auf Wunsch des Nutzers – \"accepted\" mit result.",
@@ -803,12 +805,13 @@ const MSG = {
     decision: (it) => [
       ...(it.result ? [`${it.status === "done" ? "Outcome" : "Earlier outcome (no longer applies)"}: ${it.result}`] : []),
       ...(it.rationale ? [`Rationale: ${it.rationale}`] : []),
-      ...(it.decided_by ? [`Decided by: ${it.decided_by === "user" ? "You" : it.confirmed_by ? "AI, confirmed by the user" : "AI – provisional, not confirmed by the user yet"}`] : []),
+      ...(it.decided_by ? [`Decided by: ${it.decided_by === "user" ? "You" : it.confirmed_by ? "AI, confirmed by the user" : "AI – provisional, not confirmed by the user yet"}${it.said_by === "ai" ? " (according to the AI)" : ""}`] : []),
     ],
     decidedByAi: (ref) => `Note: ${ref} is provisional and in the review pile. Name it to the user in your answer; if they agree: cotrack_update confirmed true; if they object: status "open", owner "user", review_note = their objection.`,
     selfConfirmed: "Note: confirmed. That only counts when the user agreed – otherwise take it back with confirmed false.",
     userDecided: "Note: the user had decided this. Change it only when they say so – if they did not, put it back and ask them.",
-    noOutcome: "Note: decision closed without an outcome. Please add it: result, rationale and decided_by (user or ai).",
+    saidByUser: "Note: recorded as the user's decision, marked \"according to the AI\". That only counts when they said so in the conversation – otherwise back to decided_by \"ai\" (with result and rationale).",
+    noOutcome: (mine) => `Note: decision closed without an outcome.${mine ? " It therefore counts as yours: provisional, in the review pile." : ""} Please add it: result, rationale and decided_by ("user" if the user decided, otherwise "ai").`,
     askSettled: (refs) => `Note: that completes the measure against ${refs}. Ask the user: "Does that settle ${refs}?" Yes → cotrack_update resolution "mitigated"; no → link a further measure (mitigates).`,
     noResolution:
       "Note: warning closed without an outcome. If you know it, add it: resolution \"mitigated\", \"occurred\" or – only when the user wants it – \"accepted\" with result.",
@@ -929,16 +932,17 @@ async function settledHint(db, project, before, it, M) {
 }
 const resolutionHint = (before, it, M) =>
   it.kind === "W" && it.status === "done" && before.status !== "done" && it.resolution === null ? "\n" + M.noResolution : "";
-// A92: a decision the AI just made is to be named to the user; one closed without an outcome is worth completing; and what the user
-// decided changes only on their word (adding a rationale to it is fine).
+// A92: a decision the AI just made is to be named to the user; one closed without an outcome is worth completing; what the user
+// decided changes only on their word (adding a rationale to it is fine), and so does writing down that they decided.
 const decisionHint = (before, it, M) => {
   if (it.kind !== "D" || it.decided_by === undefined) return "";
-  const hints = [];
-  if (before?.status === "done" && before.decided_by === "user"
-    && (it.status !== "done" || it.decided_by !== "user" || (before.result && it.result !== before.result))) hints.push(M.userDecided);
-  if (isProvisional(it) && !(before && isProvisional(before))) hints.push(M.decidedByAi(it.ref));
+  const hints = [], done = it.status === "done", was = before?.status === "done", theirs = was && before.decided_by === "user";
+  if (theirs && (!done || it.decided_by !== "user" || ["result", "rationale"].some((c) => before[c] && it[c] !== before[c]))) hints.push(M.userDecided);
+  else if (done && it.decided_by === "user" && (!theirs || it.result !== before.result)) hints.push(M.saidByUser);
+  const waits = isProvisional(it), bare = done && !was && !it.result;
+  if (waits && !bare && !(was && isProvisional(before) && (before.result || !it.result))) hints.push(M.decidedByAi(it.ref));
   else if (it.confirmed_by && !before?.confirmed_by) hints.push(M.selfConfirmed);
-  else if (it.status === "done" && before?.status !== "done" && !it.result) hints.push(M.noOutcome);
+  if (bare) hints.push(M.noOutcome(waits));
   return hints.map((h) => "\n" + h).join("");
 };
 const wantsLabels = (args) => typeof args.labels === "string" ? args.labels.trim() !== "" : Array.isArray(args.labels) && args.labels.length > 0;
@@ -1012,7 +1016,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
     }
     case "cotrack_get": {
       const { project, ref } = await projectAndRef(db, args, M);
-      const [it] = await annotateMeasures(db, [await getItemByRef(db, project.slug, ref)]);
+      const [it] = await annotateSaidBy(db, await annotateMeasures(db, [await getItemByRef(db, project.slug, ref)]));
       // References relative to the item's home project; others with their code ("IMM:A2").
       const codes = await projectCodes(db);
       const lbl = (k) => keyLabel(k, it.project_slug, codes);
@@ -1073,7 +1077,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       const { project, ref } = await projectAndRef(db, args, M);
       const item = await getItemByRef(db, project.slug, ref);
       const r = await convertItem(db, project, item, optional(args, ["kind", "owner", "session"]), actor, { client: await client() });
-      return `${r.from.ref} → ${r.to.ref}: ${r.to.title}${sessionHint(item, args, M)}`;
+      return `${r.from.ref} → ${r.to.ref}: ${r.to.title}${sessionHint(item, args, M)}${decisionHint(item, r.from, M)}`;
     }
     case "cotrack_footer": {
       const keys = String(args.project || "").split(",").map((k) => k.trim()).filter(Boolean);
