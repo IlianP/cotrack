@@ -1462,7 +1462,7 @@ export async function updateItem(db, project, item, input, actor, { client } = {
       const had = item.review_note ?? null; // undefined before migration 0015
       const note = "review_note" in input ? reviewNote(input.review_note) : keepsNote(item.status, changes.status) ? had : null;
       if (note !== had) changes.review_note = note;
-      if (changes.status === "review") assertReview(item.kind, note, actor);
+      if ((changes.status ?? item.status) === "review") assertReview(item.kind, note, actor);
     }
     if ("body" in changes && !ticks) assertCheckLimit(item.kind, changes.body);
     const cols = Object.keys(changes);

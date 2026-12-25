@@ -5723,10 +5723,12 @@ function openEdit(it) {
   };
   // Review (A89): up for review, a box at the top says how to check and offers "Passt" / "Nacharbeit …" (both save the dialog as
   // it is). Otherwise the note is a field below the status – only when there is one, or once "zur Abnahme" is picked.
-  let missing = "";
-  const submit = () => f.title.form.requestSubmit();
+  // act(fields) saves the dialog with these on top. They are valid for this one attempt only: if the browser stops it (empty title)
+  // or saving fails, nothing of it is left for the next click. The form fields themselves stay as the user set them.
+  let action = null;
+  const act = (fields) => { action = fields; f.title.form.requestSubmit(); action = null; }; // save() takes it synchronously
   const rvBox = isReview(it) ? h("div", { class: "rv-box" }, reviewLine(it), reviewActions(it, {
-    ok: () => { f.status.value = "done"; submit(); }, back: (text) => { missing = text; submit(); } })) : null;
+    ok: () => act({ status: "done" }), back: (text) => act({ status: "open", owner: "ai", review_note: text }) })) : null;
   const note = rvBox ? null : h("textarea", { class: "note-input", rows: 2, maxlength: REVIEW_NOTE_MAX }, it.review_note || "");
   const noteName = h("span", null);
   const noteField = note ? h("label", null, noteName, note) : null;
@@ -5844,14 +5846,19 @@ function openEdit(it) {
   const checkCell = isTask ? optCell("checks", checkBox, addInput, checks.length > 0, "+ " + tr("checks")) : null;
   const save = async (e) => {
     e.preventDefault();
-    const body = {};
+    const chosen = action, body = {};
     for (const [key, el] of Object.entries(f)) body[key] = el.value;
     if (!ai.commit() || !lb.commit()) return;
     if (sourceLines(f.source.value).length > MAX_SOURCES) { toast(tr("sourcesMax", MAX_SOURCES)); f.source.focus(); return; }
     // Untouched, the note is not sent: the server then decides whether it still fits the new status.
     if (note && note.value.trim() !== (it.review_note || "")) body.review_note = note.value;
-    const typed = missing || rvBox?.querySelector("textarea").value.trim(); // typed but saved with "Speichern": the same
-    if (typed && body.status === "review") Object.assign(body, { status: "open", owner: "ai", review_note: typed });
+    // What is missing, typed but saved with "Speichern": handed back all the same – or kept with the status picked by hand.
+    const typed = rvBox?.querySelector("textarea").value.trim();
+    if (typed && !chosen) {
+      if (body.status === "review") Object.assign(body, { status: "open", owner: "ai", review_note: typed });
+      else if (AT_WORK.includes(body.status)) body.review_note = typed;
+    }
+    if (chosen) Object.assign(body, chosen);
     if (ai.changed()) body.also_in = ai.value.value;
     if (lb.changed()) body.labels = lb.value.value;
     if (isTask) {
