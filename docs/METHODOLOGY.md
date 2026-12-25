@@ -7,14 +7,14 @@
 > the same as the web app's; without a choice German). It also sets the language of the server's instructions, tool descriptions and answers. The letters A/D/I/W and the references are language-independent.
 > The history sections below still show the earlier labels ("Du:", "KI:").
 
-## Current: Methodology v2.20 (as of 16 December 2026)
+## Current: Methodology v3.1 (as of 25 December 2026)
 
 | Letter | Meaning | Footer |
 |---|---|---|
 | **A** | Action – for you ("Du") or the AI; responsibility can change, the reference stays | under "👤" or "🤖" |
 | **D** | Decision – yours to make, the AI prepares options; the outcome is recorded | under "👤", before the actions |
 | **I** | Idea – if accepted it becomes A or D, if declined it is "dropped" | 💡 |
-| **W** | Warning/risk – stays until resolved or explicitly accepted; problems that have occurred become A/D | ⚠️ |
+| **W** | Warning/risk – stays until it has an answer: settled, explicitly accepted or occurred (then A/D) | ⚠️, listed only without a measure |
 
 - **Numbering:** per category, never reused.
 - **Dependencies:** only "A4 waits for D2" is stored. What is displayed is the sequence: **"D2 ▶A4"** (D2 first, then A4),
@@ -35,7 +35,7 @@
   - Ticking the last box does not close the action, and an action may be closed with open boxes. A tick does not count as
     "done" in the short line. On `/convert` (I → A) the checklist moves along.
 - **Footer:** full only on "Status?", at the end of larger pieces of work, or roughly every four answers;
-  when items change just the short line "neu: … · erledigt: …"; otherwise nothing at all. Each item appears in it once, in
+  when items change just the short line "neu: … · zur Abnahme: … · erledigt: …" (only what there was); otherwise nothing at all. Each item appears in it once, in
   its latest state: added and already finished → only under "erledigt" (since 1 Dec 2026).
 - **Group markers (v2.6):** The footer shows `👤` for your items and `🤖` for the AI's (instead of "Du:" and "🤖KI:") –
   language-independent and shorter. Since 20 Nov 2026 without a colon, like 💡 and ⚠️ (the middle dot separates the groups);
@@ -132,6 +132,39 @@
     ("Claude Code ↗", "claude.ai ↗", "ChatGPT ↗"): "Created in Claude Code ↗ · last worked on in Claude Code ↗", with a single
     session "Worked on in Claude Code ↗" (D46) – no session, no line; the history shows a ↗ per row. The board does not show it.
   - Footer and prompt stay unchanged; the rule lives in the server's instructions and in the tool descriptions.
+- **Warnings get an answer (v3.1, decision D28, A91):** An open warning either has **no answer yet** or has a **measure**; it is
+  closed with an **outcome**.
+  - **Measure:** an action or idea names the warnings it helps against (`mitigates`, e.g. "W1, W6", in the same project). The
+    warning shows its measures by itself (`🛡 A7`), also "idea only". When the idea is accepted, the link moves along.
+  - **Measure done:** nothing closes by itself. The warning shows "settled?", and the AI asks you "Does that settle W1?" – if
+    not, a further measure is linked.
+  - **Outcome** (`resolution`, the status stays "done"): **mitigated** (settled) · **accepted** – only you, with a reason (`result`) and, if
+    you like, a date to look again (the "Due" field) · **occurred**, when it becomes an action or a decision. Once that date has
+    come, `cotrack_status` names the accepted warning again. Reopened, the outcome is gone.
+  - **Footer:** only warnings without an answer and those whose measure is done are listed (`W1 ✓A7 Auth`); the others are
+    counted: `⚠️ W4 Assignment (+1 with a measure)`.
+  - The prompt is unchanged; the rule lives in the server's instructions and the tool descriptions.
+- **Review pile (v3.0, decision D28, A89):** When you have to check or approve something, the AI adds **no new action for you**. It
+  sets **its own** to the status **"for review"** (`review`) and says in one sentence **where and how you check** (`review_note`).
+  What it can test itself (tests, build, container) it still tests itself.
+  - The item stays **open until you say it is fine** – in the web app or in the chat – and holds up what waits for it until then.
+  - **"Needs work"** opens it again, for the AI, with what is missing. Lists show that with `↩`; the AI does it first and then hands
+    the item back with a new note on how to check it.
+  - **Footer:** items for review are not listed one by one but counted at the end of your line: `👤 D9 … (+3) · ☑ 9 to review`.
+    The short line names them when they are handed over: "new: … · for review: A75 · done: …".
+  - **Web app:** on the board they come first in their column, with the note; `☑ 3` in the filter bar shows only them. Next has a
+    tab "To check" with "Looks good" and "Needs work …", and the item itself offers both at the top. Everything can be undone.
+  - Actions (A) only. A checking action of its own for you exists only when you explicitly want one; if the AI adds one anyway
+    ("Review and merge PR #12"), the server's answer points to the review pile.
+  - The prompt is unchanged; the rule lives in the server's instructions, the "Rules:" line and the tool descriptions.
+- **Adding and asking (v2.21, decisions D28 and D44, A94/A95):** The board is a **list of commitments**, not a work
+  log: the AI adds only what outlasts the conversation. **Ideas (I)** only when you ask or accept its suggestion; from 15
+  open ideas on, `cotrack_add` answers with a note to review them first. **Questions** stay in the chat, at most one per
+  answer; a **D** only when the question outlasts the conversation. The AI decides easily reversible things itself. It
+  **always asks** when unsure how to file something, on sensitive topics (health, money, conflict) and when something
+  contradicts what you settled – then you decide, not the newer information.
+  The rule lives in the server's instructions, the "Rules:" line and `kind` of `cotrack_add`; the prompt is unchanged.
+  Further server notes (similar open item, limit for your open items) follow separately.
 - **Rules come with the start (v2.19, step 1 of D43):** The working rules – add new items right away, close finished ones,
   set discarded ones to "dropped", convert ideas, tick sub-items, when and how the footer appears, handover, codes with several
   projects – are a "Rules:" line in the answer of `cotrack_status`. Reason: claude.ai chat and ChatGPT do not reliably pass on
@@ -143,8 +176,7 @@
   ("tests green, regression test added"). An A for you only if the test is possible **solely on your devices or accounts
   and** is more than a trifle (e.g. a tablet prototype, a larger feature), or you ask for it. Commitments ("I'll test it
   later") stay possible. The rule lives in the server's instructions and in the description of `owner` of `cotrack_add`;
-  prompt unchanged. It is the first step of A89 (review pile), A94/A95 (creation rules per category) and D44 (creation
-  threshold), which still wait for D28 – they refine it, they do not replace it.
+  prompt unchanged. Since v3.0 the review pile (above) covers the rest – what only you can check.
 - **Sources (v2.16, decision D36):** An item **normally has one** source – the place where the details are. Up to
   **three** are possible, one per line, but only when they hold different things (e.g. the concept and the PR that
   implements it). An outdated source is **replaced, not appended to**; session links never go into the source (v2.15).
@@ -174,6 +206,9 @@
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
+  v3.1 does not change the prompt (measures and outcomes of warnings live in the server's instructions).
+  v3.0 does not change the prompt (the review pile lives in the server's instructions and the "Rules:" line).
+  v2.21 does not change the prompt (the rules for adding and asking live in the server's instructions and the "Rules:" line).
   v2.20 does not change the prompt (the rule for labels lives in the server's instructions and in the "Rules:" line of `cotrack_status`).
   v2.19 shortens part 2 to the entry point (project, `cotrack_status`, fallback); the working rules come with the answer of `cotrack_status`.
   v2.18 does not change the prompt (the rule against test tasks lives in the server's instructions).
@@ -269,7 +304,7 @@ Additionally assumptions, dependencies, change requests, quality checks.
 
 ### Status model (for all options)
 
-`open` → `in progress` → `done` · side paths: `blocked` (with ⏸ pointing to another reference) and
+`open` → `in progress` → (`for review`, since v3.0) → `done` · side paths: `blocked` (with ⏸ pointing to another reference) and
 `dropped` (instead of deleting, so the history is kept). Ideas are **converted** when accepted
 (I3 → A7); the idea remains with the pointer "→ A7".
 

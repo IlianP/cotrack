@@ -207,4 +207,5 @@ Optional kann Cloudflare bei jedem Push automatisch veröffentlichen: Repository
 | Web-App sagt „unauthorized“ | Token falsch kopiert oder Schritt 7 (Token hinterlegen) fehlt. |
 | Fehler „no such table“ | `npm run db:migrate` wurde nicht ausgeführt. |
 | npm warnt `EBADENGINE`, oder wrangler startet nicht | Node.js ist zu alt – aktuelle LTS-Version installieren (22 oder neuer). |
+| `review_unavailable` oder `warnings_unavailable` (etwas wird „zur Abnahme“ gesetzt, eine Maßnahme verknüpft, eine Warnung akzeptiert) | Ebenso: Nach dem Update fehlt `npm run db:migrate`. Alles andere läuft weiter. |
 | „Chat-Fußzeile anpassen“ meldet „Noch nicht verfügbar … Migration“ | Nach dem Update fehlt `npm run db:migrate`. |

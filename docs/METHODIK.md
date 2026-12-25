@@ -7,14 +7,14 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v2.20 (Stand 16. Dezember 2026)
+## Gültig: Methodik v3.1 (Stand 25. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
 | **A** | Aufgabe – für dich (Du) oder die KI; Zuständigkeit kann wechseln, Kennung bleibt | unter „👤“ bzw. „🤖“ |
 | **D** | Entscheidung – triffst du, die KI bereitet Optionen vor; Ergebnis wird festgehalten | unter „👤“, vor den Aufgaben |
 | **I** | Idee – bei Zusage wird daraus A oder D, bei Absage „verworfen“ | 💡 |
-| **W** | Warnung/Risiko – bleibt bis erledigt oder ausdrücklich akzeptiert; eingetretene Probleme werden zu A/D | ⚠️ |
+| **W** | Warnung/Risiko – bleibt, bis sie eine Antwort hat: entschärft, ausdrücklich akzeptiert oder eingetreten (dann A/D) | ⚠️, einzeln nur ohne Maßnahme |
 
 - **Nummerierung:** je Kategorie, nie neu vergeben.
 - **Abhängigkeiten:** gespeichert wird nur „A4 wartet auf D2“. Angezeigt wird die Reihenfolge: **„D2 ▶A4“** (D2 zuerst, dann A4),
@@ -83,7 +83,7 @@
   - Das Feld „Auch angezeigt in“ pflegt die KI; im Bearbeiten-Dialog erscheint es nur, wenn es befüllt ist. Selbst eintragen
     geht über „+ Auch angezeigt in“: Name, Kürzel oder Repo tippen und aus den Vorschlägen wählen (bis zu 5 Projekte).
 - **Fußzeile:** voll nur bei „Stand?“, am Ende größerer Arbeiten oder etwa alle vier Antworten;
-  bei Änderungen nur die Kurzzeile „neu: … · erledigt: …“; sonst gar nichts. Jeder Punkt steht darin nur einmal, im
+  bei Änderungen nur die Kurzzeile „neu: … · zur Abnahme: … · erledigt: …“ (nur, was es gab); sonst gar nichts. Jeder Punkt steht darin nur einmal, im
   letzten Zustand: neu angelegt und schon erledigt → nur unter „erledigt“ (seit 01.12.2026).
 - **Gruppenzeichen (v2.6):** In der Fußzeile steht `👤` für deine Punkte und `🤖` für die der KI (statt „Du:“ und „🤖KI:“) –
   sprachunabhängig, kürzer. Seit 20.11.2026 ohne Doppelpunkt, wie 💡 und ⚠️ (der Mittelpunkt trennt die Gruppen); nur
@@ -132,6 +132,39 @@
     („Claude Code ↗“, „claude.ai ↗“, „ChatGPT ↗“): „Angelegt in Claude Code ↗ · zuletzt bearbeitet in Claude Code ↗“, bei nur
     einer Session „Bearbeitet in Claude Code ↗“ (D46) – ohne Session keine Zeile; der Verlauf zeigt je Zeile ein ↗. Das Board zeigt ihn nicht.
   - Fußzeile und Prompt bleiben unverändert; die Regel steht in der Server-Anweisung und in den Werkzeugbeschreibungen.
+- **Warnungen bekommen eine Antwort (v3.1, Entscheidung D28, A91):** Eine offene Warnung ist entweder **ungeklärt** oder hat eine
+  **Maßnahme**; geschlossen wird sie mit einem **Ausgang**.
+  - **Maßnahme:** Eine Aufgabe oder Idee nennt die Warnungen, gegen die sie hilft (`mitigates`, z. B. „W1, W6“, im selben Projekt).
+    Die Warnung zeigt ihre Maßnahmen von selbst (`🛡 A7`), auch „nur Idee“. Wird die Idee zugesagt, wandert die Verknüpfung mit.
+  - **Maßnahme erledigt:** Nichts schließt sich von allein. Die Warnung zeigt „entschärft?“, die KI fragt dich: „W1 damit
+    entschärft?“ – bei Nein kommt eine weitere Maßnahme dazu.
+  - **Ausgang** (`resolution`, Status bleibt „erledigt“): **entschärft** · **akzeptiert** – nur du, mit Begründung (`result`) und auf
+    Wunsch einem Termin zum erneuten Prüfen (Feld „Fällig“) · **eingetreten**, wenn daraus eine Aufgabe oder Entscheidung wird.
+    Ist der Prüftermin erreicht, nennt `cotrack_status` die akzeptierte Warnung wieder. Wieder geöffnet, ist der Ausgang weg.
+  - **Fußzeile:** Einzeln stehen nur ungeklärte Warnungen und solche mit erledigter Maßnahme (`W1 ✓A7 Auth`); die übrigen zählen
+    mit: `⚠️ W4 Zuordnung (+1 mit Maßnahme)`.
+  - Prompt unverändert; die Regel steht in der Server-Anweisung und den Werkzeugbeschreibungen.
+- **Prüfstapel (v3.0, Entscheidung D28, A89):** Muss etwas von dir geprüft oder freigegeben werden, legt die KI **keine neue
+  Aufgabe für dich** an, sondern setzt **ihre eigene** auf den Status **„zur Abnahme“** (`review`) und schreibt in einem Satz
+  dazu, **wo und wie du prüfst** (`review_note`). Was sie selbst testen kann (Tests, Build, Container), testet sie weiter selbst.
+  - Der Punkt bleibt **offen, bis du „Passt“ sagst** – in der Web-App oder im Chat – und hält so lange auf, was auf ihn wartet.
+  - **„Nacharbeit“** macht ihn wieder offen, für die KI, mit dem, was fehlt. Listen zeigen das mit `↩`; die KI erledigt es zuerst
+    und gibt ihn dann mit einem neuen Prüfhinweis zurück.
+  - **Fußzeile:** Punkte zur Abnahme stehen nicht einzeln da, sondern als Zähler am Ende deiner Zeile: `👤 D9 … (+3) · ☑ 9 prüfen`.
+    Die Kurzzeile nennt sie beim Übergeben: „neu: … · zur Abnahme: A75 · erledigt: …“.
+  - **Web-App:** Auf dem Board stehen sie oben in der Spalte, mit Prüfhinweis; `☑ 3` in der Filterleiste zeigt nur sie. Next hat
+    dafür den Reiter „Prüfen“ mit „Passt“ und „Nacharbeit …“, der Punkt selbst beides ganz oben. Alles lässt sich rückgängig machen.
+  - Nur Aufgaben (A). Eine eigene Prüf-Aufgabe für dich gibt es nur noch, wenn du sie ausdrücklich willst; legt die KI doch eine
+    an („PR #12 prüfen und mergen“), erinnert die Antwort des Servers an den Prüfstapel.
+  - Prompt unverändert; die Regel steht in der Server-Anweisung, der Zeile „Regeln:“ und den Werkzeugbeschreibungen.
+- **Anlegen und Fragen (v2.21, Entscheidungen D28 und D44, A94/A95):** Das Board ist eine **Zusagen-Liste**, kein
+  Arbeitsprotokoll: Die KI legt nur an, was das Gespräch überdauert. **Ideen (I)** nur auf deinen Wunsch oder nach einem
+  Vorschlag, den du annimmst; ab 15 offenen Ideen antwortet `cotrack_add` mit dem Hinweis, erst zu sichten. **Rückfragen**
+  bleiben im Chat, höchstens eine pro Antwort; eine **D** erst, wenn die Frage das Gespräch überdauert. Leicht Umkehrbares
+  entscheidet die KI selbst. **Immer fragen** muss sie: bei Unsicherheit beim Einsortieren, bei heiklen Themen (Gesundheit,
+  Geld, Streit) und wenn etwas deiner Festlegung widerspricht – dann entscheidest du, nicht die neuere Information.
+  Die Regel steht in der Server-Anweisung, der Zeile „Regeln:“ und bei `kind` von `cotrack_add`; Prompt unverändert.
+  Weitere Hinweise des Servers (ähnlicher offener Punkt, Limit für deine offenen Punkte) folgen getrennt.
 - **Regeln kommen mit dem Start (v2.19, Schritt 1 zu D43):** Die Arbeitsregeln – neue Punkte sofort anlegen, Erledigtes
   abschließen, Verworfenes auf „verworfen“, Ideen umwandeln, Teilpunkte abhaken, wann und wie die Fußzeile erscheint, Übergabe,
   Kürzel bei mehreren Projekten – stehen als Zeile „Regeln:“ in der Antwort von `cotrack_status`. Grund: claude.ai-Chat und
@@ -143,8 +176,7 @@
   Chat („Tests grün, Regressionstest ergänzt“). Eine A für dich nur, wenn der Test **allein auf deinen Geräten oder Konten**
   möglich ist **und** es um mehr als eine Kleinigkeit geht (z. B. Tablet-Prototyp, größere Funktion) oder du es wünschst.
   Zusagen („Ich teste das später“) bleiben möglich. Die Regel steht in der Anweisung des MCP-Servers und in der Beschreibung
-  von `owner` bei `cotrack_add`; Prompt unverändert. Sie ist der erste Schritt von A89 (Prüfstapel), A94/A95 (Anlege-Regeln je
-  Kategorie) und D44 (Anlege-Schwelle), die noch auf D28 warten – diese verfeinern sie, ersetzen sie nicht.
+  von `owner` bei `cotrack_add`; Prompt unverändert. Seit v3.0 gilt für den Rest – was nur du prüfen kannst – der Prüfstapel (oben).
 - **Quellen (v2.16, Entscheidung D36):** Ein Punkt hat **normalerweise eine** Quelle – die Stelle, an der die Details stehen.
   Bis zu **drei** sind möglich, eine pro Zeile, aber nur, wenn sie Verschiedenes enthalten (z. B. das Konzept und der PR, der
   es umsetzt). Eine überholte Quelle wird **ersetzt statt angehängt**; Session-Links gehören nie in die Quelle (v2.15).
@@ -176,6 +208,9 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
+  v3.1 ändert den Prompt nicht (Maßnahme und Ausgang von Warnungen stehen in der Server-Anweisung).
+  v3.0 ändert den Prompt nicht (der Prüfstapel steht in der Server-Anweisung und der Zeile „Regeln:“).
+  v2.21 ändert den Prompt nicht (Anlege- und Fragen-Regeln stehen in der Server-Anweisung und der Zeile „Regeln:“).
   v2.20 ändert den Prompt nicht (die Regel für Labels steht in der Server-Anweisung und in der Zeile „Regeln:“ von `cotrack_status`).
   v2.19 kürzt Teil 2 auf den Einstieg (Projekt, `cotrack_status`, Rückfall); die Arbeitsregeln kommen mit der Antwort von `cotrack_status`.
   v2.18 ändert den Prompt nicht (die Regel gegen Test-Aufgaben steht in der Server-Anweisung).
@@ -270,7 +305,7 @@ Zusätzlich Annahmen (Assumptions), Abhängigkeiten (Dependencies), Änderungsan
 
 ### Statusmodell (für alle Optionen)
 
-`offen` → `in Arbeit` → `erledigt` · Seitenwege: `blockiert` (mit ⏸ auf andere Kennung) und
+`offen` → `in Arbeit` → (`zur Abnahme`, seit v3.0) → `erledigt` · Seitenwege: `blockiert` (mit ⏸ auf andere Kennung) und
 `verworfen` (statt löschen, damit die Historie erhalten bleibt). Ideen werden bei Zusage **umgewandelt**
 (I3 → A7); die Idee bleibt mit Verweis „→ A7“ erhalten.
 

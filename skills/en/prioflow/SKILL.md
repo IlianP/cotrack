@@ -41,7 +41,8 @@ Reply in the language of the conversation and set `lang` for `cotrack_footer` to
 
 **Candidates** are what you propose to the user: 👤 decisions (D) and 👤 tasks (A), including those "in Arbeit"
 (in progress). Don't propose items waiting for an item that is still open (`⏸`); their predecessor moves up instead.
-🤖 tasks, ideas and warnings are handled separately (step 4).
+🤖 tasks, ideas and warnings are handled separately (step 4). Items marked `[for review]` count together as **one**
+candidate ("check 3 items", review pile in step 4), early when something waits for them.
 
 Weigh four criteria against each other:
 
@@ -62,7 +63,7 @@ Weigh four criteria against each other:
 user confirmed (no "?") you don't change. Once per call, ask briefly whether your estimates for the first three fit
 ("Effort/benefit right?"). If the user confirms or corrects them, save them right away with `confirmed: true` (only then).
 
-**Warnings as weight:** an A or D that defuses an open warning moves up.
+**Warnings as weight:** an A or D that defuses an open warning (`🛡W1`) moves up.
 **Ties:** D before A, older before newer.
 **Postponed:** what the user postponed with "later" in this conversation is not proposed again here.
 
@@ -104,6 +105,10 @@ Always one item at a time. Keep the context short: one to three sentences on wha
 - If it can only be done elsewhere (create an account, test on a device, sign in in a browser): give the guide,
   "tell me when it's done", and move on to the next item. Ask once at the end of the round.
 
+**Review pile (`[for review]`)**: all of them in a row, one sentence each from the note on how to check (`cotrack_get`), those
+checked in the same place together. "Looks good" → status `done`. If the user says what is missing → status `open` with
+`review_note` = what is missing.
+
 **Task for the AI (A, 🤖)**: as an offer, at most once per round: "I can do A9 now – shall I?" If yes, do it (if it
 takes longer, after the current item) and return to the flow. If no, don't offer it again in this conversation.
 
@@ -116,8 +121,10 @@ sentence each with a recommendation. Possible answers:
 Never rewrite the content of an idea. Accepted ideas are converted.
 
 **Warnings (W)** are not worked through. Once per call you may ask about a warning that has been open for a long time
-and that no A or D is working on: "Accept W4 deliberately?" If accepted, append "Accepted <date>" to the description and
-set the status to `done`. If a risk has materialised, it becomes an A or D.
+and has no measure (no `🛡`): "Accept W4 deliberately – why is that acceptable?" If accepted, close it with
+`resolution: "accepted"`, the reason in `result` and, if wanted, `due` (when to look again). If an A or I already helps against it,
+link it (`mitigates`). With `🛡✓A7` (measure done) ask "Does that settle W1?" – yes: `resolution: "mitigated"`. If a risk has
+materialised, turn it into an A or D with `cotrack_convert`.
 
 ## 5. After each item
 
