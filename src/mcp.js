@@ -203,8 +203,8 @@ function toolList(lang) {
   const alsoInParam = {
     type: "string",
     description: t(
-      "Weitere Projekte (Kürzel oder Slug, durch Komma), in denen der Punkt mit angezeigt wird, z. B. \"IMM\"; der Punkt bleibt in seinem Projekt. Leer löscht",
-      "Further projects (code or slug, comma separated) where the item is shown as well, e.g. \"IMM\"; the item stays in its project. Empty clears",
+      "Weitere Projekte (Kürzel oder Slug, durch Komma), in denen der Punkt mit angezeigt wird, z. B. \"IMM\"; der Punkt bleibt in seinem Projekt. Nur, wenn er dort wirklich mit zu erledigen, zu entscheiden oder zu beachten ist – nicht für bloß verwandte Themen. Leer löscht",
+      "Further projects (code or slug, comma separated) where the item is shown as well, e.g. \"IMM\"; the item stays in its project. Only when it really has to be done, decided or watched there too – not for merely related topics. Empty clears",
     ),
   };
   const waitingParam = {
@@ -217,8 +217,8 @@ function toolList(lang) {
   const labelsParam = {
     type: "string",
     description: t(
-      "Labels (Teilbereich, z. B. ein Spiel), durch Komma; ersetzt alle, leer löscht. Im Repo mit „label:“ in COTRACK.md dieses; sonst ein vorhandenes (cotrack_status zeigt sie), ein neues nur, wenn keins passt. Höchstens 5, klein, ohne #",
-      "Labels (a part of the project, e.g. one game), comma separated; replaces all, empty clears. In a repository with \"label:\" in COTRACK.md that one; otherwise an existing one (cotrack_status shows them), a new one only when none fits. At most 5, lower case, without #",
+      "Labels, durch Komma: Teilbereich innerhalb des Projektziels, z. B. ein Spiel (eigenes Ziel oder eigener Rhythmus = eigenes Projekt); ersetzt alle, leer löscht. Im Repo mit „label:“ in COTRACK.md dieses; sonst ein vorhandenes (cotrack_status zeigt sie), ein neues nur, wenn keins passt. Höchstens 5, klein, ohne #",
+      "Labels, comma separated: a part within the project's goal, e.g. one game (a goal or rhythm of its own = a project of its own); replaces all, empty clears. In a repository with \"label:\" in COTRACK.md that one; otherwise an existing one (cotrack_status shows them), a new one only when none fits. At most 5, lower case, without #",
     ),
   };
   const labelFilterParam = {
@@ -268,8 +268,8 @@ function toolList(lang) {
       name: "cotrack_project_create",
       title: t("Projekt anlegen", "Create a project"),
       description: t(
-        "Legt ein neues Projekt an – nur auf ausdrücklichen Wunsch des Nutzers, mit dem Slug und Kürzel, die er vorgibt. Slug und Kürzel sind danach fest.",
-        "Creates a new project – only when the user explicitly asks, with the slug and code they give. Slug and code are fixed afterwards.",
+        "Legt ein neues Projekt an – nur auf ausdrücklichen Wunsch des Nutzers, mit dem Slug und Kürzel, die er vorgibt. Slug und Kürzel sind danach fest. Faustregel: eigenes Projekt bei eigenem Ziel, eigenem Rhythmus oder vielen Punkten; ein Teilbereich desselben Ziels ist ein Label.",
+        "Creates a new project – only when the user explicitly asks, with the slug and code they give. Slug and code are fixed afterwards. Rule of thumb: a project of its own for a goal or rhythm of its own or many items; a part of the same goal is a label.",
       ),
       inputSchema: {
         type: "object",

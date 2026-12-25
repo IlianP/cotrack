@@ -205,8 +205,12 @@
 - **Labels (v2.20, Entscheidung D48):** Ein Punkt jeder Kategorie kann **Labels** tragen – freie Schlagworte wie `#puzzle`
   für Teilbereiche eines Projekts, z. B. ein Spiel im Projekt „games“. **Höchstens fünf** je Punkt, klein geschrieben und
   ohne „#“ (vorn Buchstaben und Ziffern, danach auch `.` `_` `-`; je höchstens 30 Zeichen). Eine eigene Liste gibt es nicht:
-  Die Labels eines Projekts ergeben sich aus seinen Punkten. Wann ein Label, ein eigenes Projekt oder „Auch angezeigt in“
-  passt, ist noch offen (D50).
+  Die Labels eines Projekts ergeben sich aus seinen Punkten.
+  - **Faustregel (v3.2, Entscheidung D50):** **Eigenes Projekt**, wenn etwas ein eigenes Ziel oder einen eigenen Rhythmus hat
+    oder sehr viele Punkte sammelt. **Label**, wenn es ein Teilbereich desselben Ziels ist (ein Spiel in „games“). **„Auch
+    angezeigt in“**, wenn ein einzelner Punkt wirklich mehrere Projekte betrifft, also in jedem davon zu erledigen, zu
+    entscheiden oder zu beachten ist. Im Zweifel mit einem Label anfangen: Ein Projekt lässt sich später noch anlegen, Slug
+    und Kürzel sind danach fest.
   - Steht in der `COTRACK.md` des Repositorys eine Zeile **`label:`**, gibt die KI dieses Label bei `cotrack_status`,
     `cotrack_list` und `cotrack_footer` als Filter mit und setzt es an neuen Punkten. Sonst nutzt sie vorhandene Labels
     (`cotrack_status` nennt sie) und legt ein neues nur an, wenn keins passt. Ähnelt ein neues Label einem vorhandenen
@@ -226,7 +230,7 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
-  v3.2 ändert den Prompt nicht (das Format der Fußzeile stellst du in der Web-App ein, der Abgleich bei „Stand?“ steht in der Server-Anweisung und bei `cotrack_footer`).
+  v3.2 ändert den Prompt nicht (das Format der Fußzeile stellst du in der Web-App ein, der Abgleich bei „Stand?“ steht in der Server-Anweisung und bei `cotrack_footer`, die Faustregel zu Labels bei den Parametern).
   v3.1 ändert den Prompt nicht (Maßnahme und Ausgang von Warnungen stehen in der Server-Anweisung).
   v3.0 ändert den Prompt nicht (der Prüfstapel steht in der Server-Anweisung und der Zeile „Regeln:“).
   v2.21 ändert den Prompt nicht (Anlege- und Fragen-Regeln stehen in der Server-Anweisung und der Zeile „Regeln:“).

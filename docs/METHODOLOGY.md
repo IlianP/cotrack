@@ -205,7 +205,11 @@
 - **Labels (v2.20, decision D48):** An item of any category can carry **labels** – free keywords such as `#puzzle` for
   parts of a project, e.g. one game in a project "games". **At most five** per item, lower case and without "#" (letters
   and digits first, then also `.` `_` `-`; at most 30 characters each). There is no list of its own: a project's labels
-  come from its items. When a label, a project of its own or "Also shown in" fits best is still open (D50).
+  come from its items.
+  - **Rule of thumb (v3.2, decision D50):** **a project of its own** when something has its own goal or its own rhythm, or
+    collects a great many items. **A label** when it is a part of the same goal (one game in "games"). **"Also shown in"**
+    when a single item really concerns several projects, so it has to be done, decided or watched in each of them. When in
+    doubt, start with a label: a project can still be created later, and its slug and code are fixed from then on.
   - If the repository's `COTRACK.md` has a **`label:`** line, the AI passes that label as a filter to `cotrack_status`,
     `cotrack_list` and `cotrack_footer` and sets it on new items. Otherwise it uses existing labels (`cotrack_status` names
     them) and creates a new one only when none fits. If a new label resembles an existing one ("puzzles" next to
@@ -224,7 +228,7 @@
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
-  v3.2 does not change the prompt (you choose the footer's format in the web app; reconciling on "Status?" is in the server's instructions and at `cotrack_footer`).
+  v3.2 does not change the prompt (you choose the footer's format in the web app; reconciling on "Status?" is in the server's instructions and at `cotrack_footer`, the rule of thumb for labels at the parameters).
   v3.1 does not change the prompt (measures and outcomes of warnings live in the server's instructions).
   v3.0 does not change the prompt (the review pile lives in the server's instructions and the "Rules:" line).
   v2.21 does not change the prompt (the rules for adding and asking live in the server's instructions and the "Rules:" line).
