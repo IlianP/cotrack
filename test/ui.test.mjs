@@ -147,7 +147,9 @@ describe("web app", { skip }, () => {
     const full = (await api(`/projects/${p}/items`, { method: "POST", token: AI, body: { kind: "A", owner: "ai", title: "Voll",
       short: "Voll", body: "Text\n\n- [ ] eins", source: "docs/x.md", due: "2026-12-01", effort: "S", benefit: "high",
       waiting_on: empty, also_in: "", labels: "spiel", session: "https://claude.ai/code/session_01ABC" } })).body.item.ref;
-    const cells = (page) => page.$$eval("dialog[open] .opt", (els) => els.map((c) => {
+    // "Maßnahme gegen" (A91) is a further cell at the end, only in projects with open warnings – none here, so it must not show
+    assert.equal((await api(`/projects/${p}/items?kind=W`)).body.items.length, 0);
+    const cells = (page) => page.$$eval("dialog[open] .opt:not([hidden])", (els) => els.map((c) => {
       const btn = c.querySelector(":scope > .ai-add:not([hidden])"), r = c.getBoundingClientRect();
       return { f: c.dataset.field, slim: !!btn, h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top) };
     }));
