@@ -4,19 +4,20 @@
 // worker (resetDemo) must work afterwards. Uses [env.demo] with a temporary local database; nothing remote is touched.
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, readdirSync, copyFileSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDemo } from "../demo/data.mjs";
 import { contentAll } from "../demo/data.en.mjs";
-import { USER, AI } from "./helpers.mjs";
+import { newToken, startWorker } from "./server.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const wrangler = join(root, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const OLD = 14; // the last migration before the items table is built anew
 const COPIED = "copied-project";
+const USER = newToken("demo-user"), AI = newToken("demo-ai"); // of its own: run.mjs has a worker running as well
 
 const dir = mkdtempSync(join(tmpdir(), "cotrack-migration-"));
 const app = join(dir, "app"), state = join(dir, "state"), migrations = join(app, "migrations");
@@ -43,30 +44,16 @@ function dump() {
 
 // The demo worker on this database. Returns { call, stop }.
 async function serve() {
-  const port = String(8950 + Math.floor(Math.random() * 40));
-  const server = spawn(wrangler, ["dev", "--env", "demo", "--local", "--port", port, "--inspector-port", String(Number(port) + 100), "--persist-to", state, "--test-scheduled",
-    "--var", `TOKEN_USER:${USER}`, "--var", `TOKEN_AI:${AI}`], { cwd: root, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
-  let log = "";
-  for (const s of [server.stdout, server.stderr]) s.on("data", (d) => { log += d; });
-  const base = `http://localhost:${port}`;
-  let ready = false;
-  for (let i = 0; i < 120 && !ready && server.exitCode === null; i++) {
-    try { ready = (await fetch(base + "/api/health")).ok; } catch {}
-    if (!ready) await new Promise((r) => setTimeout(r, 500));
-  }
-  assert.ok(ready, "the demo worker did not start:\n" + log.slice(-2000));
+  const worker = await startWorker(wrangler, ["--env", "demo", "--persist-to", state, "--test-scheduled"], { cwd: root, env, user: USER, ai: AI });
+  try { await worker.ready(); } catch (err) { await worker.stop(); throw err; }
+  const { base, stop } = worker;
   return {
-    base,
+    base, stop,
     async call(path, { method = "GET", body, token = USER } = {}) {
       const res = await fetch(base + path, { method, headers: { ...(token ? { authorization: "Bearer " + token } : {}), ...(body ? { "content-type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined });
       const text = await res.text();
       try { return { status: res.status, body: JSON.parse(text) }; } catch { return { status: res.status, body: text }; }
-    },
-    async stop() {
-      const gone = new Promise((r) => server.once("exit", r));
-      try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }
-      await gone;
     },
   };
 }

@@ -30,7 +30,8 @@ the guard rails: what breaks silently when it is missed.
 ## Tests
 
 - Tests: `npm test` (`test/run.mjs`) starts `wrangler dev` on a temporary D1 with test tokens and runs `test/*.test.mjs` with
-  node:test – `api.test.mjs` (API + MCP), `ui.test.mjs` (Playwright, skipped without it). Add a test for every fix and check it
+  node:test – `api.test.mjs` (API + MCP), `ui.test.mjs` (Playwright, skipped without it). Start a local worker only through
+  `test/server.mjs` (free port from the system, ready once it accepts its own new token) – other checkouts may run one, too. Add a test for every fix and check it
   fails without the fix. Each test file uses a project of its own (`freshProject`). In `ui.test.mjs`, route handlers swallow
   their errors and `open()`'s `ctx.close()` first calls `unrouteAll` – a poll in flight must not fail the file (A133).
   `sync.test.mjs` (I30) reads the sources only and checks the "keep in sync" pairs of this file: texts in both languages
