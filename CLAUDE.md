@@ -60,7 +60,7 @@ the guard rails: what breaks silently when it is missed.
 - Held twice – keep in sync (`src/worker.js` ↔ `src/ui.html` unless named): `SIZED_KINDS`/`EFFORTS`/`BENEFITS`;
   `REVIEW_KINDS`, `REVIEW_NOTE_MAX`, `MEASURE_KINDS`, `RESOLUTIONS`, `warningState`, the statuses (also `STATUS` in `src/mcp.js`); `MAX_SOURCES`; `MAX_ALSO_IN`; `MAX_LABELS`/`LABEL_MAX`/`LABEL_RE`; the sub-item regex `CHECK_LINE_RE`
   (`parseChecks`); the order of Next (`nextItems` in `src/next-footer.js` ↔ `nextQueue`); reference keys (`itemKey`, `waitKeys`, `keyLabel` ↔ `waitKey`, `keyRef`); `repoList`; footer markers
-  (`groupMark` ↔ `mark`); `TITLE_TARGET` and `BODY_HINT_AT` (`src/mcp.js` ↔ `src/ui.html`); `UNDO_FIELDS` (page) ⊆
+  (`groupMark` ↔ `mark`); `TITLE_TARGET` and `BODY_HINT_AT` (`src/mcp.js` ↔ `src/ui.html`); `DECISION_KIND`/`DECIDERS`/`isProvisional`; `UNDO_FIELDS` (page) ⊆
   `EXPECT_COLS` (worker); `const UI_VERSION` in `src/ui.html` holds its placeholder exactly once; `demo/data.mjs` ↔
   `demo/data.en.mjs`; `demo/data.mjs` ↔ the event format in `src/worker.js`.
 
@@ -97,6 +97,8 @@ the guard rails: what breaks silently when it is missed.
 - Empty fields in the edit dialog I34 – fixed order, nothing moves: `docs/dev/web-app.md` (`optCell`).
 - Web app version A124 – keep exactly one placeholder; outdated pages get 409 `client_outdated`: `docs/dev/web-app.md`.
 - Installable app (PWA), retired categories: `docs/dev/web-app.md` (`src/pwa.js`).
+- Decision log A92 (migration 0017) – a decision of the AI is `done` but in the review pile until confirmed (`isProvisional`); lists take it along
+  with `pile=1`: `docs/dev/decisions.md` (`decisionChanges`, `decisionBox`).
 - Footer delta A121, footer bar in the board A134, layout "changes" D38, instance settings: `docs/dev/footer.md` (`buildFooter`, `groupMark`,
   `src/next-footer.js`).
   Who controls what (prompt vs. server vs. settings) is explained in `docs/PROMPT.md` → "Wozu der Prompt?".

@@ -7,12 +7,12 @@
 > the same as the web app's; without a choice German). It also sets the language of the server's instructions, tool descriptions and answers. The letters A/D/I/W and the references are language-independent.
 > The history sections below still show the earlier labels ("Du:", "KI:").
 
-## Current: Methodology v3.2 (as of 25 December 2026)
+## Current: Methodology v3.3 (as of 25 December 2026)
 
 | Letter | Meaning | Footer |
 |---|---|---|
 | **A** | Action – for you ("Du") or the AI; responsibility can change, the reference stays | under "👤" or "🤖" |
-| **D** | Decision – yours to make, the AI prepares options; the outcome is recorded | under "👤", before the actions |
+| **D** | Decision – yours to make, the AI prepares options; outcome, rationale and who decided are recorded | under "👤", before the actions |
 | **I** | Idea – if accepted it becomes A or D, if declined it is "dropped" | 💡 |
 | **W** | Warning/risk – stays until it has an answer: settled, explicitly accepted or occurred (then A/D) | ⚠️, listed only without a measure |
 
@@ -150,6 +150,19 @@
     ("Claude Code ↗", "claude.ai ↗", "ChatGPT ↗"): "Created in Claude Code ↗ · last worked on in Claude Code ↗", with a single
     session "Worked on in Claude Code ↗" (D46) – no session, no line; the history shows a ↗ per row. The board does not show it.
   - Footer and prompt stay unchanged; the rule lives in the server's instructions and in the tool descriptions.
+- **Decision log (v3.3, decision D28, A92):** A decision is no longer closed with "Decided: …" in the description but with fields of its
+  own: **outcome** (`result`), **rationale** including the options turned down (`rationale`) and **decided by** (`decided_by`: you
+  or the AI). The description keeps the options.
+  - **The AI decides too – provisionally:** it decides easily reversible things without an entry. What matters and is hard to undo, and
+    critical assumptions, it records **sparingly** as a D already made, with outcome and rationale. It is **provisional**: nothing
+    waits for it, but it sits in the review pile (`☑ n to review`, in lists `[provisional]`) until you say something.
+  - **"Looks good"** confirms it. An **objection** opens it again, for you, with your reason (`↩`); the old outcome stays readable
+    until you decide anew. If you change outcome or rationale yourself, that counts as confirmed; if the AI changes a
+    confirmed decision, it goes back to the review pile.
+  - What you have settled the AI still does not change on its own (v2.21): when something contradicts it, it asks.
+  - **Web app:** ☰ → Decisions lists them all, newest first, and copies them as Markdown (also `decisions.md` in the API). In Next
+    and in the item you enter the outcome directly. Older decisions without an entry stay as they are.
+  - Prompt unchanged; the rule lives in the server's instructions and at `decided_by`.
 - **Warnings get an answer (v3.1, decision D28, A91):** An open warning either has **no answer yet** or has a **measure**; it is
   closed with an **outcome**.
   - **Measure:** an action or idea names the warnings it helps against (`mitigates`, e.g. "W1, W6", in the same project). The
@@ -228,6 +241,7 @@
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
+  v3.3 does not change the prompt (the decision log is in the server's instructions and at the parameters).
   v3.2 does not change the prompt (you choose the footer's format in the web app; reconciling on "Status?" is in the server's instructions and at `cotrack_footer`, the rule of thumb for labels at the parameters).
   v3.1 does not change the prompt (measures and outcomes of warnings live in the server's instructions).
   v3.0 does not change the prompt (the review pile lives in the server's instructions and the "Rules:" line).

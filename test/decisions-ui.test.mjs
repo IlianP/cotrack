@@ -63,7 +63,7 @@ describe("web app: decision log (A92)", { skip }, () => {
     await card.waitFor();
     assert.match(await card.locator(".rv-how").textContent(), /Die KI hat entschieden: Ohne .*Begründung: Kurz; mit Kürzel verworfen\./);
     assert.match(await page.locator('#next [data-tab="queue"]').textContent(), /1/, "what waited for it is free");
-    await card.getByRole("button", { name: "Widersprechen …" }).click();
+    await card.getByRole("button", { name: "Einspruch …" }).click();
     await card.locator("textarea").fill("Englisch kommt doch");
     await card.getByRole("button", { name: "Wieder öffnen" }).click();
     await until(async () => (await item(p, d.ref)).status === "open", "open again");

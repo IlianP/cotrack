@@ -81,6 +81,7 @@ Whether a new version needs anything from you is in the last column.
 
 | Version | What's new | Reinstall? |
 |---|---|---|
+| v3.3 (25 Dec 2026) | **Decision log:** decisions are closed with outcome, rationale and who decided. What matters and the AI decides itself is provisional and sits in the review pile until you confirm or object. The rule lives in the MCP server's instructions. | No – prompt unchanged |
 | v3.2 (25 Dec 2026) | **Footer "changes and next step"** as an option (☰ → Chat footer → Customize): what the session changed, your next one to three items, what is up for review – with links. **"Status?" and "Handover"** first reconcile the session with cotrack: add what is missing, close what is done, then the footer. **Rule of thumb** for label, project of its own and "Also shown in". | No – prompt unchanged |
 | v3.1 (25 Dec 2026) | **Warnings with an answer:** actions and ideas can be linked as measures against warnings; a warning is closed as mitigated, accepted (with a reason) or occurred. The footer lists only those without an answer. The rule lives in the MCP server's instructions. | No – prompt unchanged |
 | v3.0 (25 Dec 2026) | **Review pile:** what only you can check, the AI sets "for review" as its own action, with one sentence on how to check – instead of giving you a new task. You say it is fine or what is missing. The rule lives in the MCP server's instructions and in the "Rules:" line of `cotrack_status`. | No – prompt unchanged |

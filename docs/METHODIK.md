@@ -7,12 +7,12 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v3.2 (Stand 25. Dezember 2026)
+## Gültig: Methodik v3.3 (Stand 25. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
 | **A** | Aufgabe – für dich (Du) oder die KI; Zuständigkeit kann wechseln, Kennung bleibt | unter „👤“ bzw. „🤖“ |
-| **D** | Entscheidung – triffst du, die KI bereitet Optionen vor; Ergebnis wird festgehalten | unter „👤“, vor den Aufgaben |
+| **D** | Entscheidung – triffst du, die KI bereitet Optionen vor; Ergebnis, Begründung und wer entschieden hat werden festgehalten | unter „👤“, vor den Aufgaben |
 | **I** | Idee – bei Zusage wird daraus A oder D, bei Absage „verworfen“ | 💡 |
 | **W** | Warnung/Risiko – bleibt, bis sie eine Antwort hat: entschärft, ausdrücklich akzeptiert oder eingetreten (dann A/D) | ⚠️, einzeln nur ohne Maßnahme |
 
@@ -150,6 +150,19 @@
     („Claude Code ↗“, „claude.ai ↗“, „ChatGPT ↗“): „Angelegt in Claude Code ↗ · zuletzt bearbeitet in Claude Code ↗“, bei nur
     einer Session „Bearbeitet in Claude Code ↗“ (D46) – ohne Session keine Zeile; der Verlauf zeigt je Zeile ein ↗. Das Board zeigt ihn nicht.
   - Fußzeile und Prompt bleiben unverändert; die Regel steht in der Server-Anweisung und in den Werkzeugbeschreibungen.
+- **Entscheidungsprotokoll (v3.3, Entscheidung D28, A92):** Eine Entscheidung wird nicht mehr mit „Entschieden: …“ in der Beschreibung
+  geschlossen, sondern mit eigenen Feldern: **Ergebnis** (`result`), **Begründung** samt verworfener Optionen (`rationale`) und
+  **entschieden von** (`decided_by`: du oder die KI). Die Beschreibung behält die Optionen.
+  - **Die KI entscheidet mit – vorläufig:** Leicht Umkehrbares entscheidet sie ohne Eintrag. Wesentliches, das schwer umkehrbar ist,
+    und kritische Annahmen hält sie **sparsam** als bereits getroffene D fest, mit Ergebnis und Begründung. Sie gilt
+    **vorläufig**: Nichts wartet auf sie, aber sie liegt im Prüfstapel (`☑ n prüfen`, in Listen `[vorläufig]`), bis du etwas sagst.
+  - **„Passt“** bestätigt sie. **Einspruch** macht sie wieder offen, bei dir, mit deinem Einwand (`↩`); das alte Ergebnis bleibt
+    zum Nachlesen stehen, bis du neu entscheidest. Änderst du Ergebnis oder Begründung selbst, gilt das als Bestätigung; ändert
+    die KI eine bestätigte Entscheidung, liegt sie wieder im Prüfstapel.
+  - Was du festgelegt hast, ändert die KI weiterhin nicht von sich aus (v2.21): Bei Widerspruch fragt sie.
+  - **Web-App:** ☰ → Entscheidungen zeigt alle, neueste zuerst, und kopiert sie als Markdown (auch `decisions.md` der API). In Next
+    und im Punkt trägst du das Ergebnis direkt ein. Ältere Entscheidungen ohne Eintrag bleiben, wie sie sind.
+  - Prompt unverändert; die Regel steht in der Server-Anweisung und bei `decided_by`.
 - **Warnungen bekommen eine Antwort (v3.1, Entscheidung D28, A91):** Eine offene Warnung ist entweder **ungeklärt** oder hat eine
   **Maßnahme**; geschlossen wird sie mit einem **Ausgang**.
   - **Maßnahme:** Eine Aufgabe oder Idee nennt die Warnungen, gegen die sie hilft (`mitigates`, z. B. „W1, W6“, im selben Projekt).
@@ -230,6 +243,7 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
+  v3.3 ändert den Prompt nicht (das Entscheidungsprotokoll steht in der Server-Anweisung und bei den Parametern).
   v3.2 ändert den Prompt nicht (das Format der Fußzeile stellst du in der Web-App ein, der Abgleich bei „Stand?“ steht in der Server-Anweisung und bei `cotrack_footer`, die Faustregel zu Labels bei den Parametern).
   v3.1 ändert den Prompt nicht (Maßnahme und Ausgang von Warnungen stehen in der Server-Anweisung).
   v3.0 ändert den Prompt nicht (der Prüfstapel steht in der Server-Anweisung und der Zeile „Regeln:“).

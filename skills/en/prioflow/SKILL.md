@@ -41,7 +41,7 @@ Reply in the language of the conversation and set `lang` for `cotrack_footer` to
 
 **Candidates** are what you propose to the user: 👤 decisions (D) and 👤 tasks (A), including those "in Arbeit"
 (in progress). Don't propose items waiting for an item that is still open (`⏸`); their predecessor moves up instead.
-🤖 tasks, ideas and warnings are handled separately (step 4). Items marked `[for review]` count together as **one**
+🤖 tasks, ideas and warnings are handled separately (step 4). Items marked `[for review]` or `[provisional]` count together as **one**
 candidate ("check 3 items", review pile in step 4), early when something waits for them.
 
 Weigh four criteria against each other:
@@ -105,7 +105,7 @@ Always one item at a time. Keep the context short: one to three sentences on wha
 - If it can only be done elsewhere (create an account, test on a device, sign in in a browser): give the guide,
   "tell me when it's done", and move on to the next item. Ask once at the end of the round.
 
-**Review pile (`[for review]`)**: all of them in a row, one sentence each from the note on how to check (`cotrack_get`), those
+**Review pile (`[for review]`, `[provisional]`)**: all of them in a row, one sentence each from the note on how to check, or outcome and rationale (`cotrack_get`), those
 checked in the same place together. "Looks good" → status `done`. If the user says what is missing → status `open` with
 `review_note` = what is missing.
 

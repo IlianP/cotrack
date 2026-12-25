@@ -11,8 +11,8 @@ it ended.
   measures done, so it asks. null when closed or before the migration.
 - **`resolution`** (`accepted` | `mitigated` | `occurred`) and **`result`** (reason, `RESULT_MAX`) belong to a warning with status `done`;
   sending a resolution closes it. `accepted` needs a result; `due` then means "look again". Reopening or dropping clears both, and the date of an
-  accepted one (`resolutionChanges`). Converting a warning sets `occurred`. `result` is a general column: A92 uses it for decisions – loosen the
-  kind check in `resolutionChanges` there.
+  accepted one (`resolutionChanges`). Converting a warning sets `occurred`. `result` is a general column, shared with decisions
+  (`docs/dev/decisions.md`).
 - **Footer**: `idea` and `measure` are only counted (`g.covered`, `FOOTER_COVERED`), `check` carries "✓A7" in front of its label.
 - **MCP**: `settledHint` after the last measure, `resolutionHint` for a warning closed without an outcome, a line in `cotrack_status` for accepted
   warnings whose date has come (`recheck`); text lists show `🛡`.
