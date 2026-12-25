@@ -82,6 +82,7 @@ describe("review pile (A89)", () => {
     assert.equal((await patch(p, a.ref, { status: "review" }, AI)).status, 400, "delivered again: how to check it is asked for anew");
     const again = (await patch(p, a.ref, { status: "review", review_note: "Am Tablet ansehen" }, AI)).body.item;
     assert.equal(again.review_note, "Am Tablet ansehen");
+    assert.equal((await patch(p, a.ref, { status: "review", review_note: "" }, AI)).status, 400, "the AI cannot empty the note by sending the same status along");
     assert.equal((await patch(p, a.ref, { review_note: "" }, AI)).status, 400, "the AI cannot take the note away while it is in review");
     assert.equal((await patch(p, a.ref, { status: "doing" }, AI)).body.item.review_note, null, "taken back by the AI: nothing is missing");
     const log = (await events(p, a.ref)).filter((e) => e.data && "review_note" in e.data).map((e) => e.data.review_note);
