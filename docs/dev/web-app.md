@@ -28,6 +28,17 @@ Developer notes moved out of `CLAUDE.md` (A174): overview, quick access, board l
   drop ⏸ for blockers that are done or dropped (`blockerOpen` in `src/worker.js`, I23).
 - Phone search row (A170): below 700px `.bar-view` scrolls sideways instead of squeezing sort and density next to an open
   search (test in `test/ui.test.mjs`).
+- Filter bar short of room (A176): `fitFilterBar` tries `BAR_FITS` in order and keeps the first arrangement in which nothing is cut
+  or covered (`arrangeBar`, `rowFits`): as always · 👤 🤖 (`#ownerBox`) at the end of `.bar-view`, the row above · one button with a
+  menu (`#ownerBtn`, `#ownerPop`), in the filter row or above · one button, no counts (`tight`), a long label cut. Du/KI gives way
+  before anything else. The menu is built from the buttons in `#ownerChips`, so a further toggle there appears in it. An open
+  search takes the room above, the bar rearranges by itself.
+- Menus under a button (sort, Du/KI, labels; A177): `followPops` keeps an open one at its button on scroll, resize and
+  rearranging; a scroll never closes it – a render gives scrolled columns their place back (`kept`), and that scroll closed the label
+  menu after every tick. Closed by a tap beside it, its button, Escape, or when its button is gone.
+- Search for one item with its project (A178): "CT:I29" (code or slug; `searchTarget`, `runSearch`) selects that project, says so in
+  a toast and shows the item; filters that would hide it are lifted for this look only (`cotrack.filters` keeps them). The
+  server's `q` matches a whole reference too (`queryItems`), not only texts that mention it.
 - Chain order and filter (D41, A143): Ketten reuses the board's sort button with a list of its own – `DEPS_SORTS`,
   `state.depsSort`, localStorage `cotrack.depsSort`; `sortSpec` in `src/ui.html` picks the list by mode. `depsCompare`
   orders the chains ("rank": cycle, unknown reference, free, most open items behind (`v.behind`, the same count as

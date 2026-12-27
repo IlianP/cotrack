@@ -54,6 +54,14 @@ describe("labels (D48)", () => {
     assert.deepEqual((await api(`/projects/${q}/items?label=a_b`)).body.items.map((i) => i.title), ["Unterstrich"]);
   });
 
+  it("the search finds an item by its whole reference, next to the texts that mention it (A178)", async () => {
+    const q = await freshProject("refq");
+    for (let i = 1; i <= 11; i++) await add(q, { title: `Punkt ${"x".repeat(i)}`, ...(i === 5 ? { body: "siehe A1" } : {}) });
+    assert.deepEqual(refs((await api(`/projects/${q}/items?q=a1`)).body.items), ["A1", "A5"], "A1, not A10 and A11");
+    assert.deepEqual(refs((await api(`/projects/${q}/items?q=A11`)).body.items), ["A11"]);
+    assert.deepEqual(refs((await api(`/projects/${q}/items?q=A1&kind=D`)).body.items), [], "the other filters still hold");
+  });
+
   it("are listed per project with counts, renamed, merged and removed on every item", async () => {
     const q = await freshProject("labelren");
     await add(q, { title: "Eins", labels: "mega-miner" });

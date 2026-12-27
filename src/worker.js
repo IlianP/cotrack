@@ -1117,6 +1117,12 @@ async function queryItems(db, f) {
       where.push(`(i.title LIKE ? OR i.short LIKE ? OR i.body LIKE ? OR i.source LIKE ?${f.noLabels ? "" : " OR i.labels LIKE ?"})`);
       const like = `%${f.q}%`;
       args.push(like, like, like, like, ...(f.noLabels ? [] : [like]));
+      // a reference finds its item, not only the texts that mention it (A178)
+      const ref = f.q.trim().toUpperCase().match(REF_RE);
+      if (ref) {
+        where.push(`(${where.pop()} OR (i.kind = ? AND i.seq = ?))`);
+        args.push(ref[1], Number(ref[2]));
+      }
     }
   }
   // Within a kind, a project's own items come before those shown from other projects.

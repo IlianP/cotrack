@@ -85,6 +85,8 @@ the guard rails: what breaks silently when it is missed.
 - Overview and quick access D34 – `docs/dev/web-app.md` (`openHome`, `openPal`, `hashTarget`).
 - Board layout D30, compact board, phone search row (A135, A136, A138, A170): `docs/dev/web-app.md` (`layoutBoard`,
   `DENSITIES`).
+- Filter bar short of room, menus under a button, search with a project code (A176–A178): `docs/dev/web-app.md`
+  (`BAR_FITS`, `followPops` – never close a menu on scroll, `searchTarget`).
 - Chain order and filter D41 (A143, A160) – `depsOrder` only takes an order with strictly fewer crossings:
   `docs/dev/web-app.md`.
 - Project order D37 and filters per project D45 (localStorage): `docs/dev/web-app.md` (`sortProjects`, `loadFilters`).

@@ -243,15 +243,26 @@ body.snug .tg { padding: 0 7px; }
   #kindChips { flex: 1 0 auto; }
   #kindChips .tg { flex: 1 0 auto; }
 }
-#ownerChips .tg { min-width: 38px; font-size: 16px; }
+#ownerChips .tg, #ownerBtn { min-width: 38px; font-size: 16px; }
+/* Du/KI gives way first when the bar runs out of room (A176, fitFilterBar): into the row above, or as one button with a menu */
+.ownw, .lblw { flex: none; }
+#ownerBox.one #ownerChips, #ownerBox:not(.one) #ownerBtn { display: none; }
+#ownerBtn { padding: 0 4px; }
+#ownerBtn .duo { display: inline-flex; font-size: 12px; }
+#ownerBtn .duo span + span { margin-left: -2px; }
+.bar-view.close { gap: 5px; }
+.bar-view.close .chips button { padding: 5px 8px; }
+.bar-view.close #ownerChips .tg { min-width: 36px; padding: 0 5px; }
 @media (max-width: 420px) {
   .bar-filter { gap: 10px; }
   .tg { padding: 0 7px; gap: 4px; }
 }
 /* phones held sideways (low screens): only the top bar sticks, the filter bar scrolls away and leaves the height to the content */
 @media (max-height: 500px) and (orientation: landscape) { .bar, .bar-filter { position: static; } }
-/* the toggles do not fit in one row (narrow phone, many categories): the counts go first, the column heads show them */
+/* the toggles do not fit in one row even with a single Du/KI button (narrow phone, many categories): the counts go, the
+   column heads show them, and a long label is cut */
 #filterBar.tight #kindChips .n { display: none; }
+#filterBar.tight .lblw { flex: 0 1 auto; min-width: 72px; }
 
 /* board (D30, layoutBoard): "fit" = the board fills the screen and every category scrolls on its own (landscape since A136,
    portrait from two columns on); "page" = the page scrolls, columns fill the width (each at most BOARD_MAX px) – only on
@@ -350,7 +361,7 @@ body.board-fill:not(.stats-mode):not(.home-mode) { padding-bottom: 0; }
 .pill.lbl:hover { border-color: var(--accent); }
 /* label filter (D48): one toggle in the filter bar, only while the project has labels; a menu to pick one or several */
 .lblw[hidden] { display: none; }
-#labelBtn { max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
+#labelBtn { display: block; max-width: min(11em, 100%); overflow: hidden; text-overflow: ellipsis; }
 .label-pop { width: min(320px, calc(100vw - 24px)); display: grid; gap: 4px; }
 .label-pop .lp-head { display: flex; align-items: center; gap: 8px; padding: 4px 6px 2px; font-size: 12.5px; font-weight: 650; color: var(--muted); }
 .label-pop .lp-head .spacer { flex: 1; }
@@ -1103,11 +1114,15 @@ button.hev { width: 100%; border: 0; background: none; text-align: left; font: i
     </div>
     <div class="bar-filter" id="filterBar">
       <div class="tgs" id="kindChips" role="group" aria-label="Nach Kategorie filtern" data-t-attr="aria-label:kindsGroup"></div>
-      <div class="tgs" id="ownerChips" role="group" aria-label="Nach Zuständigkeit filtern" data-t-attr="aria-label:ownersGroup">
-        <button type="button" class="tg" data-owner="user" aria-pressed="false" title="Nur deine Punkte" aria-label="Nur deine Punkte"
-          data-t-attr="title:onlyUser;aria-label:onlyUser">👤</button>
-        <button type="button" class="tg" data-owner="ai" aria-pressed="false" title="Nur Punkte der KI" aria-label="Nur Punkte der KI"
-          data-t-attr="title:onlyAi;aria-label:onlyAi">🤖</button>
+      <!-- Du/KI: two toggles, or one button with a menu when the row is too narrow; fitFilterBar() may move the box up into .bar-view (A176) -->
+      <div class="ownw" id="ownerBox">
+        <div class="tgs" id="ownerChips" role="group" aria-label="Nach Zuständigkeit filtern" data-t-attr="aria-label:ownersGroup">
+          <button type="button" class="tg" data-owner="user" aria-pressed="false" title="Nur deine Punkte" aria-label="Nur deine Punkte"
+            data-t-attr="title:onlyUser;aria-label:onlyUser">👤</button>
+          <button type="button" class="tg" data-owner="ai" aria-pressed="false" title="Nur Punkte der KI" aria-label="Nur Punkte der KI"
+            data-t-attr="title:onlyAi;aria-label:onlyAi">🤖</button>
+        </div>
+        <button type="button" id="ownerBtn" class="tg" aria-haspopup="menu" aria-expanded="false" aria-controls="ownerPop" aria-pressed="false"></button>
       </div>
       <!-- labels (D48): only while the project has some; label and title are set by syncLabelBtn() -->
       <div class="lblw" id="labelBox" hidden>
@@ -1116,6 +1131,7 @@ button.hev { width: 100%; border: 0; background: none; text-align: left; font: i
     </div>
   </div>
   <div id="sortPop" class="sort-pop" hidden></div>
+  <div id="ownerPop" class="sort-pop" hidden></div>
   <div id="labelPop" class="sort-pop label-pop" role="menu" hidden></div>
 
   <div id="board" class="board"></div>
@@ -1221,6 +1237,8 @@ const STRINGS = {
     kindsGroup: "Nach Kategorie filtern", ownersGroup: "Nach Zuständigkeit filtern",
     onlyKind: (name) => `${name} – nur diese Kategorie (nochmal tippen: alle)`,
     jumpKind: (name) => `${name} – dorthin springen (oder seitwärts wischen)`,
+    ownerMenu: { all: "Alle Punkte", user: "Nur deine Punkte", ai: "Nur Punkte der KI" }, ownerBtnOn: (l) => `${l} – tippen zum Ändern`,
+    searchMoved: (p) => `Projekt gewechselt: ${p}`, searchNone: (ref) => `${ref} gibt es nicht.`,
     onlyUser: "Nur deine Punkte (nochmal tippen: alle)", onlyAi: "Nur Punkte der KI (nochmal tippen: alle)",
     addOpen: "Neuer Punkt", addClose: "Eingabe schließen", category: "Kategorie", responsible: "Verantwortlich",
     addPh: "Neuer Punkt … z. B. „Lizenz wählen“", add: "Hinzufügen", addTip: "Tipp: „I: …“ wählt die Kategorie per Kürzel.",
@@ -1493,6 +1511,8 @@ const STRINGS = {
     kindsGroup: "Filter by category", ownersGroup: "Filter by owner",
     onlyKind: (name) => `${name} – only this category (tap again: all)`,
     jumpKind: (name) => `${name} – go there (or swipe sideways)`,
+    ownerMenu: { all: "All items", user: "Only your items", ai: "Only the AI's items" }, ownerBtnOn: (l) => `${l} – tap to change`,
+    searchMoved: (p) => `Switched to project ${p}`, searchNone: (ref) => `${ref} does not exist.`,
     onlyUser: "Only your items (tap again: all)", onlyAi: "Only the AI's items (tap again: all)",
     addOpen: "New item", addClose: "Close input", category: "Category", responsible: "Responsible",
     addPh: "New item … e.g. “Choose a license”", add: "Add", addTip: "Tip: “I: …” picks the category by its letter.",
@@ -1896,9 +1916,8 @@ function uiOutdated(refused) {
 
 // action: optional { label, onclick, undo } – shown as a button; such toasts stay longer and wait while the pointer or the
 // focus is on them. Only the latest toast counts: a new one replaces the old, and with it its "Rückgängig".
-function toast(msg, action) {
+function toast(msg, action, ms = action ? 8000 : msg.length > 40 ? 4000 : 1800) {
   const t = $("#toast");
-  const ms = action ? 8000 : msg.length > 40 ? 4000 : 1800;
   toast.action = action || null;
   toast.ms = ms;
   t.replaceChildren(h("span", null, msg), ...(action ? [h("button", { type: "button", onclick: () => runToastAction() }, action.label)] : []));
@@ -2207,7 +2226,7 @@ function render(before) {
   if (mode === "deps") return renderDeps(cols, before);
   // Columns that scroll on their own (fit, swipe) keep their place across live updates; another filter, search, view or
   // order starts them at the top.
-  const sig = [state.project, state.view, state.q, state.owner, state.kind, state.sort, state.density].join("|");
+  const sig = [state.project, state.view, state.q, state.owner, state.kind, state.labels.join(","), state.sort, state.density].join("|");
   const kept = sig === boardSig
     ? new Map([...board.querySelectorAll("section.col")].map((s) => [s.dataset.kind, s.querySelector(".items")?.scrollTop || 0]))
     : new Map();
@@ -2416,15 +2435,37 @@ function renderFilterBar(cols, swipe) {
     onclick: () => toggleKind(k),
   }, h("span", { class: "kbadge" }, k.code), h("span", { class: "n" }, String(count)))));
   for (const b of $("#ownerChips").children) b.setAttribute("aria-pressed", String(b.dataset.owner === state.owner));
+  syncOwnerBtn();
   placeBar(); // the counts changed: the bar may no longer fit into the top bar, or fit again
 }
+/* The first arrangement in which nothing is cut or covered (A176): as always · 👤 🤖 at the end of the row above (the second
+   time with that row a little closer) · one button for both, here or above · one button, no counts, a long label cut; if
+   even that is too wide, the row scrolls sideways. */
+const BAR_FITS = [{}, { up: true }, { up: true, close: true }, { one: true }, { one: true, up: true }, { one: true, up: true, close: true }, { one: true, tight: true }];
+function arrangeBar({ up, close, one, tight } = {}) {
+  const box = $("#ownerBox"), row = up ? $(".bar-view") : $("#filterBar"), focused = document.activeElement;
+  $("#filterBar").classList.toggle("tight", !!tight);
+  $(".bar-view").classList.toggle("close", !!close);
+  box.classList.toggle("one", !!one);
+  if (box.parentElement === row) return;
+  if (up) row.append(box); else row.insertBefore(box, $("#labelBox"));
+  if (box.contains(focused)) focused.focus();
+}
+function rowFits(row) {
+  // Overflow also counts when the last button only runs into the row's right padding (no scrollbar yet).
+  const edge = row.getBoundingClientRect().right - (parseFloat(getComputedStyle(row).paddingRight) || 0);
+  const last = Math.max(0, ...[...row.querySelectorAll("button")].map((x) => x.getBoundingClientRect().right));
+  return row.scrollWidth <= row.clientWidth + 1 && last <= edge + 0.5;
+}
 function fitFilterBar() {
-  const bar = $("#filterBar");
-  bar.classList.remove("tight");
-  // Overflow also counts when the last toggle only runs into the bar's right padding (no scrollbar yet).
-  const edge = bar.getBoundingClientRect().right - (parseFloat(getComputedStyle(bar).paddingRight) || 0);
-  const last = Math.max(0, ...[...bar.querySelectorAll(".tg")].map((x) => x.getBoundingClientRect().right));
-  if (bar.scrollWidth > bar.clientWidth + 1 || last > edge + 0.5) bar.classList.add("tight");
+  const bar = $("#filterBar"), view = $(".bar-view"), at = [bar.scrollLeft, view.scrollLeft];
+  for (const a of BAR_FITS) {
+    arrangeBar(a);
+    if (rowFits(bar) && (!a.up || rowFits(view))) break;
+  }
+  if (!rowFits(view)) view.classList.add("close"); // the row above has no room of its own (360px, an open search)
+  [bar.scrollLeft, view.scrollLeft] = at; // trying them out may have moved a row that scrolls
+  followPops();
 }
 // The two filters only exclude each other for kinds without owner (I, W): the last tap wins.
 function toggleKind(k) {
@@ -4647,6 +4688,42 @@ $("#modeSwitch").addEventListener("click", (e) => {
 });
 $("#ownerChips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) toggleOwner(b.dataset.owner); });
 
+// Du/KI as one button (A176): it shows the choice, or both signs while there is none; the menu offers what the toggles do.
+const ownerToggles = () => [...$("#ownerChips").children].filter((b) => !b.hidden);
+function syncOwnerBtn() {
+  const b = $("#ownerBtn"), on = ownerToggles().find((x) => x.dataset.owner === state.owner);
+  b.replaceChildren(on ? on.textContent : h("span", { class: "duo", "aria-hidden": "true" }, ownerToggles().map((x) => h("span", null, x.textContent))));
+  b.setAttribute("aria-pressed", String(!!on));
+  const label = on ? tr("ownerBtnOn", tr("ownerMenu." + state.owner)) : tr("ownersGroup");
+  b.title = label; b.setAttribute("aria-label", label);
+}
+const ownerOptions = () => [...$("#ownerPop").querySelectorAll('[role="menuitemradio"]')];
+function setOwnerOpen(open, refocus = false) {
+  const pop = $("#ownerPop"), btn = $("#ownerBtn");
+  if (open === !pop.hidden) return;
+  if (open) {
+    const opts = [["", ""], ...ownerToggles().map((b) => [b.dataset.owner, b.textContent])];
+    pop.replaceChildren(
+      h("div", { class: "sort-head", id: "ownerHead" }, tr("ownersGroup")),
+      h("div", { role: "menu", "aria-labelledby": "ownerHead" }, opts.map(([o, sym]) => h("button", {
+        type: "button", role: "menuitemradio", "aria-checked": String(state.owner === o), tabindex: "-1",
+        onclick: () => { setOwnerOpen(false, true); if (o !== state.owner) toggleOwner(o || state.owner); },
+      }, h("span", { class: "sy", "aria-hidden": "true" }, sym), h("span", { class: "sl" }, tr("ownerMenu." + (o || "all"))),
+        h("span", { class: "ok", "aria-hidden": "true" }, state.owner === o ? "✓" : "")))));
+  }
+  pop.hidden = !open;
+  btn.setAttribute("aria-expanded", String(open));
+  if (open) { placePop(pop, btn); (ownerOptions().find((x) => x.getAttribute("aria-checked") === "true") || ownerOptions()[0])?.focus(); }
+  else if (refocus) btn.focus();
+}
+$("#ownerBtn").addEventListener("click", () => setOwnerOpen($("#ownerPop").hidden));
+$("#ownerPop").addEventListener("keydown", (e) => {
+  const opts = ownerOptions(), i = opts.indexOf(document.activeElement);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); opts[(i + (e.key === "ArrowDown" ? 1 : opts.length - 1)) % opts.length]?.focus(); }
+  else if (e.key === "Escape") { e.preventDefault(); setOwnerOpen(false, true); }
+  else if (e.key === "Tab") setOwnerOpen(false);
+});
+
 /* sort (A81): icon → short menu (Nummer · Zuletzt geändert · Zuletzt angelegt · Fälligkeit); remembered per project (D45).
    In Ketten the same button orders the chains (D41) with a list of its own (DEPS_SORTS, state.depsSort). */
 function sortSpec() {
@@ -4732,24 +4809,33 @@ document.addEventListener("visibilitychange", tickAges);
 // A tap or click anywhere else closes the menu (Safari does not focus buttons, so focusout alone is not enough).
 document.addEventListener("pointerdown", (e) => {
   if (!$("#sortPop").hidden && !$("#sortBox").contains(e.target) && !$("#sortPop").contains(e.target)) setSortOpen(false);
+  if (!$("#ownerPop").hidden && !$("#ownerBtn").contains(e.target) && !$("#ownerPop").contains(e.target)) setOwnerOpen(false);
   // the question before merging or removing a label (#ask) belongs to the label menu and leaves it open
   if (!$("#labelPop").hidden && !$("#labelBox").contains(e.target) && !$("#labelPop").contains(e.target) && !$("#ask").contains(e.target)) setLabelOpen(false);
 });
-// The menus are fixed under their button (outside the bars, which would clip them): placed when opened, again when the
-// window changes; scrolling the page closes them, scrolling inside them does not.
-function placePop(pop, btn) {
-  const r = btn.getBoundingClientRect(), w = pop.offsetWidth;
+// The menus are fixed under their button (outside the bars, which would clip them): placed when opened, and followed
+// (followPops) when the window, the bar or a scroll moves the button. Scrolling alone never closes them: a render
+// gives a column that is scrolled down its place back, and that scroll closed the label menu after each tick (A177).
+// follow: sideways the menu stays where it is while it still touches its button, so its rows do not slip away under the finger.
+function placePop(pop, btn, follow = false) {
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, was = pop.getBoundingClientRect();
   pop.style.top = `${Math.round(r.bottom + 6)}px`;
+  if (follow && was.left < r.right && was.right > r.left && was.left >= 8 && was.right <= window.innerWidth - 8) return;
   pop.style.left = `${Math.round(Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)))}px`;
 }
-window.addEventListener("resize", () => {
-  if (!$("#sortPop").hidden) placePop($("#sortPop"), $("#sortBtn"));
-  if (!$("#labelPop").hidden) placePop($("#labelPop"), $("#labelBtn"));
-});
+function followPops() {
+  for (const [pop, btn, setOpen] of [["#sortPop", "#sortBtn", setSortOpen], ["#ownerPop", "#ownerBtn", setOwnerOpen], ["#labelPop", "#labelBtn", setLabelOpen]]) {
+    if ($(pop).hidden) continue;
+    const r = $(btn).getBoundingClientRect();
+    // its button is gone (another arrangement of the bar) or scrolled out of sight: nothing left to hang on to
+    if (!r.width || r.bottom < 0 || r.top > window.innerHeight) setOpen(false);
+    else placePop($(pop), $(btn), true);
+  }
+}
+window.addEventListener("resize", followPops);
 document.addEventListener("scroll", (e) => {
-  if (e.target instanceof Node && (e.target === $("#labelPop") || $("#labelPop").contains(e.target) || $("#sortPop").contains(e.target))) return;
-  if (!$("#sortPop").hidden) setSortOpen(false);
-  if (!$("#labelPop").hidden) setLabelOpen(false);
+  if (e.target instanceof Element && e.target.closest(".sort-pop")) return;
+  followPops();
 }, { capture: true, passive: true });
 
 /* Label filter (D48): one toggle next to Du/KI, shown only while the project has labels. Its menu lists them (with how
@@ -4894,8 +4980,49 @@ function setSearchOpen(open) {
 }
 $("#searchBtn").addEventListener("click", () => setSearchOpen(true));
 $("#searchClose").addEventListener("click", () => { setSearchOpen(false); $("#searchBtn").focus(); });
-$("#search").addEventListener("input", (e) => { clearTimeout(searchT); searchT = setTimeout(() => { state.q = e.target.value.trim(); refresh(true); }, 250); });
+/* A reference with its project in front ("CT:I29", also with the slug) names one item (A178): the search goes to that
+   project, says so in a toast and shows the item, whatever the filters remembered for the project would hide. */
+function searchTarget(text) {
+  const m = text.match(/^([\p{L}\p{N}][\p{L}\p{N}-]*)\s*:\s*([a-z]{1,4}\d{1,6})$/iu);
+  if (!m) return null;
+  const name = fold(m[1]), p = state.projects.find((x) => fold(x.code) === name) || state.projects.find((x) => fold(x.slug) === name);
+  return p ? { p, ref: m[2].toUpperCase() } : null;
+}
+async function runSearch() {
+  const input = $("#search"), text = input.value.trim(), hit = searchTarget(text);
+  const plain = () => { state.q = text; return refresh(true); };
+  if (!hit) return plain();
+  const { p, ref } = hit;
+  let it;
+  try { ({ item: it } = await api(P(p.slug) + "/items/" + ref)); }
+  catch (e) {
+    if (e.message === "unauthorized" || input.value.trim() !== text) return;
+    toast(/^item_not_found/.test(e.message) ? tr("searchNone", `${p.code || p.slug}:${ref}`) : tr("error", e.message));
+    return plain();
+  }
+  if (input.value.trim() !== text) return; // typed on (or closed) meanwhile
+  input.value = state.q = ref;
+  const moved = p.slug !== state.project;
+  if (moved) applyFilters(p.slug);
+  // only for this look: what the project remembers (cotrack.filters) stays as it is
+  if (state.view !== "all" && (state.view === "open") !== isOpen(it)) { state.view = "all"; syncViewChips(); }
+  if (state.owner && (it.owner || kindBy(it.kind)?.default_owner) !== state.owner) state.owner = "";
+  if (state.kind && state.kind !== it.kind) state.kind = "";
+  if (!labelOk(it)) state.labels = [];
+  state.lane = it.kind;
+  if (moved) toast(tr("searchMoved", `${p.code ? p.code + " · " : ""}${p.name}`), null, 4000);
+  await (moved ? selectProject(p.slug, true) : refresh(true));
+  // Ketten shows only items with dependencies: this one is on the board
+  if (state.q === ref && state.mode === "deps" && !state.items.some((i) => i.ref === ref && (waitKeys(i).length || successors.has(itemKey(i))))) $('#modeSwitch [data-mode="board"]').click();
+}
+$("#search").addEventListener("input", (e) => {
+  clearTimeout(searchT);
+  // while a reference is typed ("CT:I2" on the way to "CT:I29") the project waits a little longer
+  const typing = /^(insertText|insertComp|delete)/.test(e.inputType || "") && searchTarget(e.target.value.trim());
+  searchT = setTimeout(runSearch, typing ? 800 : 250);
+});
 $("#search").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); clearTimeout(searchT); runSearch(); }
   if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); setSearchOpen(false); $("#searchBtn").focus(); }
 });
 // An empty field closes again once the focus leaves the search. Checked a moment later: moving the bar between the top
@@ -4966,7 +5093,10 @@ function selectProject(slug, keepFilters = false) {
   store.set("cotrack.project", slug);
   noteProjectOpened(slug);
   history.replaceState(null, "", "#" + encodeURIComponent(slug));
-  renderProjects(); refresh(true); poll();
+  renderProjects();
+  const shown = refresh(true);
+  poll();
+  return shown;
 }
 
 /* ---------------------------------------------------------- project picker */
@@ -6079,7 +6209,7 @@ function markStuck() {
 const WIDE = matchMedia("(min-width: 1180px)");
 function placeBar() {
   const bar = $("#bar"), top = $(".top"), focused = document.activeElement, body = document.body;
-  $("#filterBar").classList.remove("tight"); // measured with the counts; fitFilterBar decides afterwards
+  arrangeBar(); // measured in full, with the counts; fitFilterBar decides afterwards
   body.classList.remove("snug");
   let up = WIDE.matches && barFitsTop(top, bar);
   if (WIDE.matches && !up) {
