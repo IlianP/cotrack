@@ -1154,6 +1154,28 @@ describe("web app", { skip }, () => {
     await ctx.close();
   });
 
+  it("search: from Ketten, \"CODE:A1\" stays there while the item's chain is in view, otherwise it opens the board (A178)", async () => {
+    const other = await freshProject("ui-chfrom"), slug = await freshProject("ui-chto");
+    await api(`/projects/${other}/items`, { method: "POST", body: { kind: "A", title: "Im anderen Projekt" } });
+    const add = async (body) => (await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", owner: "ai", ...body } })).body.item.ref;
+    const done = await add({ title: "Schon fertig" }), next = await add({ title: "Danach", waiting_on: done });
+    await add({ title: "Ganz zuletzt", waiting_on: next });
+    await api(`/projects/${slug}/items/${done}`, { method: "PATCH", body: { status: "done" } });
+    // "closed" shows only chains without open items: the finished item's chain is not among them
+    for (const [view, ref, mode] of [["closed", done, "board"], ["open", next, "deps"]]) {
+      const { page, ctx, errors } = await open(other, { storage: { "cotrack.mode": "deps", "cotrack.filters": JSON.stringify({ [slug]: { view } }) } });
+      await page.waitForSelector("#deps:not([hidden])");
+      await page.click("#searchBtn");
+      await page.fill("#search", `${slug}:${ref}`);
+      await page.waitForFunction((s) => location.hash === "#" + s, slug, { timeout: 5000 });
+      await page.waitForSelector(mode === "deps" ? `#deps [data-key$=":${ref}"]` : `li.item .ref:text-is("${ref}")`, { timeout: 5000 });
+      await page.waitForTimeout(400);
+      assert.equal(await page.getAttribute(`#modeSwitch [data-mode="${mode}"]`, "aria-pressed"), "true", `${view}: ${mode}`);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  });
+
   // A178: a reference with its project's code, pasted into the search of another project
   it("search: \"CODE:A1\" switches to that project, shows the item although it is closed or filtered out, and says so (A178)", async () => {
     const letters = () => Array.from({ length: 4 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join("");

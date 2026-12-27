@@ -5012,8 +5012,8 @@ async function runSearch() {
   state.lane = it.kind;
   if (moved) toast(tr("searchMoved", `${p.code ? p.code + " · " : ""}${p.name}`), null, 4000);
   await (moved ? selectProject(p.slug, true) : refresh(true));
-  // Ketten shows only items with dependencies: this one is on the board
-  if (state.q === ref && state.mode === "deps" && !state.items.some((i) => i.ref === ref && (waitKeys(i).length || successors.has(itemKey(i))))) $('#modeSwitch [data-mode="board"]').click();
+  // Ketten leaves out items without dependencies and chains the view does not cover: then the board shows it
+  if (state.q === ref && state.mode === "deps" && !depsPrepare().some((i) => itemKey(i) === itemKey(it))) $('#modeSwitch [data-mode="board"]').click();
 }
 $("#search").addEventListener("input", (e) => {
   clearTimeout(searchT);
