@@ -30,13 +30,16 @@ the guard rails: what breaks silently when it is missed.
 ## Tests
 
 - Tests: `npm test` (`test/run.mjs`) starts `wrangler dev` on a temporary D1 with test tokens and runs `test/*.test.mjs` with
-  node:test – `api.test.mjs` (API + MCP), `ui.test.mjs` (Playwright, skipped without it). Add a test for every fix and check it
+  node:test – `api.test.mjs` (API + MCP), `ui.test.mjs` (Playwright, skipped without it). Start a local worker only through
+  `test/server.mjs` (free port from the system, ready once it accepts its own new token) – other checkouts may run one, too. Add a test for every fix and check it
   fails without the fix. Each test file uses a project of its own (`freshProject`). In `ui.test.mjs`, route handlers swallow
   their errors and `open()`'s `ctx.close()` first calls `unrouteAll` – a poll in flight must not fail the file (A133).
   `sync.test.mjs` (I30) reads the sources only and checks the "keep in sync" pairs of this file: texts in both languages
   (`STRINGS`, `MSG`, `TEXT`, `PAGE_TEXT`, every `tr("…")`/`data-t` key), constants held twice, and the outline of the
   documents that exist in German and English – add a new pair there when you add one here. Tests run **locally only – never in GitHub
   Actions or any other CI** (the user's decision: Actions minutes cost real money); do not add workflows that run them.
+- `test/migration.test.mjs` fills a demo database with the schema of 0014, runs the new worker on it, applies the later migrations and
+  compares every row; it also runs the demo's nightly reset. A migration that touches `items` must keep it green.
 - `test/zz-oauth-limits.test.mjs` uses the limits up and must stay the last file (alphabetical order) – share one registered
   client per test file (`oauthConnect(name, clientId)`).
 
@@ -56,10 +59,10 @@ the guard rails: what breaks silently when it is missed.
 - Setup guide for people new to Cloudflare in both languages: `docs/SETUP.md` ↔ `docs/SETUP.de.md` – keep in sync. User-facing
   setup docs use the placeholder `<your-address>` / `<deine-adresse>`, never the author's instance.
 - Held twice – keep in sync (`src/worker.js` ↔ `src/ui.html` unless named): `SIZED_KINDS`/`EFFORTS`/`BENEFITS`;
-  `MAX_SOURCES`; `MAX_ALSO_IN`; `MAX_LABELS`/`LABEL_MAX`/`LABEL_RE`; the sub-item regex `CHECK_LINE_RE`
-  (`parseChecks`); reference keys (`itemKey`, `waitKeys`, `keyLabel` ↔ `waitKey`, `keyRef`); `repoList`; footer markers
-  (`groupMark` ↔ `mark`); `TITLE_TARGET` and `BODY_HINT_AT` (`src/mcp.js` ↔ `src/ui.html`); `UNDO_FIELDS` (page) ⊆
-  `EXPECT_COLS` (worker); `const UI_VERSION` in `src/ui.html` holds its placeholder exactly once; `demo/data.mjs` ↔
+  `REVIEW_KINDS`, `REVIEW_NOTE_MAX`, `MEASURE_KINDS`, `RESOLUTIONS`, `warningState`, the statuses (also `STATUS` in `src/mcp.js`); `MAX_SOURCES`; `MAX_ALSO_IN`; `MAX_LABELS`/`LABEL_MAX`/`LABEL_RE`; the sub-item regex `CHECK_LINE_RE`
+  (`parseChecks`); the order of Next (`nextItems` in `src/next-footer.js` ↔ `nextQueue`); reference keys (`itemKey`, `waitKeys`, `keyLabel` ↔ `waitKey`, `keyRef`); `repoList`; footer markers
+  (`groupMark` ↔ `mark`); `TITLE_TARGET` and `BODY_HINT_AT` (`src/mcp.js` ↔ `src/ui.html`);
+  `DECISION_KIND`/`DECIDERS`/`isProvisional`/`oldOutcome`; `UNDO_FIELDS` (page) ⊆ `EXPECT_COLS` (worker); `const UI_VERSION` in `src/ui.html` holds its placeholder exactly once; `demo/data.mjs` ↔
   `demo/data.en.mjs`; `demo/data.mjs` ↔ the event format in `src/worker.js`.
 
 ## Features – read the file in `docs/dev/` first
@@ -68,6 +71,10 @@ the guard rails: what breaks silently when it is missed.
   changes to the web app: `docs/dev/demo.md` (`demo/`, `[env.demo]` in `wrangler.toml`, `guestGuard` in `src/worker.js`).
 - OAuth endpoints, limits, connected apps (W6, W7, I25, migration 0012) – `issueTokens` writes only while its code or
   refresh token still exists: `docs/dev/oauth.md` (`src/oauth.js`).
+- Review pile A89 (migration 0015) – status `review` + `review_note`, open until the user says it is fine; the worker must run
+  without the migration; statuses are listed in five places (sync test): `docs/dev/review.md`.
+- Warnings A91 (migration 0016) – `mitigates` on A/I, `resolution`/`result` on a closed W; a warning's measures are computed, nothing
+  closes by itself: `docs/dev/warnings.md`.
 - Sub-items D16 – a checklist in the body of an action, max 8 on the server: `docs/dev/items.md` (`parseChecks`).
 - Effort and benefit D21 – A and I only; `confirmed` only when the user named them: `docs/dev/items.md`.
 - Short titles D23 and brief descriptions D25 – hints, no hard limits: `docs/dev/items.md` (`titleHint`, `bodyHint`).
@@ -91,5 +98,8 @@ the guard rails: what breaks silently when it is missed.
 - Empty fields in the edit dialog I34 – fixed order, nothing moves: `docs/dev/web-app.md` (`optCell`).
 - Web app version A124 – keep exactly one placeholder; outdated pages get 409 `client_outdated`: `docs/dev/web-app.md`.
 - Installable app (PWA), retired categories: `docs/dev/web-app.md` (`src/pwa.js`).
-- Footer delta A121, footer bar in the board A134, instance settings: `docs/dev/footer.md` (`buildFooter`, `groupMark`).
+- Decision log A92 (migration 0017) – a decision of the AI is `done` but in the review pile until confirmed (`isProvisional`); lists take it along
+  with `pile=1`: `docs/dev/decisions.md` (`decisionChanges`, `decisionBox`).
+- Footer delta A121, footer bar in the board A134, layout "changes" D38, instance settings: `docs/dev/footer.md` (`buildFooter`, `groupMark`,
+  `src/next-footer.js`).
   Who controls what (prompt vs. server vs. settings) is explained in `docs/PROMPT.md` → "Wozu der Prompt?".

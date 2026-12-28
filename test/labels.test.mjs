@@ -1,7 +1,7 @@
 // Labels on items (decision D48) and several repositories per project (A168): API and MCP.
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
-import { api, mcp, freshProject, item, events, refOf } from "./helpers.mjs";
+import { api, mcp, mcpRaw, freshProject, item, events, refOf } from "./helpers.mjs";
 
 const add = (slug, body) => api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", owner: "ai", ...body } });
 const refs = (items) => items.map((i) => i.ref).sort();
@@ -147,6 +147,27 @@ describe("labels over MCP (D48)", () => {
     const del = await mcp("cotrack_labels", { project: p, from: "megaminer", to: "" });
     assert.match(del.text, /(entfernt|removed)/);
     assert.match((await mcp("cotrack_labels", { project: p })).text, /keine Labels|no labels/);
+  });
+});
+
+describe("label, project of its own or also_in (D50)", () => {
+  it("the rule of thumb stands where the AI decides, in both languages", async () => {
+    const before0 = (await api("/settings")).body;
+    try {
+      for (const language of ["de", "en"]) {
+        await api("/settings", { method: "PATCH", body: { language } });
+        const tools = Object.fromEntries((await mcpRaw("tools/list")).tools.map((t) => [t.name, t]));
+        const de = language === "de";
+        for (const name of ["cotrack_add", "cotrack_update"]) {
+          const { labels, also_in } = tools[name].inputSchema.properties;
+          assert.match(labels.description, de ? /Teilbereich innerhalb des Projektziels.*eigenes Projekt/ : /part within the project's goal.*project of its own/, `${language} ${name}`);
+          assert.match(also_in.description, de ? /nicht für bloß verwandte Themen/ : /not for merely related topics/, `${language} ${name}`);
+        }
+        assert.match(tools.cotrack_project_create.description, de ? /Faustregel: eigenes Projekt/ : /Rule of thumb: a project of its own/);
+      }
+    } finally {
+      await api("/settings", { method: "PATCH", body: { language: before0.stored.includes("language") ? before0.settings.language : null } });
+    }
   });
 });
 

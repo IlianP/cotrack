@@ -157,7 +157,7 @@ Ohne Terminal geht das auch im Browser: <https://dash.cloudflare.com> → **Work
    „KI“ protokolliert.
 4. Den passenden Prompt einspielen: [PROMPT.md](PROMPT.md) (Teil 1 + Teil 2) –
    [wozu es ihn braucht](PROMPT.md#wozu-der-prompt--wer-regelt-was), obwohl cotrack einen Server hat.
-5. Optional: in der Web-App ☰ → **Chat-Fußzeile → Anpassen** – Layout der Fußzeile (eine Zeile je Gruppe oder alles in einer Zeile) und
+5. Optional: in der Web-App ☰ → **Chat-Fußzeile → Anpassen** – Layout der Fußzeile (eine Zeile je Gruppe, alles in einer Zeile oder nur Änderungen und nächster Schritt) und
    die Kennzeichen für deine Punkte und die der KI (Standard 👤 / 🤖).
 
 ## Nur im Browser: GitHub + Cloudflare-Dashboard
@@ -207,4 +207,5 @@ Optional kann Cloudflare bei jedem Push automatisch veröffentlichen: Repository
 | Web-App sagt „unauthorized“ | Token falsch kopiert oder Schritt 7 (Token hinterlegen) fehlt. |
 | Fehler „no such table“ | `npm run db:migrate` wurde nicht ausgeführt. |
 | npm warnt `EBADENGINE`, oder wrangler startet nicht | Node.js ist zu alt – aktuelle LTS-Version installieren (22 oder neuer). |
+| `review_unavailable` oder `warnings_unavailable` (etwas wird „zur Abnahme“ gesetzt, eine Maßnahme verknüpft, eine Warnung akzeptiert) | Ebenso: Nach dem Update fehlt `npm run db:migrate`. Alles andere läuft weiter. |
 | „Chat-Fußzeile anpassen“ meldet „Noch nicht verfügbar … Migration“ | Nach dem Update fehlt `npm run db:migrate`. |

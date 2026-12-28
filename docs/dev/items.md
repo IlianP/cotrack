@@ -46,7 +46,8 @@ Developer notes moved out of `CLAUDE.md` (A174): sub-items, effort and benefit, 
   `askYes`) filters board, Next, Ketten and statistics (`labelOk`, `state.labels`, per project in `cotrack.filters`); the edit
   dialog's `labelPicker` (generic `chipPicker`, shared with `alsoInPicker`) suggests by part of the name (`labelMatches`).
   Sort and label menus are `position: fixed` popovers outside the bars (`placePop`), which would clip them. When to use a
-  label, a project of its own or "also in" is still open (D50).
+  label, a project of its own or "also in" (D50): the rule of thumb is in the methodology and in the descriptions of `labels`, `also_in` and
+  `cotrack_project_create` (test in `test/labels.test.mjs`).
 - Several sources (decision D36, methodology v2.16): `source` holds up to `MAX_SOURCES` (3) lines, one source each – `normSource`
   in `src/worker.js` trims, drops blank lines and repeats, refuses more (400 `too_many_sources`); `sourceLines` in `src/ui.html`.
   `MAX_SOURCES` exists in both – keep them in sync. Card and Next show one link per line, the edit dialog a multi-line field

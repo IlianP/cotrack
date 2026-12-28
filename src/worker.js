@@ -8,12 +8,32 @@ import UI_HTML from "./ui.html";
 import { pwaResponse } from "./pwa.js";
 import { handleMcp } from "./mcp.js";
 import { handleOAuth, listConnections, endConnections } from "./oauth.js";
+import { changesFooter } from "./next-footer.js";
 import { seedStatements } from "../demo/data.mjs";
 import { DEMO_SLUGS_ALL as DEMO_SLUGS, contentAll } from "../demo/data.en.mjs"; // German and English (A132)
 
-const STATUSES = ["open", "doing", "blocked", "done", "dropped"];
-const OPEN = ["open", "doing", "blocked"];
+const STATUSES = ["open", "doing", "blocked", "review", "done", "dropped"];
+const OPEN = ["open", "doing", "blocked", "review"];
 const CLOSED = ["done", "dropped"];
+const OPEN_SQL = OPEN.map((s) => `'${s}'`).join(","); // for "status IN (…)"
+export const isOpenItem = (i) => OPEN.includes(i.status);
+// Review pile (A89, D28, migration 0015): "review" = the AI has delivered, the human checks – open until they say it is fine.
+// Only actions. review_note: in review how to check it; on an item that is open again what is missing (see keepsNote).
+// REVIEW_KINDS and REVIEW_NOTE_MAX exist in src/ui.html too – keep them in sync.
+const REVIEW_KINDS = ["A"];
+const REVIEW_NOTE_MAX = 500;
+// Warnings get an answer (A91, D28, migration 0016): an action or idea names the warnings it is a measure against (mitigates);
+// a closed warning says how it ended (resolution) and why (result). See warningState. MEASURE_KINDS and RESOLUTIONS exist in
+// src/ui.html too – keep them in sync.
+const WARNING_KIND = "W";
+const MEASURE_KINDS = ["A", "I"];
+const RESOLUTIONS = ["accepted", "mitigated", "occurred"];
+const RESULT_MAX = 1000;
+// Decision log (A92, D28, migration 0017): a closed decision says what was decided (result), why (rationale) and by whom
+// (decided_by); one the AI made is provisional until the human confirms it (confirmed_by) – see decisionChanges, isProvisional.
+// DECISION_KIND and DECIDERS exist in src/ui.html too – keep them in sync.
+const DECISION_KIND = "D";
+const DECIDERS = ["user", "ai"];
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const KIND_RE = /^[A-Z]{1,4}$/;
 const REF_RE = /^([A-Z]{1,4})(\d{1,6})$/;
@@ -36,7 +56,16 @@ export const LANGS = ["de", "en"];
 const TEXT = {
   de: {
     owners: { user: "Du", ai: "KI" },
-    statuses: { open: "offen", doing: "in Arbeit", blocked: "blockiert", done: "erledigt", dropped: "verworfen" },
+    statuses: { open: "offen", doing: "in Arbeit", blocked: "blockiert", review: "zur Abnahme", done: "erledigt", dropped: "verworfen" },
+    resolutions: { accepted: "akzeptiert", mitigated: "entschärft", occurred: "eingetreten" },
+    provisional: "vorläufig",
+    objection: "Einwand",
+    decisionsHeading: "# Entscheidungen",
+    decisionsNone: "Noch keine Entscheidungen.",
+    decisionResult: "Ergebnis",
+    decisionRationale: "Begründung",
+    decisionBy: (by, confirmed, saidByAi) => `Entschieden von ${by === "ai" ? "der KI" : "dir"}${by !== "ai" ? "" : confirmed ? ", von dir bestätigt" : " – vorläufig, noch nicht bestätigt"}${saidByAi ? " (laut KI)" : ""}`,
+    decisionUnknown: "Kein Ergebnis festgehalten.",
     none: "(keine)",
     statusHeading: "## Offene Punkte",
     statusAsOf: "Stand",
@@ -46,7 +75,16 @@ const TEXT = {
   },
   en: {
     owners: { user: "You", ai: "AI" },
-    statuses: { open: "open", doing: "in progress", blocked: "blocked", done: "done", dropped: "dropped" },
+    statuses: { open: "open", doing: "in progress", blocked: "blocked", review: "for review", done: "done", dropped: "dropped" },
+    resolutions: { accepted: "accepted", mitigated: "mitigated", occurred: "occurred" },
+    provisional: "provisional",
+    objection: "objection",
+    decisionsHeading: "# Decisions",
+    decisionsNone: "No decisions yet.",
+    decisionResult: "Outcome",
+    decisionRationale: "Rationale",
+    decisionBy: (by, confirmed, saidByAi) => `Decided by ${by === "ai" ? "the AI" : "you"}${by !== "ai" ? "" : confirmed ? ", confirmed by you" : " – provisional, not confirmed yet"}${saidByAi ? " (according to the AI)" : ""}`,
+    decisionUnknown: "No outcome recorded.",
     none: "(none)",
     statusHeading: "## Open points",
     statusAsOf: "As of",
@@ -64,11 +102,16 @@ export const kindName = (k, lang) => (lang === "en" && k.name === KIND_DE_NAMES[
 const FOOTER_OWNER_LABELS = { user: "👤", ai: "🤖" };
 // A group marker gets a ":" only when it ends in text ("Du:", "KI:"); emoji markers stand alone like 💡 and ⚠️.
 const groupMark = (label) => (/[\p{L}\p{N}]$/u.test(label) ? `${label}:` : label);
-// Footer wording per language (`lang=de|en`, default de): only the "new / done" short line.
-const FOOTER_DELTA_LABELS = { de: { created: "neu", done: "erledigt" }, en: { created: "new", done: "done" } };
+// Footer wording per language (`lang=de|en`, default de): the short line "new / for review / done" and the review counter at
+// the end of the human's group ("☑ 9 prüfen", A89) – one number instead of nine entries.
+const FOOTER_DELTA_LABELS = { de: { created: "neu", review: "zur Abnahme", done: "erledigt" }, en: { created: "new", review: "for review", done: "done" } };
+// Warnings with a measure under way are only counted as well (A91): "⚠️ W4 Zuordnung (+1 mit Maßnahme)".
+const FOOTER_COVERED = { de: (n) => `${n} mit Maßnahme`, en: (n) => `${n} with a measure` };
+const FOOTER_REVIEW = { de: (n) => `☑ ${n} prüfen`, en: (n) => `☑ ${n} to review` };
 // Footer layout (decided 2026-11-06): "multi" = one line per group (👤 / 🤖 / 💡 / ⚠️),
 // "single" = everything in one line. Built-in default only: since v2.7 the human picks the default in the
 // web app (setting `footer_layout`), and a `layout` parameter in a request wins over both.
+// "changes" (D38) = what this session changed and the next steps, with links – src/next-footer.js.
 const FOOTER_LAYOUT_DEFAULT = "multi";
 // Instance settings (table `settings`, migration 0006; web app ☰ → Chat-Fußzeile → Anpassen). A missing row – or a database
 // without the table – means these built-in defaults.
@@ -336,6 +379,8 @@ async function route(req, db, url, actor, { guest = false } = {}) {
       layout: normLayout(q.get("layout")),
       lang: optLang(q.get("lang")),
       label: q.get("label") || null,
+      origin: url.origin,
+      session: q.get("session") || null,
     });
     if (q.get("format") === "text") return plain(textLine);
     return json({ footer: textLine });
@@ -354,7 +399,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
     if (q.get("format") === "text") {
       return plain(itemsAsText(items, await listKinds(db, true), { withProject: true, lang: await langFor(db, q), codes: await projectCodes(db) }));
     }
-    return json({ items });
+    return json({ items: await annotateSaidBy(db, items) });
   }
 
   if (seg[0] === "projects") {
@@ -381,7 +426,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
             const [kinds, lang, codes] = await Promise.all([listKinds(db, true), langFor(db, q), projectCodes(db)]);
             return plain(itemsAsText(items, kinds, { lang, viewSlug: project.slug, codes, label: q.get("label") }));
           }
-          return json({ items });
+          return json({ items: await annotateSaidBy(db, items) });
         }
         if (method === "POST") return json({ item: await createItem(db, project, await readJson(req), actor) }, 201);
       }
@@ -391,7 +436,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
       }
       const item = await getItemByRef(db, project.slug, seg[3]);
       if (seg.length === 4) {
-        if (method === "GET") return json({ item });
+        if (method === "GET") return json({ item: (await annotateSaidBy(db, await annotateMeasures(db, [item])))[0] });
         if (method === "PATCH") return json({ item: await updateItem(db, project, item, await readJson(req), actor) });
         if (method === "DELETE") return json({ deleted: await deleteItem(db, project, item, actor) });
       }
@@ -425,6 +470,8 @@ async function route(req, db, url, actor, { guest = false } = {}) {
           layout: normLayout(q.get("layout")),
           lang: optLang(q.get("lang")),
           label: q.get("label") || null,
+          origin: url.origin,
+          session: q.get("session") || null,
         });
         if (q.get("format") === "text") return plain(textLine);
         return json({ footer: textLine });
@@ -437,6 +484,10 @@ async function route(req, db, url, actor, { guest = false } = {}) {
           projectCodes(db),
         ]);
         return plain(buildStatusMarkdown(project, items, kinds, url.origin, lang, codes), "text/markdown; charset=utf-8");
+      }
+      if (sub === "decisions.md") { // the decision log (A92)
+        const [items, lang] = await Promise.all([listItems(db, { project: project.slug, status: "closed", kind: DECISION_KIND }), langFor(db, q)]);
+        return plain(buildDecisionsMarkdown(project, await annotateSaidBy(db, items), url.origin, lang), "text/markdown; charset=utf-8");
       }
     }
   }
@@ -490,20 +541,38 @@ export async function linkedScope(db, slug) {
       .all();
     for (const r of results) if (waitKeys(r).some((k) => shownHere.has(k))) keys.add(itemKey(r));
   }
+  // Measures of a warning shown here (A91): what they are and whether they are done is part of what this project shows.
+  const warnings = shared.filter((x) => x.r.match(REF_RE)?.[1] === WARNING_KIND);
+  if (warnings.length) {
+    try {
+      const { results } = await db
+        .prepare("SELECT project_slug, kind || seq AS ref, mitigates FROM items WHERE mitigates IS NOT NULL AND project_slug IN (SELECT value FROM json_each(?))")
+        .bind(JSON.stringify([...new Set(warnings.map((x) => x.s))]))
+        .all();
+      for (const r of results) if (refList(r.mitigates).some((w) => shownHere.has(`${r.project_slug}:${w}`))) keys.add(itemKey(r));
+    } catch (err) {
+      if (!missingWarnings(err)) throw err; // before migration 0016 there are none
+    }
+  }
   // A removed dependency – or a deleted (or restored) item that had one – is only (or also) left in its event:
   // waiting_on_was (or the deleted item's snapshot). Match it against ours ("slug:A1" from other projects) and against
   // the items shown here ("A1" from their home project), so the version still moves and cotrack_changes reports it.
   const was = `(CASE WHEN json_valid(events.data) THEN ',' || COALESCE(json_extract(events.data, '$.waiting_on_was'),
     CASE WHEN events.action IN ('deleted', 'restored') THEN json_extract(events.data, '$.waiting_on') END) || ',' END)`;
+  // Likewise a measure taken away or deleted: only its event still names the warning (mitigates_was, or the deleted item's snapshot).
+  const against = `(CASE WHEN json_valid(events.data) THEN ',' || COALESCE(json_extract(events.data, '$.mitigates_was'),
+    CASE WHEN events.action = 'deleted' THEN json_extract(events.data, '$.mitigates') END) || ',' END)`;
   const where = [
     "events.project_slug = ?",
     "(events.data LIKE '%\"also_in%' AND events.data LIKE ?)",
     "events.project_slug || ':' || events.item_ref IN (SELECT value FROM json_each(?))",
     `(events.data LIKE '%waiting_on%' AND (${was} LIKE ? OR EXISTS (SELECT 1 FROM json_each(?) j
       WHERE events.project_slug = json_extract(j.value, '$.s') AND ${was} LIKE '%,' || json_extract(j.value, '$.r') || ',%')))`,
+    `(events.data LIKE '%"mitigates%' AND EXISTS (SELECT 1 FROM json_each(?) j
+      WHERE events.project_slug = json_extract(j.value, '$.s') AND ${against} LIKE '%,' || json_extract(j.value, '$.r') || ',%'))`,
   ].join(" OR ");
   // JSON lists keep the number of bound values small (D1 allows 100 per query).
-  return { where, args: [slug, `%${slug}%`, JSON.stringify([...keys]), `%,${slug}:%`, JSON.stringify(shared)] };
+  return { where, args: [slug, `%${slug}%`, JSON.stringify([...keys]), `%,${slug}:%`, JSON.stringify(shared), JSON.stringify(warnings)] };
 }
 
 // ?after= (newer than, for catching up) and ?before= (older than, for paging back); newest first, at most 500.
@@ -624,7 +693,7 @@ export async function buildStats(db, { project = null, projects = null, tz = 0, 
   const dayNum = (key) => Date.parse(key + "T00:00:00Z") / DAY_MS;
   const key = (slug, ref) => slug + ":" + ref;
   const byKey = new Map(items.map((i) => [key(i.project_slug, i.ref), i]));
-  const isOpen = (i) => OPEN.includes(i.status);
+  const isOpen = isOpenItem;
   const ownerOf = (i) => {
     const k = kindBy.get(i.kind);
     return k?.actionable ? i.owner || k.default_owner || "user" : null;
@@ -810,7 +879,7 @@ export async function buildStats(db, { project = null, projects = null, tz = 0, 
   const forecast = {};
   for (const owner of ["user", "ai"]) {
     const mine = items.filter((i) => i.kind === "A" && ownerOf(i) === owner);
-    const open = mine.filter(isOpen);
+    const open = mine.filter((i) => isOpen(i) && i.status !== "review"); // in review the work is done
     const recent = mine.filter((i) => i.status === "done" && i.closed_at && i.effort && dayNum(dayKey(i.closed_at)) >= paceFrom);
     const hours = (xs) => xs.reduce((s, i) => s + (EFFORT_HOURS[i.effort] || 0), 0);
     const pace = hours(recent) / 4;
@@ -856,7 +925,7 @@ export async function listProjects(db, includeArchived) {
   const { results } = await db
     .prepare(
       `SELECT p.*,
-         (SELECT COUNT(*) FROM items i WHERE i.project_slug = p.slug AND i.status IN ('open','doing','blocked')) AS open_count
+         (SELECT COUNT(*) FROM items i WHERE i.project_slug = p.slug AND i.status IN (${OPEN_SQL})) AS open_count
        FROM projects p WHERE p.archived = 0 OR ? = 1 ORDER BY p.updated_at DESC`,
     )
     .bind(includeArchived ? 1 : 0)
@@ -1051,6 +1120,7 @@ function filtersFrom(q) {
     owner: q.get("owner") ? normOwner(q.get("owner")) : null,
     q: q.get("q") || null,
     label: q.get("label") || null, // D48: one or several labels (comma separated) – items with any of them
+    pile: q.get("pile") === "1", // A92: with status open or review also the AI's decisions that wait for a yes
   };
 }
 
@@ -1061,8 +1131,11 @@ export async function listItems(db, f) {
   try {
     return await listItemsIn(db, f);
   } catch (err) {
+    // A migration is not applied yet: the same list without what needs its columns – 0016 and 0017: no outcomes to search, nothing
+    // provisional to add (A92); 0014: no labels to filter or search.
+    if (!f.noLog && (missingWarnings(err) || missingDecisions(err))) return listItems(db, { ...f, noLog: true });
     if (f.noLabels || !missingLabels(err)) throw err;
-    return listItemsIn(db, { ...f, noLabels: true }); // migration 0014 not applied yet: no labels to filter or search
+    return listItems(db, { ...f, noLabels: true });
   }
 }
 async function listItemsIn(db, f) {
@@ -1086,7 +1159,11 @@ async function queryItems(db, f) {
     where.push("i.project_slug = ?");
     args.push(f.project);
   }
-  if (f.status === "open") where.push("i.status IN ('open','doing','blocked')");
+  // f.pile (A92): the AI's provisional decisions come along – closed, but they still need the human (isProvisional).
+  if (f.pile && !f.noLog && ["open", "review"].includes(f.status)) {
+    where.push(`(i.status ${f.status === "open" ? `IN (${OPEN_SQL})` : "= 'review'"}
+      OR (i.kind = '${DECISION_KIND}' AND i.status = 'done' AND i.decided_by = 'ai' AND i.confirmed_by IS NULL))`);
+  } else if (f.status === "open") where.push(`i.status IN (${OPEN_SQL})`);
   else if (f.status === "closed") where.push("i.status IN ('done','dropped')");
   else if (STATUSES.includes(f.status)) {
     where.push("i.status = ?");
@@ -1108,15 +1185,15 @@ async function queryItems(db, f) {
     args.push(...wanted.map((l) => `%,${likeEscape(l)},%`));
   }
   if (f.q) {
-    // "#mine" searches the labels only; any other text also finds itself in a label.
+    // "#mine" searches the labels only; any other text also finds itself in a label, an outcome or its rationale (A92).
     const tag = f.q.match(/^#+(.+)/);
     if (tag && !f.noLabels) {
       where.push("i.labels LIKE ? ESCAPE '\\'");
       args.push(`%${likeEscape(tag[1].trim().toLowerCase())}%`);
     } else {
-      where.push(`(i.title LIKE ? OR i.short LIKE ? OR i.body LIKE ? OR i.source LIKE ?${f.noLabels ? "" : " OR i.labels LIKE ?"})`);
+      where.push(`(i.title LIKE ? OR i.short LIKE ? OR i.body LIKE ? OR i.source LIKE ?${f.noLabels ? "" : " OR i.labels LIKE ?"}${f.noLog ? "" : " OR i.result LIKE ? OR i.rationale LIKE ?"})`);
       const like = `%${f.q}%`;
-      args.push(like, like, like, like, ...(f.noLabels ? [] : [like]));
+      args.push(like, like, like, like, ...(f.noLabels ? [] : [like]), ...(f.noLog ? [] : [like, like]));
     }
   }
   // Within a kind, a project's own items come before those shown from other projects.
@@ -1133,7 +1210,7 @@ export async function successorsOf(db, slug, ref) {
   const { results } = await db
     .prepare(
       `SELECT project_slug, kind || seq AS ref FROM items
-       WHERE status IN ('open','doing','blocked')
+       WHERE status IN (${OPEN_SQL})
          AND ((project_slug = ? AND ',' || waiting_on || ',' LIKE ?) OR ',' || waiting_on || ',' LIKE ?)
        ORDER BY project_slug != ?, project_slug, kind, seq`,
     )
@@ -1215,7 +1292,7 @@ export async function annotateLinks(db, items) {
     ? await db
         .prepare(
           `SELECT project_slug, kind || seq AS ref, waiting_on FROM items
-           WHERE status IN ('open','doing','blocked') AND waiting_on IS NOT NULL
+           WHERE status IN (${OPEN_SQL}) AND waiting_on IS NOT NULL
              AND (waiting_on LIKE '%:%' OR project_slug IN (${slugs.map(() => "?").join(",")}))`,
         )
         .bind(...slugs)
@@ -1231,7 +1308,73 @@ export async function annotateLinks(db, items) {
     it.ext_open = waitKeys(it).filter((k) => !inList.has(k) && (!status.has(k) || OPEN.includes(status.get(k))));
     it.ext_next = next.get(itemKey(it)) || [];
   }
+  return annotateMeasures(db, items);
+}
+
+// measures of a warning (A91) = the actions and ideas of its project that name it in `mitigates` – not the dropped ones, and not
+// a converted idea (the action it became carries the link on). [{ ref, kind, status, title }]; left out before migration 0016.
+export async function annotateMeasures(db, items) {
+  const warnings = items.filter((i) => i.kind === WARNING_KIND && i.mitigates !== undefined);
+  if (!warnings.length) return items;
+  const { results } = await db
+    .prepare(
+      `SELECT project_slug, kind, kind || seq AS ref, status, title, mitigates FROM items
+       WHERE mitigates IS NOT NULL AND converted_to IS NULL AND status != 'dropped' AND project_slug IN (SELECT value FROM json_each(?))
+       ORDER BY kind, seq`,
+    )
+    .bind(JSON.stringify([...new Set(warnings.map((i) => i.project_slug))]))
+    .all();
+  for (const w of warnings) {
+    w.measures = results
+      .filter((m) => m.project_slug === w.project_slug && refList(m.mitigates).includes(w.ref))
+      .map(({ ref, kind, status, title }) => ({ ref, kind, status, title }));
+  }
   return items;
+}
+
+// Who wrote down the human's word on a decision (A92) – that they made it, or their yes to one of the AI: said_by "ai" is shown as
+// "laut KI". The event that says so knows the actor, so it needs no column. (A rationale the AI adds later does not make it its word.)
+export async function annotateSaidBy(db, items) {
+  const said = items.filter((i) => i.kind === DECISION_KIND && i.status === "done" && (i.decided_by === "user" || i.confirmed_by));
+  if (!said.length) return items;
+  const has = (f) => `json_type(e.data, '$.${f}') IS NOT NULL`;
+  const { results } = await db
+    .prepare(
+      `SELECT e.project_slug || ':' || e.item_ref AS key, e.actor, MAX(e.id) FROM json_each(?) j
+       JOIN events e ON e.project_slug = json_extract(j.value, '$[0]') AND e.item_ref = json_extract(j.value, '$[1]')
+       WHERE e.action NOT IN ('deleted', 'restored')
+         AND (${has("decided_by")} OR ${has("confirmed_by")} OR ${has("result")} OR (e.actor = 'user' AND ${has("rationale")}))
+       GROUP BY e.project_slug, e.item_ref`,
+    )
+    .bind(JSON.stringify(said.map((i) => [i.project_slug, i.ref])))
+    .all();
+  const by = new Map(results.map((r) => [r.key, r.actor]));
+  for (const i of said) i.said_by = by.get(itemKey(i)) ?? null;
+  return items;
+}
+
+// Where an open warning stands (A91): "open" = no measure yet, "idea" = only ideas, "measure" = an action is under way,
+// "check" = its measures are done – is it settled? null: closed, no warning, or not known. Same function in src/ui.html.
+export function warningState(it) {
+  if (it.kind !== WARNING_KIND || !isOpenItem(it) || !it.measures) return null;
+  if (!it.measures.length) return "open";
+  const live = it.measures.filter(isOpenItem);
+  return !live.length ? "check" : live.every((m) => m.kind === "I") ? "idea" : "measure";
+}
+
+// A decision the AI made (A92) and the human has not confirmed yet: closed, so it holds nothing up, but in the review pile.
+// Same function in src/ui.html.
+export function isProvisional(it) {
+  return it.kind === DECISION_KIND && it.status === "done" && it.decided_by === "ai" && !it.confirmed_by;
+}
+
+// A decision closed before there was a log (A92) tells its outcome in the description – "Entschieden (16.12.): …", "Ergebnis: …",
+// "Outcome …": from that line to the end of the paragraph, on one line; null when there is none. Same function in src/ui.html.
+function oldOutcome(it) {
+  if (it.result) return null;
+  const body = String(it.body || "");
+  const at = body.search(/^[ \t]*(?:(?:entschieden|ergebnis|decided|outcome)(?!\p{L})|(?:entscheidung|decision)\s*[:(])/imu);
+  return at < 0 ? null : body.slice(at).split(/\n\s*\n/)[0].replace(/\s+/g, " ").trim();
 }
 
 function parseRef(ref) {
@@ -1276,7 +1419,8 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
     body: text(input.body, "body", 20000),
     // Without an explicit owner, actionable items belong to whoever creates them.
     owner: "owner" in input ? normOwner(input.owner) : (kind.default_owner ?? (kind.actionable ? actor : null)),
-    status: normStatus(input.status ?? "open"),
+    // a decision recorded with who made it is made (A92)
+    status: normStatus(input.status ?? (kind.code === DECISION_KIND && input.decided_by ? "done" : "open")),
     waiting_on: await normWaiting(db, input.waiting_on, project.slug),
     source: normSource(input.source),
     due: normDate(input.due),
@@ -1287,6 +1431,11 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
   };
   row.closed_at = CLOSED.includes(row.status) ? t : null;
   assertCheckLimit(kind.code, row.body);
+  // Delivered but not tracked before: created right in review (A89); the column is only written then (migration 0015).
+  if (row.status === "review") {
+    row.review_note = reviewNote(input.review_note);
+    assertReview(kind.code, row.review_note, actor);
+  } else if (reviewNote(input.review_note)) throw new HttpError(400, "invalid_field", "review_note (only with status review)");
   // Only written when given, so the insert also works on a database without migration 0009 as long as nobody sizes.
   const effort = normEffort(input.effort), benefit = normBenefit(input.benefit);
   if (effort || benefit) {
@@ -1299,6 +1448,14 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
   // … and labels (migration 0014, D48).
   const labels = normLabels(input.labels);
   if (labels) row.labels = labels;
+  // … and the warnings it is a measure against (migration 0016, A91); an accepted idea hands them on.
+  const mitigates = inherit?.mitigates && MEASURE_KINDS.includes(kind.code) ? inherit.mitigates : await normMitigates(db, input.mitigates, project.slug, kind.code);
+  if (mitigates) row.mitigates = mitigates;
+  // … and a decision already made, with its outcome (migration 0017, A92).
+  if (input.resolution || (input.result && kind.code !== DECISION_KIND)) throw new HttpError(400, "invalid_field", "resolution and result belong to closing a warning (PATCH)");
+  const made = kind.code === DECISION_KIND && row.status === "done" && (await hasColumn(db, "decided_by"));
+  if (made || DECISION_COLS.some((c) => input[c])) Object.assign(row, decisionChanges({ kind: kind.code, status: "open" }, input, { status: row.status }, actor));
+  else if (input.confirmed === true && kind.code === DECISION_KIND) throw new HttpError(400, "invalid_field", "confirmed needs decided_by ai");
   // Where it was created (D35, migration 0011); a conversion keeps where the idea came from.
   const session = normSession(input.session);
   const firstSession = inherit?.first_session ?? session, lastSession = session ?? inherit?.last_session ?? null;
@@ -1353,6 +1510,8 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
       .bind(project.slug, actor, JSON.stringify({ title: row.title, owner: row.owner, status: row.status,
         ...(row.sized_by ? { effort: row.effort, benefit: row.benefit, sized_by: row.sized_by } : {}),
         ...(row.also_in ? { also_in: row.also_in } : {}), ...(row.labels ? { labels: row.labels } : {}),
+        ...(row.review_note ? { review_note: row.review_note } : {}), ...(row.mitigates ? { mitigates: row.mitigates } : {}),
+        ...Object.fromEntries(DECISION_COLS.filter((c) => row[c]).map((c) => [c, row[c]])),
         ...(session ? { session } : {}), ...clientNote(client) }), t, row.id),
   );
   stmts.push(touchProject(db, project.slug, t));
@@ -1362,7 +1521,8 @@ export async function createItem(db, project, input, actor, { sizedBy = null, in
 
 // expect (optional, e.g. from undo in the web app): { field: value } the item must still hold when the update is written;
 // compared in the UPDATE itself, so a change by someone else in between is not overwritten (409 conflict instead).
-const EXPECT_COLS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "labels", "effort", "benefit", "sized_by", "last_session"];
+const EXPECT_COLS = ["title", "short", "body", "owner", "status", "waiting_on", "source", "due", "also_in", "labels", "effort", "benefit", "sized_by", "last_session", "review_note", "mitigates", "resolution", "result",
+  "rationale", "decided_by", "confirmed_by"];
 const SESSION_COLS = ["first_session", "last_session"];
 function expectPredicate(input, item) {
   const e = input.expect;
@@ -1386,6 +1546,10 @@ export async function updateItem(db, project, item, input, actor, { client } = {
   // Sub-item texts in order when the request arrived: a retry may only re-apply the selectors if they still mean the same lines.
   const layout = (it) => JSON.stringify(parseChecks(it.body).map((c) => c.text));
   const firstLayout = ticking ? layout(item) : null;
+  // A resolution closes the warning (A91), so the status may be left out.
+  if (input.resolution && !("status" in input)) input = { ...input, status: "done" };
+  // … and saying who decided closes the decision (A92).
+  if (item.kind === DECISION_KIND && input.decided_by && !("status" in input)) input = { ...input, status: "done" };
   // Ticking rewrites the body on the server; if it changed in between (another client), read again and retry.
   for (let attempt = 0; ; attempt++) {
     const t = now();
@@ -1443,6 +1607,17 @@ export async function updateItem(db, project, item, input, actor, { client } = {
         set("closed_at", CLOSED.includes(st) ? t : null);
       }
     }
+    if ("review_note" in input || "status" in changes) {
+      const had = item.review_note ?? null; // undefined before migration 0015
+      const note = "review_note" in input ? reviewNote(input.review_note) : keepsNote(item.status, changes.status) ? had : null;
+      if (note !== had) changes.review_note = note;
+      if ((changes.status ?? item.status) === "review") assertReview(item.kind, note, actor);
+    }
+    if ("mitigates" in input) {
+      const mitigates = await normMitigates(db, input.mitigates, item.project_slug, item.kind, { known: item.mitigates, undo: input.undo });
+      if (mitigates !== (item.mitigates ?? null)) changes.mitigates = mitigates; // undefined before migration 0016
+    }
+    Object.assign(changes, resolutionChanges(item, input, changes), decisionChanges(item, input, changes, actor));
     if ("body" in changes && !ticks) assertCheckLimit(item.kind, changes.body);
     const cols = Object.keys(changes);
     if (!cols.length) return item;
@@ -1467,6 +1642,9 @@ export async function updateItem(db, project, item, input, actor, { client } = {
     if ("also_in" in changes) data = { ...data, also_in_was: item.also_in ?? null };
     // Likewise for dependencies: a removed link is otherwise gone from the items (see linkedScope).
     if ("waiting_on" in changes) data = { ...data, waiting_on_was: item.waiting_on ?? null };
+    if ("mitigates" in changes) data = { ...data, mitigates_was: item.mitigates ?? null };
+    // Said again whose word a decision is (A92): the event keeps it although the item does not change by it (see annotateSaidBy).
+    if (item.kind === DECISION_KIND && input.decided_by && !("decided_by" in changes) && item.decided_by) data = { ...data, decided_by: item.decided_by };
     // The session is a note on the event ("session"), not a field change – null when the link was removed.
     data = Object.fromEntries(Object.entries(data).filter(([c]) => !SESSION_COLS.includes(c)));
     if (session || "last_session" in changes) data.session = session ?? null;
@@ -1504,6 +1682,137 @@ export async function updateItem(db, project, item, input, actor, { client } = {
   }
 }
 
+// How a warning ended (A91). Given only with the status "done"; reopened or dropped, it goes – and with an accepted one the date
+// to look again, which would read as overdue. "accepted" needs a reason. Returns the changes to make.
+function resolutionChanges(item, input, changes) {
+  const given = (c) => c in input && input[c] !== null && input[c] !== "";
+  if (item.kind !== WARNING_KIND) {
+    if (given("resolution")) throw new HttpError(400, "invalid_field", "resolution is only for warnings (W)");
+    if (given("result") && item.kind !== DECISION_KIND) throw new HttpError(400, "invalid_field", "result is only for decisions (D) and warnings (W)");
+    return {};
+  }
+  const out = {};
+  const had = { resolution: item.resolution ?? null, result: item.result ?? null }; // undefined before migration 0016
+  const closed = (changes.status ?? item.status) === "done";
+  const resolution = "resolution" in input ? normResolution(input.resolution) : closed ? had.resolution : null;
+  const result = "result" in input ? text(input.result, "result", RESULT_MAX) : closed ? had.result : null;
+  if ((resolution || given("result")) && !closed) throw new HttpError(400, "invalid_field", "resolution and result need status done (a closed warning)");
+  if (resolution === "accepted" && !result) throw new HttpError(400, "missing_field", "result (one sentence: why the risk is acceptable)");
+  if (resolution !== had.resolution) out.resolution = resolution;
+  if (result !== had.result) out.result = result;
+  // (the web app's dialog always sends the date it shows, so an unchanged one counts as not given)
+  if (!closed && had.resolution === "accepted" && item.due && !("due" in changes)) out.due = null;
+  return out;
+}
+// The decision log (A92). Outcome, rationale and who decided belong to a decision with the status "done". Closed without a word it was decided
+// by whoever closed it. One by the AI is provisional until confirmed: `confirmed: true` (or confirmed_by "user"; false takes it back), or the
+// human changing it; what the AI records of its own needs both texts. The AI changing a confirmed one makes it provisional again; what the
+// human decided it rewrites only by saying whose word that is now. Reopened (an objection), a decision counts as undecided – the old outcome
+// stays readable until the next one replaces it. Returns the changes to make.
+const DECISION_COLS = ["result", "rationale", "decided_by", "confirmed_by"];
+function decisionChanges(item, input, changes, actor) {
+  const given = (c) => input[c] !== undefined && input[c] !== null && input[c] !== "";
+  const named = DECISION_COLS.filter(given);
+  if (item.kind !== DECISION_KIND) {
+    const bad = named.find((c) => c !== "result"); // (result: see resolutionChanges)
+    if (bad) throw new HttpError(400, "invalid_field", `${bad} is only for decisions (D)`);
+    return {};
+  }
+  if (item.decided_by === undefined && !named.length && item.id) return {}; // before migration 0017
+  const was = item.status === "done", closed = (changes.status ?? item.status) === "done";
+  const had = Object.fromEntries(DECISION_COLS.map((c) => [c, item[c] ?? null]));
+  // a new decision starts from an empty log; an undo brings back what was there
+  const from = closed && !was && !input.undo ? { result: null, rationale: null } : had;
+  const next = {
+    result: "result" in input ? text(input.result, "result", RESULT_MAX) : from.result,
+    rationale: "rationale" in input ? text(input.rationale, "rationale", RESULT_MAX) : from.rationale,
+    decided_by: null, confirmed_by: null,
+  };
+  if (closed) {
+    next.decided_by = given("decided_by") ? normDecider(input.decided_by) : was || input.undo ? had.decided_by : null;
+    if (!input.undo) {
+      const byAi = actor !== "user", theirs = was && had.decided_by === "user";
+      // (a missing rationale the AI may add to an outcome of the human's; without an outcome it would tell what they decided)
+      const adds = had.result && next.result === had.result && !had.rationale;
+      if (byAi && theirs && !given("decided_by") && !adds && (next.result !== had.result || next.rationale !== had.rationale)) {
+        throw new HttpError(400, "missing_field", "decided_by – the user made this decision: user (only if they said so) or ai (yours, provisional)");
+      }
+      if (next.result && !next.decided_by && byAi) throw new HttpError(400, "missing_field", "decided_by (user or ai)");
+      // closed without a word, or the human records the outcome of an old one
+      if (!next.decided_by && (!was || (!byAi && named.length))) next.decided_by = byAi ? "ai" : "user";
+      const wrote = given("result") || given("rationale") || (was && (next.result !== had.result || next.rationale !== had.rationale));
+      const borrowed = theirs && next.result !== had.result && !given("rationale"); // the human's reason does not carry the AI's outcome
+      if (next.decided_by === "ai" && (given("decided_by") || (byAi && wrote)) && (!(next.result && next.rationale) || borrowed)) {
+        throw new HttpError(400, "missing_field", "result and rationale (what the AI decided and why, with the options turned down)");
+      }
+    }
+    if (next.decided_by === "ai") {
+      const same = was && ["result", "rationale", "decided_by"].every((c) => next[c] === had[c]);
+      if ("confirmed_by" in input) next.confirmed_by = given("confirmed_by") ? "user" : null;
+      else if (typeof input.confirmed === "boolean") next.confirmed_by = input.confirmed ? "user" : null;
+      else if (same) next.confirmed_by = had.confirmed_by;
+      else if (was && actor === "user") next.confirmed_by = "user"; // the human put it right, so it is what they want
+    }
+  } else if (named.length && !input.undo) {
+    const what = `${named.join(", ")}: only for a decision that is made`;
+    if (!given("decided_by")) throw new HttpError(400, "missing_field", `decided_by (user or ai) – ${what}`);
+    throw new HttpError(400, "invalid_field", `${what} (status done)`);
+  } else if (input.confirmed === true) throw new HttpError(400, "invalid_field", "confirmed: only for a decision that is made (status done) – close it with result, rationale and decided_by");
+  return Object.fromEntries(DECISION_COLS.filter((c) => next[c] !== had[c]).map((c) => [c, next[c]]));
+}
+function normDecider(v) {
+  const s = String(v).trim().toLowerCase(), by = OWNER_ALIASES[s] ?? s;
+  if (!DECIDERS.includes(by)) throw new HttpError(400, "invalid_field", `decided_by (${DECIDERS.join("|")})`);
+  return by;
+}
+
+function normResolution(v) {
+  const s = String(v ?? "").trim().toLowerCase();
+  if (!s) return null;
+  if (!RESOLUTIONS.includes(s)) throw new HttpError(400, "invalid_field", `resolution (${RESOLUTIONS.join("|")})`);
+  return s;
+}
+// mitigates: "W1, W6" – warnings of the same project that exist (a typo would silently cover nothing). known: what the item
+// already names – that may stay, and an undo may bring anything back.
+async function normMitigates(db, v, ownSlug, kind, { known = null, undo = false } = {}) {
+  const list = (Array.isArray(v) ? v : String(v ?? "").split(/[\s,;]+/)).map((x) => String(x).trim()).filter(Boolean);
+  if (!list.length) return null;
+  if (!MEASURE_KINDS.includes(kind)) throw new HttpError(400, "invalid_field", `mitigates is only for ${MEASURE_KINDS.join(", ")}`);
+  const refs = [];
+  for (const raw of list) {
+    const { qualifier, ref } = splitRef(raw);
+    const m = ref.toUpperCase().match(REF_RE);
+    if (!m || m[1] !== WARNING_KIND) throw new HttpError(400, "invalid_field", `mitigates (${raw}: only warnings, e.g. "W1")`);
+    if (qualifier && (await projectSlugFor(db, qualifier, "mitigates")) !== ownSlug) {
+      throw new HttpError(400, "invalid_field", `mitigates (${raw}: only warnings of the same project)`);
+    }
+    if (!refs.includes(m[0])) refs.push(m[0]);
+  }
+  const fresh = undo ? [] : refs.filter((r) => !refList(known).includes(r));
+  if (fresh.length) {
+    const { results } = await db.prepare("SELECT kind || seq AS ref FROM items WHERE project_slug = ? AND kind = ?").bind(ownSlug, WARNING_KIND).all();
+    const missing = fresh.filter((r) => !results.some((x) => x.ref === r));
+    if (missing.length) throw new HttpError(400, "invalid_field", `mitigates (${missing.join(", ")} does not exist in this project)`);
+  }
+  return refs.join(",");
+}
+
+// The review note (A89): one short text, a sentence or two.
+const reviewNote = (v) => text(v, "review_note", REVIEW_NOTE_MAX);
+// Does the note still fit after a status change that sends none? In review it says how to check – that stays with the item when it
+// is closed (and when that is undone), but not when it goes back to work. On an open item it says what is missing after "needs
+// work" – that stays while the AI works on it and is gone once the item is delivered again or closed.
+const keepsNote = (from, to) => {
+  const phase = (s) => (s === "review" ? "review" : CLOSED.includes(s) ? "closed" : "work");
+  const a = phase(from), b = phase(to);
+  return a === b || (a !== "work" && b !== "work");
+};
+function assertReview(kind, note, actor) {
+  if (!REVIEW_KINDS.includes(kind)) throw new HttpError(400, "invalid_field", `status review is only for ${REVIEW_KINDS.join(", ")}`);
+  // The human may set it by hand without a note; the AI has to say how to check.
+  if (!note && actor === "ai") throw new HttpError(400, "missing_field", "review_note (one sentence: where and how to check)");
+}
+
 // For an undo (input.undo): { at, by } the item had before its latest change – only when that latest change is the one
 // being undone (it set updated_at, by the same actor) and the undo sets back every field it set; otherwise null and the
 // undo counts as a change of its own. Each write of an item logs one event; what it left on the item is its own time and
@@ -1539,11 +1848,17 @@ async function undoStamp(db, project, item, changes, actor) {
   return stamp;
 }
 
-// also_in needs migration 0010; without it, say so instead of failing with an internal error.
+// also_in needs migration 0010, the review status and its note 0015; without them, say so instead of failing with an internal error.
+const missingReview = (err) => /(no such column:?\s*(\w+\.)?|has no column named )review_note|CHECK constraint failed:\s*status/i.test(String(err?.message ?? err));
+const missingWarnings = (err) => /(no such column:?\s*(\w+\.)?|has no column named )(mitigates|resolution|result)\b/i.test(String(err?.message ?? err)); // 0016
+const missingDecisions = (err) => /(no such column:?\s*(\w+\.)?|has no column named )(rationale|decided_by|confirmed_by)\b/i.test(String(err?.message ?? err)); // 0017
 async function batchSharing(db, stmts) {
   try {
     return await db.batch(stmts);
   } catch (err) {
+    if (missingDecisions(err)) throw new HttpError(503, "decisions_unavailable", "apply migration 0017 first (npm run db:migrate)");
+    if (missingReview(err)) throw new HttpError(503, "review_unavailable", "apply migration 0015 first (npm run db:migrate)");
+    if (missingWarnings(err)) throw new HttpError(503, "warnings_unavailable", "apply migration 0016 first (npm run db:migrate)");
     if (missingAlsoIn(err)) throw new HttpError(503, "also_in_unavailable", "apply migration 0010 first (npm run db:migrate)");
     throw err;
   }
@@ -1564,7 +1879,8 @@ async function deleteItem(db, project, item, actor) {
 // the item's latest one (nothing was restored or created under the reference since); refs are never reused, so the
 // reference is still free. Items that waited on it keep their waiting_on, so the links come back by themselves.
 const RESTORE_COLS = ["kind", "seq", "title", "short", "body", "owner", "status", "waiting_on", "source", "due", "converted_to",
-  "created_by", "created_at", "closed_at", "effort", "benefit", "sized_by", "also_in", "labels", "first_session", "last_session"];
+  "created_by", "created_at", "closed_at", "effort", "benefit", "sized_by", "also_in", "labels", "first_session", "last_session", "review_note",
+  "mitigates", "resolution", "result", "rationale", "decided_by", "confirmed_by"];
 export async function restoreItem(db, project, ref, actor) {
   const { qualifier, ref: plainRef } = splitRef(ref);
   if (qualifier && (await getProject(db, qualifier)).slug !== project.slug) {
@@ -1621,13 +1937,18 @@ export async function convertItem(db, project, item, input, actor, { client } = 
   const t = now();
   // The idea was last worked on where it was accepted (D35).
   const sessionSql = session && (await sessionColumns(db)) ? ", last_session = ?, first_session = COALESCE(first_session, ?)" : "";
+  // A warning turned into an action or decision has occurred (A91; the column exists since migration 0016).
+  // The reason and the date to look again belonged to accepting it.
+  const occurred = item.kind === WARNING_KIND && item.resolution !== undefined;
+  const ended = occurred ? { resolution: "occurred", ...(item.result ? { result: null } : {}), ...(item.resolution === "accepted" && item.due ? { due: null } : {}) }
+    : decisionChanges(item, {}, { status: "done" }, actor); // an open decision is closed by this, without a word (A92)
   await db.batch([
     db
       .prepare(
-        `UPDATE items SET status = 'done', converted_to = ?, closed_at = ?, updated_at = ?, updated_by = ?${sessionSql} WHERE id = ?`,
+        `UPDATE items SET status = 'done', converted_to = ?, closed_at = ?, updated_at = ?, updated_by = ?${Object.keys(ended).map((c) => `, ${c} = ?`).join("")}${sessionSql} WHERE id = ?`,
       )
-      .bind(target.ref, t, t, actor, ...(sessionSql ? [session, session] : []), item.id),
-    eventStmt(db, project.slug, item.ref, "converted", actor, { to: target.ref, ...(session ? { session } : {}), ...clientNote(client) }, t),
+      .bind(target.ref, t, t, actor, ...Object.values(ended), ...(sessionSql ? [session, session] : []), item.id),
+    eventStmt(db, project.slug, item.ref, "converted", actor, { to: target.ref, ...ended, ...(session ? { session } : {}), ...clientNote(client) }, t),
   ]);
   return { from: await getItemByRef(db, project.slug, item.ref), to: target };
 }
@@ -1651,7 +1972,7 @@ function conversionInput(item, input) {
 
 /* --------------------------------------------------------------- output */
 
-function shortLabel(item) {
+export function shortLabel(item) {
   if (item.short) return item.short;
   const words = item.title.split(/\s+/);
   return words.slice(0, 3).join(" ") + (words.length > 3 ? " …" : "");
@@ -1770,8 +2091,14 @@ export function buildFooter(
   const lbl = (key) => keyLabel(key, viewSlug, codes);
   const kindBy = new Map(kinds.map((k) => [k.code, k]));
   const groups = new Map();
+  let toReview = 0; // waiting for the human's check (A89): only counted, whoever is responsible
   for (const it of items) {
-    if (!OPEN.includes(it.status) || hide?.has(itemKey(it))) continue;
+    const waits = isProvisional(it); // a decision of the AI, not confirmed yet (A92)
+    if ((!OPEN.includes(it.status) && !waits) || hide?.has(itemKey(it))) continue;
+    if (it.status === "review" || waits) {
+      toReview++;
+      continue;
+    }
     const k = kindBy.get(it.kind);
     let key, label, weight;
     if (!k || k.actionable) {
@@ -1784,8 +2111,10 @@ export function buildFooter(
       label = k.footer_label || groupMark(k.name);
       weight = 10 + k.sort_order;
     }
-    if (!groups.has(key)) groups.set(key, { label, weight, items: [] });
-    groups.get(key).items.push(it);
+    if (!groups.has(key)) groups.set(key, { key, label, weight, items: [], covered: 0 });
+    // a warning someone is working on needs no line of its own (A91)
+    if (["measure", "idea"].includes(warningState(it))) groups.get(key).covered++;
+    else groups.get(key).items.push(it);
   }
   const ordered = [...groups.values()].sort((a, b) => a.weight - b.weight);
   // Round-robin so every group gets at least one visible entry before any gets a second.
@@ -1808,20 +2137,29 @@ export function buildFooter(
   const status = new Map(items.map((i) => [itemKey(i), i.status]));
   const shownKeys = new Set(ordered.flatMap((g, i) => g.items.slice(0, shown[i]).map(itemKey)));
   const stillOpen = (it, k) => blockerOpen(it, k, status);
+  const review = toReview ? (FOOTER_REVIEW[lang] || FOOTER_REVIEW.de)(toReview) : "";
   const parts = ordered
     .map((g, i) => {
-      if (!shown[i]) return null;
+      if (!shown[i] && !g.covered) return null;
       const entries = g.items.slice(0, shown[i]).map((it) => {
         const next = succ.get(itemKey(it)) || [];
         const waits = waitKeys(it).filter((k) => stillOpen(it, k) && !shownKeys.has(k));
-        const marks = [next.length ? `▶${next.map(lbl).join(",")}` : "", waits.length ? `⏸${waits.map(lbl).join(",")}` : ""].filter(Boolean);
+        // its measures are done: is it settled?
+        const settled = warningState(it) === "check" ? `✓${it.measures.map((m) => lbl(`${it.project_slug}:${m.ref}`)).join(",")}` : "";
+        const marks = [settled, next.length ? `▶${next.map(lbl).join(",")}` : "", waits.length ? `⏸${waits.map(lbl).join(",")}` : ""].filter(Boolean);
         const progress = checkProgress(it);
         return `${lbl(itemKey(it))}${marks.length ? " " + marks.join(" ") : ""} ${shortLabel(it)}${progress ? " " + progress : ""}`;
       });
       const hidden = g.items.length - shown[i];
-      return `${g.label} ${entries.join(" · ")}${hidden ? ` (+${hidden})` : ""}`;
+      const covered = g.covered ? (FOOTER_COVERED[lang] || FOOTER_COVERED.de)(g.covered) : "";
+      const rest = [hidden ? `+${hidden}` : "", covered && entries.length ? `+${covered}` : ""].filter(Boolean).join(", ");
+      return `${g.label} ${entries.join(" · ") || covered}${rest ? ` (${rest})` : ""}${review && g.key === "o:user" ? ` · ${review}` : ""}`;
     })
     .filter(Boolean);
+  // Nothing else of the human's in the line: the counter gets their marker for itself.
+  if (review && !ordered.some((g, i) => g.key === "o:user" && shown[i])) {
+    parts.unshift(`${groupMark(labels.user || FOOTER_OWNER_LABELS.user)} ${review}`);
+  }
   const delta = [];
   if (since || changed) {
     const own = items.filter((i) => !hide?.has(itemKey(i)));
@@ -1830,12 +2168,17 @@ export function buildFooter(
     const isClosed = changed
       ? (i) => changed.closed.has(itemKey(i)) || changed.created.has(itemKey(i))
       : (i) => i.closed_at && i.closed_at >= since;
-    const isDone = (i) => i.status === "done" && isClosed(i);
+    const isDone = (i) => i.status === "done" && isClosed(i) && !isProvisional(i);
+    // handed over for review (A89), or a decision of the AI to confirm (A92); an ISO time only knows the latest change of the item
+    const isReview = (i) => (i.status === "review" || isProvisional(i))
+      && (!changed ? i.updated_at >= since : i.status === "review" ? changed.review.has(itemKey(i)) : isClosed(i));
     // each item once, in its latest state: one added and finished since then is only "erledigt", not "neu" as well
-    const created = own.filter((i) => isNew(i) && !isDone(i)).map((i) => lbl(itemKey(i)));
+    const created = own.filter((i) => isNew(i) && !isDone(i) && !isReview(i)).map((i) => lbl(itemKey(i)));
+    const review = own.filter(isReview).map((i) => lbl(itemKey(i)));
     const done = own.filter(isDone).map((i) => lbl(itemKey(i)));
     const dl = FOOTER_DELTA_LABELS[lang] || FOOTER_DELTA_LABELS.de;
     if (created.length) delta.push(`${dl.created}: ${created.join(", ")}`);
+    if (review.length) delta.push(`${dl.review}: ${review.join(", ")}`);
     if (done.length) delta.push(`${dl.done}: ${done.join(", ")}`);
   }
   // deltaOnly = the short line "neu: … · erledigt: …" (empty when nothing changed), always a single line.
@@ -1879,11 +2222,12 @@ export function preferredLang(header) {
   return "en";
 }
 
-// "single" | "multi", or null when not given (or unknown): then the web app setting applies.
+// "single" | "multi" | "changes", or null when not given (or unknown): then the web app setting applies.
 export function normLayout(v) {
   const s = String(v ?? "").trim().toLowerCase();
   if (["single", "line", "einzeilig"].includes(s)) return "single";
   if (["multi", "lines", "mehrzeilig"].includes(s)) return "multi";
+  if (["changes", "änderungen"].includes(s)) return "changes";
   return null;
 }
 
@@ -1931,7 +2275,7 @@ function normSetting(key, v) {
   if (v === null || v === undefined || v === "") return null;
   if (key === "footer_layout") {
     const layout = normLayout(v);
-    if (!layout) throw new HttpError(400, "invalid_field", "footer_layout (multi|single)");
+    if (!layout) throw new HttpError(400, "invalid_field", "footer_layout (multi|single|changes)");
     return layout;
   }
   if (key === "language") {
@@ -1992,34 +2336,42 @@ export function buildMultiFooter(entries, kinds, opts = {}) {
 // `since` for the footer: a version number ("Stand" from cotrack_status, i.e. an event id – digits only) or an ISO time.
 // Returns the number, or null for an ISO time / nothing. The version is exact; an ISO time depends on the AI knowing the
 // clock, which it often does not (then it falls back to the start of the day and the short line shows too much).
-function sinceVersion(since) {
+export function sinceVersion(since) {
   const s = String(since ?? "").trim();
   return /^\d+$/.test(s) ? Number(s) : null;
 }
 
-// Keys ("slug:REF") of the given items created or closed (done, converted) by events after `version`.
+// Keys ("slug:REF") of the given items created, put into review or closed (done, converted) by events after `version`. A decision (A92)
+// counts as closed again when it was confirmed, lost its confirmation or changed hands – what it is now, its state tells.
 async function changedSince(db, version, items) {
-  const changed = { created: new Set(), closed: new Set() };
+  const changed = { created: new Set(), closed: new Set(), review: new Set() };
   const slugs = [...new Set(items.map((i) => i.project_slug))];
   if (!slugs.length) return changed;
   const { results } = await db
     .prepare(
-      `SELECT project_slug, item_ref, action FROM events
-       WHERE id > ? AND item_ref IS NOT NULL AND action IN ('created', 'done', 'converted')
+      `SELECT project_slug, item_ref, action, data LIKE '%"status":"review"%' AS review, data LIKE '%"confirmed_by":%' OR data LIKE '%"decided_by":%' AS decided FROM events
+       WHERE id > ? AND item_ref IS NOT NULL AND action != 'deleted'
+         AND (action IN ('created', 'done', 'converted') OR data LIKE '%"status":"review"%' OR data LIKE '%"confirmed_by":%' OR data LIKE '%"decided_by":%')
          AND project_slug IN (SELECT value FROM json_each(?))`,
     )
     .bind(version, JSON.stringify(slugs))
     .all();
-  for (const e of results) (e.action === "created" ? changed.created : changed.closed).add(`${e.project_slug}:${e.item_ref}`);
+  for (const e of results) {
+    const key = `${e.project_slug}:${e.item_ref}`;
+    if (e.action === "created") changed.created.add(key);
+    else if (e.action === "done" || e.action === "converted" || e.decided) changed.closed.add(key);
+    if (e.review) changed.review.add(key);
+  }
   return changed;
 }
 
 // Footer for one or more projects given by slug or code; a single project has no project label.
 // since: a version number (see sinceVersion) or an ISO time.
-// layout: "multi" | "single" from the request, or null for the web app setting.
+// layout: "multi" | "single" | "changes" from the request, or null for the web app setting.
 // lang: "de" | "en" from the request, or null for the instance setting `language`.
 // label: only items with one of these labels (D48), e.g. the label of the repository a session works in (COTRACK.md).
-export async function footerFor(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null, label = null } = {}) {
+// origin, session, client: only for "changes" (D38) – the address for its links, and whose changes are this session's own.
+export async function footerFor(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null, label = null, origin = "", session = null, client } = {}) {
   const projects = [];
   for (const key of keys) {
     const p = await getProject(db, key);
@@ -2031,6 +2383,11 @@ export async function footerFor(db, keys, { since = null, delta = false, max = 8
     projectCodes(db),
     ...projects.map((p) => projectItems(db, p, { status: "all", label })),
   ]);
+  if (footerStyle(settings, layout).layout === "changes") {
+    // The order of the next steps follows chains, also across labels: rank all items, then keep the label's (as in the web app).
+    const all = label ? await Promise.all(projects.map((p) => projectItems(db, p, { status: "all" }))) : lists;
+    return changesFooter(db, { projects, items: all.flat(), kinds, codes, since, delta, lang: lang || settings.language, label, origin, session, client });
+  }
   const version = sinceVersion(since);
   const changed = version === null ? null : await changedSince(db, version, lists.flat());
   const opts = {
@@ -2088,7 +2445,14 @@ export function itemsAsText(items, kinds, { withProject = false, lang = "de", vi
     if (it.also_in && (withProject || it.project_slug === viewSlug)) {
       parts.push(`⇄${refList(it.also_in).map((s) => codes?.get(s) || s).join(",")}`);
     }
-    if (it.status !== "open") parts.push(`[${T.statuses[it.status]}]`);
+    // 🛡 = measure (A91): on a warning its measures (✓ = done), on an action or idea the warnings it is against
+    if (warningState(it) && it.measures.length) parts.push(`🛡${it.measures.map((m) => (isOpenItem(m) ? "" : "✓") + lbl(`${it.project_slug}:${m.ref}`)).join(",")}`);
+    if (it.mitigates) parts.push(`🛡${refList(it.mitigates).map((r) => lbl(`${it.project_slug}:${r}`)).join(",")}`);
+    if (it.status !== "open") parts.push(`[${isProvisional(it) ? T.provisional : T.resolutions[it.resolution] || T.statuses[it.status]}]`);
+    // what was decided (A92); on a decision that is open again it no longer counts
+    if (it.kind === DECISION_KIND && it.status === "done" && it.result) parts.push(`= ${clip(it.result, 100)}`);
+    // came back from the review: what is missing, so the AI sees it at the start of a session
+    if (it.review_note && isOpenItem(it) && it.status !== "review") parts.push(`↩ ${it.kind === DECISION_KIND ? `${T.objection}: ` : ""}${clip(it.review_note, 100)}`);
     if (it.owner && (!k || it.owner !== k.default_owner)) parts.push(`@${T.owners[it.owner] || it.owner}`);
     if (it.converted_to) parts.push(`→${it.converted_to}`);
     if (it.due) parts.push(`📅${it.due}`);
@@ -2096,6 +2460,11 @@ export function itemsAsText(items, kinds, { withProject = false, lang = "de", vi
   });
   return lines.length ? lines.join("\n") + "\n" : T.none + "\n";
 }
+
+const clip = (s, max) => {
+  const flat = s.replace(/\s+/g, " ");
+  return flat.length > max ? flat.slice(0, max - 1) + "…" : flat;
+};
 
 // "⏱S·★hoch" – a trailing "?" marks an estimate (set by the AI, not yet confirmed by the human).
 export function sizeText(it, lang = "de") {
@@ -2108,7 +2477,7 @@ export function sizeText(it, lang = "de") {
 export function buildStatusMarkdown(project, items, kinds, origin, lang = "de", codes = null) {
   const T = TEXT[lang] || TEXT.de;
   const kindBy = new Map(kinds.map((k) => [k.code, k]));
-  const open = items.filter((i) => OPEN.includes(i.status));
+  const open = items.filter(isOpenItem);
   const cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ");
   const lines = [
     T.statusHeading,
@@ -2129,6 +2498,22 @@ export function buildStatusMarkdown(project, items, kinds, origin, lang = "de", 
     );
   }
   return lines.join("\n") + "\n";
+}
+
+// The decision log as a document (A92), newest first: outcome, rationale and who decided. Dropped ones are left out.
+export function buildDecisionsMarkdown(project, items, origin, lang = "de") {
+  const T = TEXT[lang] || TEXT.de;
+  const made = items.filter((i) => i.status === "done").sort((a, b) => String(b.closed_at).localeCompare(String(a.closed_at)));
+  const flat = (s) => String(s).replace(/\s*\n\s*/g, " ");
+  const lines = [T.decisionsHeading, "", `_${project.name} · ${T.statusAsOf}: ${now().slice(0, 16).replace("T", " ")} UTC · ${origin}/#${project.slug}_`, ""];
+  if (!made.length) lines.push(T.decisionsNone, "");
+  for (const it of made) {
+    lines.push(`## ${it.ref} ${flat(it.title)}`, "");
+    lines.push(it.result ? `- **${T.decisionResult}:** ${flat(it.result)}` : `- ${oldOutcome(it) || T.decisionUnknown}`);
+    if (it.rationale) lines.push(`- **${T.decisionRationale}:** ${flat(it.rationale)}`);
+    lines.push(`- ${it.decided_by ? T.decisionBy(it.decided_by, it.confirmed_by, it.said_by === "ai") + " · " : ""}${String(it.closed_at || "").slice(0, 10)} · ${origin}/#${encodeURIComponent(project.slug)}/${it.ref}`, "");
+  }
+  return lines.join("\n");
 }
 
 /* -------------------------------------------------------------- helpers */
@@ -2224,7 +2609,7 @@ function normLabels(v) {
 }
 export const labelList = (s) => String(s || "").split(",").map((l) => l.trim()).filter(Boolean);
 // Labels to filter by: lenient – an unknown or misspelt one simply finds nothing.
-function labelFilter(v) {
+export function labelFilter(v) {
   if (v === undefined || v === null) return [];
   const list = Array.isArray(v) ? v : String(v).split(/[\s,;]+/);
   return [...new Set(list.map((l) => String(l).trim().replace(/^#+/, "").toLowerCase()).filter(Boolean))];
@@ -2311,12 +2696,11 @@ const clientNote = (client) => {
 
 // The session columns need migration 0011. AIs send a session with nearly every change, so without the migration it is
 // left out of the item (the event still records it) instead of failing the write. Once there, remembered per isolate.
-let sessionColumnsReady = false;
-async function sessionColumns(db) {
-  if (!sessionColumnsReady) {
-    sessionColumnsReady = !!(await db.prepare("SELECT 1 FROM pragma_table_info('items') WHERE name = 'last_session'").first());
-  }
-  return sessionColumnsReady;
+const sessionColumns = (db) => hasColumn(db, "last_session");
+const columnsReady = new Set();
+async function hasColumn(db, name) {
+  if (!columnsReady.has(name) && (await db.prepare("SELECT 1 FROM pragma_table_info('items') WHERE name = ?").bind(name).first())) columnsReady.add(name);
+  return columnsReady.has(name);
 }
 
 function normEffort(v) {
