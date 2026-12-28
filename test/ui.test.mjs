@@ -63,7 +63,7 @@ describe("web app", { skip }, () => {
     const { page, ctx, errors } = await open(`${p}/${ref}`);
     await page.waitForSelector("dialog[open] .src-input");
     assert.equal(await dialogSource(page), TWO, "the field shows each source on its own line");
-    assert.equal(await page.locator("dialog[open] .src-open a").count(), 2, "a link per source above the field");
+    assert.equal(await page.locator("dialog[open] .src-open a").count(), 2, "a link per source beside the field");
     await page.click("dialog[open] button.primary");
     await page.waitForTimeout(600);
     assert.equal((await item(p, ref)).source, TWO, "saving the dialog unchanged keeps both lines");
@@ -94,6 +94,40 @@ describe("web app", { skip }, () => {
     assert.equal(m.cut, false, "nothing cut off vertically");
     assert.equal(m.value, TWO);
     await ctx.close();
+  });
+
+  it("puts a small ↗ beside each source line, without a row of its own (A182)", async () => {
+    const source = ["https://claude.ai/artifact/6Da1uksdpgNe8", "nur Text", "https://claude.ai/artifact/Q9jW4WLENh1p"].join("\n");
+    const ref = (await api(`/projects/${p}/items`, { method: "POST", body: { kind: "A", title: "Drei Quellen", short: "Drei", source } })).body.item.ref;
+    for (const viewport of [{ width: 1000, height: 900 }, { width: 390, height: 844 }]) {
+      const { page, ctx, errors } = await open(`${p}/${ref}`, { viewport });
+      await page.waitForSelector("dialog[open] .src-input");
+      await page.waitForTimeout(100);
+      const measure = () => page.evaluate(() => {
+        const t = document.querySelector("dialog[open] .src-input"), cs = getComputedStyle(t), r = t.getBoundingClientRect();
+        const lh = parseFloat(cs.lineHeight), top = r.top + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop) - t.scrollTop;
+        return { fieldTop: r.top, shortTop: document.querySelector('dialog[open] [data-field="short"] input').getBoundingClientRect().top,
+          links: [...document.querySelectorAll("dialog[open] .src-open a")].map((a) => {
+            const b = a.getBoundingClientRect();
+            return { href: a.href, name: a.getAttribute("aria-label"), line: (b.top - top) / lh, h: b.height, beside: b.left >= r.right - 1 };
+          }) };
+      });
+      const m = await measure();
+      assert.deepEqual(m.links.map((l) => l.href), [source.split("\n")[0], source.split("\n")[2]]);
+      assert.deepEqual(m.links.map((l) => Math.round(l.line * 10) / 10), [0, 2], "each ↗ is level with its own line, plain text has none");
+      assert.ok(m.links.every((l) => l.beside && l.h >= 24 && l.name.includes(l.href)), JSON.stringify(m.links));
+      if (viewport.width === 1000) assert.ok(Math.abs(m.fieldTop - m.shortTop) < 1, "the field starts level with its neighbour");
+      // more lines than fit (blank ones count): the ↗ scroll along
+      await page.fill("dialog[open] .src-input", "\n".repeat(9) + source.split("\n")[0]);
+      await page.evaluate(() => { const t = document.querySelector("dialog[open] .src-input"); t.scrollTop = t.scrollHeight; });
+      await page.waitForTimeout(100);
+      const [last] = (await measure()).links;
+      assert.equal(Math.round(last.line * 10) / 10, 9, "still beside its line after scrolling");
+      await page.fill("dialog[open] .src-input", "nur Text");
+      assert.equal(await page.locator("dialog[open] .src-open").isVisible(), false, "no link, no column");
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
   });
 
   it("makes the description as high as its text, up to half the screen (no dragging the corner)", async () => {

@@ -491,12 +491,18 @@ dialog.pal[open] { display: flex; flex-direction: column; }
 .link-copy:hover, .link-copy:focus-visible { background: var(--surface-2); color: var(--text); }
 .link-copy svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .btn kbd { margin-left: 8px; font: 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
-.lbl-row { display: flex; justify-content: space-between; gap: 8px; }
-.src-open { color: var(--accent); }
+/* One line per source (D36), no wrapping: a long address scrolls sideways while typing. Beside each line that leads somewhere a
+   ↗ (A182), as in the item history: the column shares line height, padding and border width with the field, so they line up;
+   height 0 + min-height 100% = as high as the field, however many lines there are. */
+.src-row { --src-line: 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+@media (pointer: coarse) { .src-row { --src-line: 32px; } }
+.dlg textarea.src-input { min-height: 0; max-height: 10em; resize: none; overflow: auto; white-space: pre; font-size: 13px; line-height: var(--src-line); padding-block: 8px; scrollbar-width: none; }
+.src-open { height: 0; min-height: 100%; width: 32px; margin-right: -6px; overflow: hidden; border-block: 1px solid transparent; padding-block: 8px; font-size: 15px; line-height: var(--src-line); }
 .src-open[hidden] { display: none; }
-.src-open a { color: var(--accent); }
-/* One line per source (D36), no wrapping: a long address scrolls sideways while typing; the links above name each target. */
-.dlg textarea.src-input { min-height: 0; max-height: 10em; resize: none; overflow: auto; white-space: pre; font-size: 13px; scrollbar-width: none; }
+.src-open > * { display: block; height: var(--src-line); text-align: center; }
+.src-open a { color: var(--accent); text-decoration: none; border-radius: 6px; }
+.src-open a:hover { background: var(--surface-2); }
+.src-open a:focus-visible { outline-offset: -2px; }
 .dlg textarea.src-input::-webkit-scrollbar { display: none; }
 .btn { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; height: 38px; padding: 0 14px; }
 .btn.danger { color: var(--danger); }
@@ -1569,7 +1575,7 @@ const STRINGS = {
     stWaitStill: (t) => `seit ${t} · noch offen`, stWaitFreed: (t, d) => `${t} · frei seit ${d}`,
     stWaitNone: "Gerade wartet nichts aufeinander.", stWaitAvg: (t) => `Im Schnitt warten Punkte ${t} auf ihre Voraussetzung.`,
     // Board: Kompakt-Ansicht, erledigte Voraussetzungen
-    sourceOpen: "öffnen ↗",
+    sourceOpen: (t) => `Quelle öffnen: ${t}`,
     // Übersicht
     homeOpen: "Übersicht: alle Projekte", homeTitle: "Übersicht", menuHome: "🏠 Übersicht über alle Projekte", homeLoading: "Wird geladen …",
     homeScope: (p, n) => `${p === 1 ? "1 Projekt" : p + " Projekte"} · ${n} offen`,
@@ -1884,7 +1890,7 @@ const STRINGS = {
     stWaitStill: (t) => `for ${t} · still open`, stWaitFreed: (t, d) => `${t} · free since ${d}`,
     stWaitNone: "Nothing is waiting for anything right now.", stWaitAvg: (t) => `On average items wait ${t} for their prerequisite.`,
     // Board: compact view, prerequisites that are done
-    sourceOpen: "open ↗",
+    sourceOpen: (t) => `Open source: ${t}`,
     // Overview
     homeOpen: "Overview: all projects", homeTitle: "Overview", menuHome: "🏠 Overview of all projects", homeLoading: "Loading …",
     homeScope: (p, n) => `${p === 1 ? "1 project" : p + " projects"} · ${n} open`,
@@ -6167,7 +6173,7 @@ function openEdit(it) {
     status: h("select", null, Object.entries(STATUS_LABELS).filter(([v]) => v !== "review" || REVIEW_KINDS.includes(it.kind)).map(([v, l]) => h("option", { value: v, selected: it.status === v }, l))),
     // relative to the item's own project, which is also how the server reads what is typed here
     waiting_on: h("input", { value: waitKeys(it).map((k) => keyRef(k, it.project_slug)).join(", "), placeholder: tr("waitingPh") }),
-    source: h("textarea", { class: "src-input", rows: 1, wrap: "off", maxlength: 1000, placeholder: tr("sourcePh"), autocapitalize: "off", spellcheck: "false",
+    source: h("textarea", { class: "src-input", rows: 1, wrap: "off", maxlength: 1000, placeholder: tr("sourcePh"), autocapitalize: "off", spellcheck: "false", "aria-label": tr("fSource"),
       // back to the start of each address once the field is left
       onblur: (e) => { e.currentTarget.scrollLeft = 0; } }, it.source || ""),
     due: h("input", { type: "date", value: it.due || "" }),
@@ -6194,7 +6200,7 @@ function openEdit(it) {
   };
   f.status.addEventListener("change", syncNote);
   syncNote();
-  // One source per line (D36): a link for each that leads somewhere – "öffnen ↗" for one, named by target for several.
+  // One source per line (D36), beside each that leads somewhere a ↗ (A182); any other line, blank ones too, keeps its place empty.
   // The field grows by one line per source (no wrapping), up to a limit in CSS; measured once the dialog is open.
   const fitSrc = () => {
     if (!f.source.isConnected || !f.source.getClientRects().length) return; // hidden while empty: measured when opened
@@ -6205,16 +6211,18 @@ function openEdit(it) {
   const srcCount = h("span", { class: "small title-count", "aria-live": "polite" });
   const syncSrc = () => {
     const lines = sourceLines(f.source.value);
-    const links = lines.map((line) => sourceLink(line, it.project_slug)).filter(Boolean);
-    srcOpen.replaceChildren(...links.flatMap((l, i) => [i ? " · " : "",
-      h("a", { href: l.href, target: "_blank", rel: "noopener noreferrer", title: l.href }, links.length > 1 ? l.label + " ↗" : tr("sourceOpen"))]));
-    srcOpen.hidden = !links.length;
+    const links = f.source.value.split("\n").map((line) => [line.trim(), sourceLink(line, it.project_slug)]);
+    srcOpen.replaceChildren(...links.map(([line, l]) => (l
+      ? h("a", { href: l.href, target: "_blank", rel: "noopener noreferrer", title: tr("sourceOpen", line), "aria-label": tr("sourceOpen", line) }, "↗")
+      : h("span"))));
+    srcOpen.hidden = !links.some(([, l]) => l);
     fitSrc();
     const over = lines.length > MAX_SOURCES;
     srcCount.hidden = !over;
     srcCount.textContent = over ? tr("sourcesMax", MAX_SOURCES) : "";
   };
   f.source.addEventListener("input", syncSrc);
+  f.source.addEventListener("scroll", () => { srcOpen.scrollTop = f.source.scrollTop; }); // more lines than fit: the ↗ stay beside theirs
   syncSrc();
   // Session links (D35): where the item was created and last worked on – sent by the AI, so a line of links, not a field
   // (A152); just above the history, whose rows link each change's session. Named by role (D46): "Angelegt in … · zuletzt
@@ -6381,7 +6389,7 @@ function openEdit(it) {
     h("div", { class: "row2" }, field(tr("fStatus"), f.status), field(tr("responsible"), f.owner)),
     noteField,
     h("div", { class: "row2" }, optCell("short", field(tr("fShort"), f.short), f.short, !!it.short, "+ " + tr("fShort")),
-      optCell("source", h("label", null, h("span", { class: "lbl-row" }, tr("fSource"), srcOpen), f.source, srcCount),
+      optCell("source", h("label", null, tr("fSource"), h("div", { class: "src-row" }, f.source, srcOpen), srcCount),
         f.source, !!it.source, "+ " + tr("fSource"), fitSrc)),
     h("div", { class: "row2" }, optCell("waiting_on", field(tr("fWaiting"), f.waiting_on), f.waiting_on, !!f.waiting_on.value, "+ " + tr("fWaiting")),
       optCell("due", field(tr("fDue"), f.due), f.due, !!it.due, "+ " + tr("fDue"))),

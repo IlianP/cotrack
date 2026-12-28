@@ -51,7 +51,8 @@ Developer notes moved out of `CLAUDE.md` (A174): sub-items, effort and benefit, 
 - Several sources (decision D36, methodology v2.16): `source` holds up to `MAX_SOURCES` (3) lines, one source each – `normSource`
   in `src/worker.js` trims, drops blank lines and repeats, refuses more (400 `too_many_sources`); `sourceLines` in `src/ui.html`.
   `MAX_SOURCES` exists in both – keep them in sync. Card and Next show one link per line, the edit dialog a multi-line field
-  (`src-input`: one line per source, no wrapping, small font; links per line in `srcOpen`); the compact board shows none. The rule for the AI (normally one, replace instead of
+  (`src-input`: one line per source, no wrapping, small font; beside each line that leads somewhere a ↗ in `srcOpen`, A182 – the column shares
+  `--src-line`, padding and border width with the field, change them together); the compact board shows none. The rule for the AI (normally one, replace instead of
   append) lives in `INSTRUCTIONS` and the `source` description in `src/mcp.js`, not in the prompt.
 - Sources as links (D34): `sourceLink` in `src/ui.html` turns "PR #7", "#12", a commit hash or a repository path into a
   GitHub link when the project has a `repo` (the first of several, A168; "Name#7" / "Name PR #7" link into the repository of
