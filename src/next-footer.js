@@ -7,7 +7,13 @@
  *   ☑ Zur Abnahme: [9 Punkte](…)
  *
  * Markdown links, because every chat the footer appears in renders them; unrendered they still read as "[A7 Fußzeile]".
- * Several projects share these lines (references with their code), so it stays this short.
+ *
+ * Several projects (decision D51, whatever the layout set in the web app): never the full lists. One line per project the session
+ * changed, with its name, then the next steps in these projects – projectsFooter, with links only in this layout:
+ *
+ *   cotrack – neu: D53 Titelkurz · zur Abnahme: A176 · erledigt: A177, A178
+ *   Timetracker – neu: I26 Stundensatz · erledigt: W7
+ *   Als Nächstes für dich: cotrack D27 Routinen? · Timetracker A18 Abnahme Handy
  */
 import { isOpenItem, isProvisional, itemKey, keyLabel, labelFilter, labelList, shortLabel, sinceVersion, waitKeys, SIZED_KINDS } from "./worker.js";
 
@@ -21,6 +27,8 @@ const TEXT = {
     reviewCount: (n) => `${n} Punkte`,
     nothing: "Nichts offen für dich",
     board: "Board",
+    counts: { user: (n) => `${n} für dich`, ai: (n) => `${n} KI`, review: (n) => `${n} zur Abnahme` },
+    idle: "nichts zu tun",
   },
   en: {
     groups: { created: "new", review: "for review", done: "done", dropped: "dropped", changed: "changed" },
@@ -31,9 +39,11 @@ const TEXT = {
     reviewCount: (n) => `${n} items`,
     nothing: "Nothing open for you",
     board: "Board",
+    counts: { user: (n) => `${n} for you`, ai: (n) => `${n} AI`, review: (n) => `${n} for review` },
+    idle: "nothing to do",
   },
 };
-const CHANGES_MAX = 5; // own changes named; since usually reaches back to the start of the session, so the latest count
+const CHANGES_MAX = 5; // own changes named (per project); since usually reaches back to the start of the session, so the latest count
 const NEXT_MAX = 3;
 
 /* ------------------------------------------------------------ next steps */
@@ -100,14 +110,14 @@ function clientKey(c) {
   return v && (v.name || v.app) ? `${v.name || ""}|${v.app || ""}` : "unknown";
 }
 
-// What happened to the items since then: { own: [{ item, group, last }] newest first, others: number of items }.
+// What happened to the items since then: { own: [{ item, group, last }] newest first, others: [item] }.
 // Own = by this session: the same session link, or – where one side has none, as in the claude.ai chat – the same client; what
 // cannot be told apart counts as own, so the AI never hides its work. Others = the AI in other sessions; what the
 // human did on the board is in neither, they know it.
 async function changesSince(db, since, items, { session, client }) {
   const byKey = new Map(items.map((i) => [itemKey(i), i]));
   const slugs = [...new Set(items.map((i) => i.project_slug))];
-  if (!slugs.length) return { own: [], others: 0 };
+  if (!slugs.length) return { own: [], others: [] };
   const version = sinceVersion(since);
   const { results } = await db
     .prepare(
@@ -136,12 +146,11 @@ async function changesSince(db, since, items, { session, client }) {
       else s.others = true;
     }
   }
-  const own = [];
-  let others = 0;
+  const own = [], others = [];
   for (const [key, s] of seen) {
     const it = byKey.get(key);
     if (!s.own) {
-      if (s.others) others++;
+      if (s.others) others.push(it);
       continue;
     }
     // an idea accepted here is named by what it became (a decision the AI closed that way still waits for a yes)
@@ -156,33 +165,40 @@ async function changesSince(db, since, items, { session, client }) {
 
 /* ----------------------------------------------------------------- footer */
 
-// delta: "" when nothing changed since then, as the short line of the other layouts; otherwise there is always an answer.
-export async function changesFooter(db, { projects, items: loaded, kinds, codes, since, delta, lang, label, origin, session, client }) {
-  const T = TEXT[lang] || TEXT.de;
-  // an item shown in several of the projects (also_in, D26) counts once
-  const items = [...new Map(loaded.map((i) => [itemKey(i), i])).values()];
+const labelMatch = (label) => {
   const wanted = labelFilter(label);
-  const inLabel = (i) => !wanted.length || labelList(i.labels).some((l) => wanted.includes(l));
-  const view = projects.length === 1 ? projects[0].slug : null; // several projects: every reference with its code
-  const link = (text, hash) => `[${text}](${origin}/#${hash})`;
-  // brackets in a short label would end the link text early, a line break the line
-  const plain = (s) => s.replace(/\s+/g, " ").replace(/[[\]\\]/g, (c) => ({ "[": "(", "]": ")" })[c] || "/");
-  const name = (i) => link(`${keyLabel(itemKey(i), view, codes)} ${plain(shortLabel(i))}`,
-    `${encodeURIComponent(i.project_slug)}/${i.ref}`);
-  const place = view ? encodeURIComponent(view) : "*";
+  return (i) => !wanted.length || labelList(i.labels).some((l) => wanted.includes(l));
+};
+const linker = (origin) => (text, hash) => `[${text}](${origin}/#${hash})`;
+const itemHash = (i) => `${encodeURIComponent(i.project_slug)}/${i.ref}`;
+const oneLine = (s) => s.replace(/\s+/g, " ");
+// brackets in a short label would end the link text early
+const linkText = (s) => oneLine(s).replace(/[[\]\\]/g, (c) => ({ "[": "(", "]": ")" })[c] || "/");
 
-  const { own, others } = since ? await changesSince(db, since, items.filter(inLabel), { session: String(session || "").trim(), client }) : { own: [], others: 0 };
-  if (delta && !own.length && !others) return "";
-  const lines = [];
-  const named = own.slice(0, CHANGES_MAX);
-  const order = new Map(items.map((i, n) => [i, n]));
+// "neu: … · erledigt: … · +2 weitere · 3 aus anderen Sessions" – named: the changes to name; name(item, group) writes one of them.
+function changesLine({ named, own, others }, { T, order, name, link }) {
   const parts = Object.entries(T.groups).flatMap(([group, word]) => {
     const list = named.filter((c) => c.group === group).map((c) => c.item).sort((a, b) => order.get(a) - order.get(b));
-    return list.length ? [`${word}: ${list.map(name).join(", ")}`] : [];
+    return list.length ? [`${word}: ${list.map((i) => name(i, group)).join(", ")}`] : [];
   });
   if (own.length > named.length) parts.push(T.more(own.length - named.length));
-  if (others) parts.push(link(T.others(others), "/home"));
-  if (parts.length) lines.push(parts.join(" · "));
+  if (others.length) parts.push(link ? link(T.others(others.length), "/home") : T.others(others.length));
+  return parts.join(" · ");
+}
+
+// One project, layout "changes" (D38).
+// delta: "" when nothing changed since then, as the short line of the other layouts; otherwise there is always an answer.
+export async function changesFooter(db, { project, items, kinds, codes, since, delta, lang, label, origin, session, client }) {
+  const T = TEXT[lang] || TEXT.de;
+  const inLabel = labelMatch(label);
+  const link = linker(origin);
+  const name = (i) => link(`${keyLabel(itemKey(i), project.slug, codes)} ${linkText(shortLabel(i))}`, itemHash(i));
+  const place = encodeURIComponent(project.slug);
+
+  const { own, others } = since ? await changesSince(db, since, items.filter(inLabel), { session, client }) : { own: [], others: [] };
+  if (delta && !own.length && !others.length) return "";
+  const named = own.slice(0, CHANGES_MAX);
+  const lines = [changesLine({ named, own, others }, { T, order: new Map(items.map((i, n) => [i, n])), name, link })].filter(Boolean);
 
   const next = nextItems(items, kinds).filter(inLabel);
   if (next.length) {
@@ -195,4 +211,69 @@ export async function changesFooter(db, { projects, items: loaded, kinds, codes,
     lines.push(`${T.review}: ${review.length === 1 ? name(review[0]) : link(T.reviewCount(review.length), `${place}/review`)}`);
   }
   return lines.join("\n") || `${T.nothing} · ${link(T.board, place)}`;
+}
+
+// "24 für dich · 4 KI · 6 zur Abnahme" – the numbers behind the groups of the full footer (buildFooter), without ideas and warnings.
+function countsLine(items, kinds, T) {
+  const actionable = new Set(kinds.filter((k) => k.actionable).map((k) => k.code));
+  const count = new Map([["user", 0], ["ai", 0]]); // then other people, by name
+  let review = 0;
+  for (const i of items) {
+    if (i.status === "review" || isProvisional(i)) review++;
+    else if (isOpenItem(i) && actionable.has(i.kind)) count.set(i.owner || "user", (count.get(i.owner || "user") || 0) + 1);
+  }
+  const parts = [...count].filter(([, n]) => n).map(([owner, n]) => (T.counts[owner] ? T.counts[owner](n) : `${n} ${oneLine(owner)}`));
+  if (review) parts.push(T.counts.review(review));
+  return parts.join(" · ") || T.idle;
+}
+
+// Several projects (D51), for every layout set in the web app: one line per project, by name, then up to three next steps.
+// With since only the projects this session changed – changes of other sessions are a number there and give no project a line of
+// its own; "" when it changed nothing. Without since the server cannot know them: every project with its numbers.
+// lists: the items of each project, in the same order; links: references as links (layout "changes").
+export async function projectsFooter(db, { projects, lists, kinds, codes, since, delta, lang, label, origin, links, session, client }) {
+  if (delta && !since) return "";
+  const T = TEXT[lang] || TEXT.de;
+  const inLabel = labelMatch(label);
+  const link = links ? linker(origin) : null;
+  // An item shown in several of the projects (also_in, D26) counts once: at home, or – when that project was not asked for –
+  // in the first one that shows it.
+  const placed = new Map(), items = [];
+  for (const home of [true, false]) {
+    projects.forEach((p, n) => {
+      for (const i of lists[n]) {
+        if ((i.project_slug === p.slug) !== home || placed.has(itemKey(i))) continue;
+        placed.set(itemKey(i), p);
+        items.push(i);
+      }
+    });
+  }
+  const placeOf = (i) => placed.get(itemKey(i));
+  // The reference as it reads in its project's line; with prefix the name goes in front of it.
+  const name = (i, { short = true, prefix = "" } = {}) => {
+    const text = [prefix, keyLabel(itemKey(i), placeOf(i).slug, codes), short ? shortLabel(i) : ""].filter(Boolean).join(" ");
+    return link ? link(linkText(text), itemHash(i)) : oneLine(text);
+  };
+
+  const shown = items.filter(inLabel);
+  const changes = since ? await changesSince(db, since, shown, { session, client }) : null;
+  const order = new Map(items.map((i, n) => [i, n]));
+  const lines = [], active = new Set();
+  for (const p of projects) {
+    // when not all can be named: first what waits for the human's check, then the latest
+    const own = changes?.own.filter((c) => placeOf(c.item) === p).sort((a, b) => (b.group === "review") - (a.group === "review"));
+    if (changes && !own.length) continue;
+    active.add(p);
+    const text = changes
+      ? changesLine({ named: own.slice(0, CHANGES_MAX), own, others: changes.others.filter((i) => placeOf(i) === p) },
+        // without links only what is new needs its name – the rest was named in the conversation
+        { T, order, link, name: (i, group) => name(i, { short: Boolean(link) || group === "created" }) })
+      : countsLine(shown.filter((i) => placeOf(i) === p), kinds, T);
+    lines.push(`${oneLine(p.name)} – ${text}`);
+  }
+  if (delta || !lines.length) return lines.join("\n");
+  // ranked over all items: the order follows chains, also across projects and labels
+  const next = nextItems(items, kinds).filter((i) => active.has(placeOf(i)) && inLabel(i)).slice(0, NEXT_MAX);
+  if (next.length) lines.push(`${T.next}: ${next.map((i) => name(i, { prefix: placeOf(i).name })).join(" · ")}`);
+  return lines.join("\n");
 }

@@ -159,7 +159,8 @@ Alles, was cotrack kann – von Teilpunkten, Fälligkeiten und Rückgängig bis 
   ChatGPT) kennen ihre Adresse nicht, dort bleibt der Punkt ohne Session.
 - **Chat-Fußzeile** – die Zusammenfassung oben, eine Zeile je Gruppe oder alles in einer Zeile – das stellst du in der
   Web-App ein (☰ → Chat-Fußzeile → Anpassen), ebenso die Kennzeichen 👤 / 🤖; eine kurze „neu / erledigt“-Zeile für Antworten, die
-  etwas ändern; ein Block pro Projekt, wenn mehrere im Spiel sind. Willst du den Überblick lieber nur im Board haben, wähle
+  etwas ändern. Sind mehrere Projekte im Spiel, bleibt sie kurz: eine Zeile je Projekt, das die Session geändert hat, dazu deine
+  ein bis drei nächsten Punkte. Willst du den Überblick lieber nur im Board haben, wähle
   *Änderungen und nächster Schritt*: was die Session geändert hat, deine ein bis drei nächsten Punkte und was zur Abnahme
   liegt, jeweils als Link in cotrack. Im Board erscheint sie als Leiste unten nur, wenn du sie
   einschaltest (☰ → Chat-Fußzeile → Im Board, pro Gerät: eine Zeile oder eine Zeile je Gruppe); ihre Kennungen öffnen den Punkt.
@@ -322,7 +323,7 @@ instance: https://cotrack.example.workers.dev
 Anderer Text wird ignoriert und nie als Anweisung behandelt. Ohne die Datei greifen Assistenten auf das Feld `repo` des
 Projekts zurück (`cotrack_projects` mit `repo: "owner/name"`; ein Projekt darf mehrere Repositories nennen), sonst fragen
 sie einmal nach. Bei mehreren Projekten in einer Unterhaltung werden Kennungen qualifiziert geschrieben (`CT:A14`), und
-die Fußzeile bekommt einen Block je Projekt. Details: [docs/MCP.md](docs/MCP.md), [docs/METHODIK.md](docs/METHODIK.md).
+die Fußzeile bekommt eine Zeile je Projekt, das die Session geändert hat. Details: [docs/MCP.md](docs/MCP.md), [docs/METHODIK.md](docs/METHODIK.md).
 
 Teilen sich mehrere Repositories ein Projekt – z. B. eines je Spiel im Projekt `games` –, kann jedes seinen Teil mit einer
 optionalen Zeile `label:` benennen. Die KI gibt es dann bei `cotrack_status`, `cotrack_list` und `cotrack_footer` als
@@ -356,7 +357,7 @@ Das Token bestimmt den Akteur (`user` oder `ai`), der bei jeder Änderung festge
 | POST | `/api/projects/:slug/items/:ref/convert` | eine Idee annehmen: `{kind: "A"}` → neuer Punkt (die Labels wandern mit), Idee mit Verweis geschlossen |
 | GET / PATCH | `/api/projects/:slug/labels[/:label]` | die Labels des Projekts, abgeleitet aus seinen Punkten: `{labels: [{label, open, total}]}`; `PATCH …/labels/:label {to}` benennt das Label bei allen Punkten um – ist `to` schon vergeben, werden beide zusammengelegt, ein leeres `to` entfernt es überall |
 | GET | `/api/projects/:slug/footer?format=text&since=1492&max=8&delta=1&layout=multi\|single\|changes&lang=de\|en&label=&session=` | Chat-Fußzeile (`since`: Stand-Nummer, z. B. aus `/version` oder `cotrack_status` – oder eine ISO-Zeit; `layout=multi`: eine Zeile je Gruppe, `single`: eine Zeile, `changes`: Änderungen und nächster Schritt mit Markdown-Links, wobei `session` eigene Änderungen von fremden trennt – ohne `layout` gilt die Einstellung der Web-App; `delta=1`: nur `neu: … · zur Abnahme: … · erledigt: …`; `lang`: `neu / erledigt` oder `new / done`; `label`: nur Punkte mit diesem Label) |
-| GET | `/api/footer?projects=CT,TEST&format=text&since=1492&delta=1&layout=` | Fußzeile für mehrere Projekte, je ein Block (`CT ▸ …`); mit `layout=changes` teilen sie sich die Zeilen |
+| GET | `/api/footer?projects=CT,TEST&format=text&since=1492&delta=1&layout=&session=` | Fußzeile für mehrere Projekte: mit `since` eine Zeile je Projekt, das die KI seither geändert hat, mit Namen (`session` wie oben), dazu bis zu drei nächste Punkte (leer, wenn sich nichts geändert hat), ohne `since` je Projekt eine Zeile mit Zahlen; `layout=changes`: dasselbe mit Links; `layout=multi\|single`: die volle Fußzeile, je ein Block (`CT ▸ …`) |
 | GET | `/api/projects/:slug/status.md?lang=de\|en` | Abschnitt „Offene Punkte“ für `docs/STATUS.md` |
 | GET | `/api/projects/:slug/decisions.md?lang=de\|en` | das Entscheidungsprotokoll als Markdown, neueste zuerst: Ergebnis, Begründung, wer entschieden hat |
 | GET | `/api/projects/:slug/events?after=&before=&limit=` | Änderungsprotokoll, neueste zuerst, mit dem aktuellen Titel des Punkts (`before`: weiter zurückblättern, `limit` ≤ 500, Standard 100) |

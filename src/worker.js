@@ -8,7 +8,7 @@ import UI_HTML from "./ui.html";
 import { pwaResponse } from "./pwa.js";
 import { handleMcp } from "./mcp.js";
 import { handleOAuth, listConnections, endConnections } from "./oauth.js";
-import { changesFooter } from "./next-footer.js";
+import { changesFooter, projectsFooter } from "./next-footer.js";
 import { seedStatements } from "../demo/data.mjs";
 import { DEMO_SLUGS_ALL as DEMO_SLUGS, contentAll } from "../demo/data.en.mjs"; // German and English (A132)
 
@@ -2321,9 +2321,9 @@ async function updateSettings(db, input, actor) {
 }
 
 /**
- * Footer for several projects (decided 2026-11-04, D4): one line per project, prefixed with its code
- * (or slug), e.g. "CT ▸ 👤 D1 … · 🤖 A2 …". Projects without anything to show are left out,
- * so with `deltaOnly` only projects with changes appear.
+ * The full footer for several projects (decided 2026-11-04, D4) – since D51 only when the request asks for layout=multi or
+ * single, otherwise projectsFooter (src/next-footer.js). One line per project, prefixed with its code (or slug), e.g.
+ * "CT ▸ 👤 D1 … · 🤖 A2 …". Projects without anything to show are left out, so with `deltaOnly` only projects with changes appear.
  */
 export function buildMultiFooter(entries, kinds, opts = {}) {
   return entries
@@ -2371,12 +2371,13 @@ async function changedSince(db, version, items) {
   return changed;
 }
 
-// Footer for one or more projects given by slug or code; a single project has no project label.
+// Footer for one or more projects given by slug or code; a single project has no project label. Several projects get the short
+// form (D51: one line per project with its name) unless the request itself asks for multi or single – the setting does not count.
 // since: a version number (see sinceVersion) or an ISO time.
 // layout: "multi" | "single" | "changes" from the request, or null for the web app setting.
 // lang: "de" | "en" from the request, or null for the instance setting `language`.
 // label: only items with one of these labels (D48), e.g. the label of the repository a session works in (COTRACK.md).
-// origin, session, client: only for "changes" (D38) – the address for its links, and whose changes are this session's own.
+// origin: the address for links ("changes", D38); session, client: whose changes are this session's own ("changes", several projects).
 export async function footerFor(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null, label = null, origin = "", session = null, client } = {}) {
   const projects = [];
   for (const key of keys) {
@@ -2389,10 +2390,15 @@ export async function footerFor(db, keys, { since = null, delta = false, max = 8
     projectCodes(db),
     ...projects.map((p) => projectItems(db, p, { status: "all", label })),
   ]);
-  if (footerStyle(settings, layout).layout === "changes") {
+  const links = footerStyle(settings, layout).layout === "changes";
+  const several = projects.length > 1 && (!layout || links);
+  if (several || links) {
     // The order of the next steps follows chains, also across labels: rank all items, then keep the label's (as in the web app).
     const all = label ? await Promise.all(projects.map((p) => projectItems(db, p, { status: "all" }))) : lists;
-    return changesFooter(db, { projects, items: all.flat(), kinds, codes, since, delta, lang: lang || settings.language, label, origin, session, client });
+    const shared = { kinds, codes, since, delta, lang: lang || settings.language, label, origin, session: String(session || "").trim(), client };
+    return several
+      ? projectsFooter(db, { ...shared, projects, lists: all, links })
+      : changesFooter(db, { ...shared, project: projects[0], items: all[0] });
   }
   const version = sinceVersion(since);
   const changed = version === null ? null : await changedSince(db, version, lists.flat());

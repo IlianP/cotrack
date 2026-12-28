@@ -7,7 +7,7 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v3.4 (Stand 28. Dezember 2026)
+## Gültig: Methodik v3.5 (Stand 28. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
@@ -79,7 +79,7 @@
   - **Abhängigkeiten über Projekte:** „wartet auf“ darf auf Punkte anderer Projekte zeigen (`IMM:A2`). ⏸ und ▶ erscheinen
     in beiden Projekten; Kennungen anderer Projekte stehen immer mit Kürzel da.
   - Im Heimatprojekt zeigt **⇄ IMM**, wo ein Punkt noch angezeigt wird. In der Fußzeile über mehrere Projekte steht ein
-    Punkt nur einmal, im Block seines Heimatprojekts.
+    Punkt nur einmal, beim Heimatprojekt.
   - Das Feld „Auch angezeigt in“ pflegt die KI; im Bearbeiten-Dialog erscheint es nur, wenn es befüllt ist. Selbst eintragen
     geht über „+ Auch angezeigt in“: Name, Kürzel oder Repo tippen und aus den Vorschlägen wählen (bis zu 5 Projekte).
 - **Fußzeile:** voll nur bei „Stand?“, am Ende größerer Arbeiten oder etwa alle vier Antworten;
@@ -109,7 +109,7 @@
     geändert hast, steht nicht da. Getrennt wird nach dem Session-Link, ohne ihn (claude.ai-Chat, ChatGPT) nach dem Programm.
   - **„Als Nächstes für dich“:** ein bis drei Punkte in der Reihenfolge von Next, der Rest als Zahl.
   - **„☑ Zur Abnahme“**, wenn etwas auf deine Prüfung wartet.
-  - Mehrere Projekte teilen sich die drei Zeilen, die Kennungen tragen dann ihr Kürzel. Wann die Fußzeile erscheint, bleibt
+  - Bei mehreren Projekten gilt seit v3.5 die kurze Form unten, hier mit Links. Wann die Fußzeile erscheint, bleibt
     gleich; bei „Stand?“ steht statt der Liste aller Punkte der nächste Schritt da. Standard bleibt „mehrzeilig“.
 - **Wer regelt was (v2.7):** Der **Prompt** regelt das Verhalten der KI (ob und wann sie cotrack nutzt, wann die Fußzeile
   erscheint, Rückfall ohne cotrack). Der **Server** regelt, was er selbst durchsetzen kann (Kennungen, Protokoll, Aussehen
@@ -126,8 +126,22 @@
   (`project:`/`code:`, seit v2.20 optional `label:`), einmal beim Start und wenn ein Repository hinzukommt; (2) `cotrack_projects`
   mit dem Repository (`owner/name`; ein Projekt kann mehrere Repositories haben); (3) ohne Repository das Projekt aus den
   Projektanweisungen; (4) sonst einmal nachfragen. Nie selbst ein Projekt anlegen.
-- **Mehrere Projekte in einem Gespräch (v2.4):** Kennungen im Text mit Kürzel (`CT:A14`); die Fußzeile bekommt je Projekt einen Block:
-  einzeilig `CT ▸ 👤 … · 🤖 …`, mehrzeilig eine Zeile `CT ▸` und darunter die Gruppenzeilen. Bei Änderungen nur Projekte mit Änderungen. Neue Punkte gehören zum Projekt des Repos,
+- **Fußzeile bei mehreren Projekten (v3.5, Entscheidung D51):** Ab zwei Projekten kommt **nie die volle Liste**, egal welches
+  Format in der Web-App eingestellt ist. Löst den Fußzeilen-Teil von D4 (v2.4) ab: ein Block je Projekt mit Kürzel
+  (`CT ▸ 👤 … · 🤖 …`) – bei sechs Repositories waren das rund 30 Zeilen ohne Überblick.
+  - **Nur Projekte, die diese Session geändert hat**, je eine Zeile mit ausgeschriebenem Namen, darunter höchstens drei nächste
+    Punkte aus diesen Projekten: „cotrack – neu: D53 Titelkurz · zur Abnahme: A176 · erledigt: A177, A178“, dann „Als Nächstes für
+    dich: cotrack D27 Routinen? · Timetracker A18 Abnahme Handy“. Die Kurzzeile bei Änderungen besteht nur aus den Projektzeilen.
+  - **Nichts geändert: keine Fußzeile.** Was andere Sessions geändert haben, steht nur als Zahl bei einem Projekt, das auch diese
+    Session geändert hat; was du selbst im Board geändert hast, steht nicht da.
+  - **Höchstens fünf Änderungen je Projekt** mit Kennung – was auf deine Abnahme wartet zuerst, dann die neuesten –, der Rest als
+    „+2 weitere“.
+  - **„Stand?“ über mehrere Projekte:** je Projekt eine Zeile mit Zahlen („cotrack – 24 für dich · 4 KI · 6 zur Abnahme“), dazu die
+    drei nächsten Punkte. Ideen und Warnungen zählt sie nicht mit.
+  - Willst du doch einmal alles sehen, sag es im Chat („volle Fußzeile für alle Projekte“): Die KI ruft sie dann mit `layout` = `multi`
+    oder `single` ab. Für ein einzelnes Projekt ändert sich nichts. Prompt unverändert; die Regel steht bei `cotrack_footer`.
+- **Mehrere Projekte in einem Gespräch (v2.4):** Kennungen im Text mit Kürzel (`CT:A14`); die Fußzeile dazu steht im Punkt darüber
+  (bis v3.4 bekam sie je Projekt einen Block). Neue Punkte gehören zum Projekt des Repos,
   an dem gerade gearbeitet wird; bei Unklarheit fragen. Abhängigkeiten über Projektgrenzen gibt es vorerst nicht.
 - **Fälligkeiten (v2.14, Entscheidung D34):** Hat ein Punkt einen **echten Termin** (Frist, Veranstaltung, Zusage), steht
   er im Feld „Fällig“ (`due`, JJJJ-MM-TT). Die KI setzt es beim Anlegen oder Ändern mit – und **schätzt nie** einen Termin;
@@ -251,6 +265,7 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
+  v3.5 ändert den Prompt nicht (die Fußzeile bei mehreren Projekten baut der Server, die Regel steht bei `cotrack_footer`).
   v3.4 ändert den Prompt nicht (wann eine Frage eine D wird, steht in der Server-Anweisung und bei `kind`).
   v3.3 ändert den Prompt nicht (das Entscheidungsprotokoll steht in der Server-Anweisung und bei den Parametern).
   v3.2 ändert den Prompt nicht (das Format der Fußzeile stellst du in der Web-App ein, der Abgleich bei „Stand?“ steht in der Server-Anweisung und bei `cotrack_footer`, die Faustregel zu Labels bei den Parametern).
