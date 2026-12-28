@@ -280,6 +280,10 @@ describe("add and question rules (A94, A95, D44)", () => {
         const text = (await mcpRaw("initialize", { protocolVersion: "2025-06-18" })).instructions;
         assert.match(text, language === "de" ? /Gesundheit, Geld, Streit/ : /health, money, conflict/);
         assert.match(text, language === "de" ? /Anlegen nur, was das Gespräch überdauert/ : /Add only what outlasts the conversation/);
+        // D52: the AI cannot know whether a session goes on – a question that holds up work becomes a D at once.
+        assert.match(text, language === "de" ? /D, wenn ohne Antwort Arbeit liegen bleibt/ : /a D when work stalls without an answer/);
+        const add = (await mcpRaw("tools/list")).tools.find((t) => t.name === "cotrack_add");
+        assert.match(add.inputSchema.properties.kind.description, language === "de" ? /ohne deren Antwort Arbeit liegen bleibt/ : /whose missing answer leaves work undone/);
         const { text: status } = await mcp("cotrack_status", { project: p });
         const line = status.split("\n").find((l) => /^(Regeln|Rules):/.test(l));
         assert.match(line, language === "de" ? /Gesundheit, Geld, Streit/ : /health, money, conflict/);

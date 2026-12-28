@@ -85,7 +85,7 @@ Kategorien: A Aufgabe (owner "user" = Du, "ai" = KI), D Entscheidung (trifft der
 Arbeitsweise: Zu Beginn einer Session cotrack_status aufrufen, Stand-Nummer merken (für since und after). Neue Punkte sofort mit cotrack_add anlegen, Erledigtes mit cotrack_update (status "done") abschließen, zugesagte Ideen
 mit cotrack_convert umwandeln.
 Anlegen nur, was das Gespräch überdauert (Zusagen, keine Arbeitsschritte). I nur auf Wunsch oder wenn der Nutzer deinen Vorschlag annimmt.
-Rückfragen bleiben im Chat, höchstens eine pro Antwort; D erst, wenn die Frage das Gespräch überdauert. Leicht Umkehrbares entscheidest du
+Rückfragen bleiben im Chat, höchstens eine pro Antwort; D, wenn ohne Antwort Arbeit liegen bleibt. Leicht Umkehrbares entscheidest du
 selbst; Wesentliches, das du entscheidest oder annimmst, sparsam als D mit decided_by "ai": vorläufig, bis er bestätigt. D schließen mit
 result, rationale, decided_by. Immer fragen: bei Unsicherheit beim Einsortieren, heiklen Themen (Gesundheit, Geld, Streit) und Widerspruch zu einer Festlegung des
 Nutzers – dann entscheidet er, nicht die neuere Information.
@@ -121,7 +121,7 @@ Categories: A Action (owner "user" = you, the human, or "ai" = the AI), D Decisi
 How to work: call cotrack_status at the start of a session, keep its version number (for since and after). Add new items right away with cotrack_add, close finished ones with cotrack_update (status "done"), convert accepted
 ideas with cotrack_convert.
 Add only what outlasts the conversation (commitments, not work steps). I only on request or when the user accepts your suggestion.
-Questions stay in the chat, at most one per answer; a D only when the question outlasts the conversation. Decide easily reversible things
+Questions stay in the chat, at most one per answer; a D when work stalls without an answer. Decide easily reversible things
 yourself; add what matters that you decide or assume, sparingly, as D with decided_by "ai": provisional until confirmed. Close D with
 result, rationale, decided_by. Always ask: when unsure how to file something, on sensitive topics (health, money, conflict) and when something contradicts what
 the user has settled – then they decide, not the newer information.
@@ -387,8 +387,8 @@ function toolList(lang) {
             type: "string",
             enum: ["A", "D", "I", "W"],
             description: t(
-              "Nur, was das Gespräch überdauert. I nur auf Wunsch des Nutzers oder nach einem Vorschlag, den er annimmt. D nur für eine Frage, die das Gespräch überdauert, oder eine getroffene Entscheidung, die festgehalten gehört (result, decided_by) – Rückfragen zum aktuellen Schritt bleiben im Chat",
-              "Only what outlasts the conversation. I only when the user asks or accepts your suggestion. D only for a question that outlasts the conversation, or a decision already made that belongs on record (result, decided_by) – questions about the current step stay in the chat",
+              "Nur, was das Gespräch überdauert. I nur auf Wunsch des Nutzers oder nach einem Vorschlag, den er annimmt. D nur für eine Frage, ohne deren Antwort Arbeit liegen bleibt, oder eine getroffene Entscheidung, die festgehalten gehört (result, decided_by) – Rückfragen zum aktuellen Schritt bleiben im Chat",
+              "Only what outlasts the conversation. I only when the user asks or accepts your suggestion. D only for a question whose missing answer leaves work undone, or a decision already made that belongs on record (result, decided_by) – questions about the current step stay in the chat",
             ),
           },
           title: {

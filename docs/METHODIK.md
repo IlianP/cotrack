@@ -7,7 +7,7 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v3.3 (Stand 25. Dezember 2026)
+## Gültig: Methodik v3.4 (Stand 28. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
@@ -195,11 +195,15 @@
 - **Anlegen und Fragen (v2.21, Entscheidungen D28 und D44, A94/A95):** Das Board ist eine **Zusagen-Liste**, kein
   Arbeitsprotokoll: Die KI legt nur an, was das Gespräch überdauert. **Ideen (I)** nur auf deinen Wunsch oder nach einem
   Vorschlag, den du annimmst; ab 15 offenen Ideen antwortet `cotrack_add` mit dem Hinweis, erst zu sichten. **Rückfragen**
-  bleiben im Chat, höchstens eine pro Antwort; eine **D** erst, wenn die Frage das Gespräch überdauert. Leicht Umkehrbares
+  bleiben im Chat, höchstens eine pro Antwort; eine **D**, wenn ohne Antwort Arbeit liegen bleibt (seit v3.4). Leicht Umkehrbares
   entscheidet die KI selbst. **Immer fragen** muss sie: bei Unsicherheit beim Einsortieren, bei heiklen Themen (Gesundheit,
   Geld, Streit) und wenn etwas deiner Festlegung widerspricht – dann entscheidest du, nicht die neuere Information.
   Die Regel steht in der Server-Anweisung, der Zeile „Regeln:“ und bei `kind` von `cotrack_add`; Prompt unverändert.
   Weitere Hinweise des Servers (ähnlicher offener Punkt, Limit für deine offenen Punkte) folgen getrennt.
+  - **Warum „liegen bleibt“ (v3.4, Entscheidung D52):** Bis dahin hieß es „wenn die Frage das Gespräch überdauert“. Das kann die KI
+    nicht wissen: Viele Sessions laufen parallel, manche werden nie fortgesetzt. Angebote („Soll ich noch …?“) werden weiter keine D.
+  - Ergänzend kann eine wöchentliche geplante Aufgabe die Liste der Claude-Code-Sessions lesen und Fragen nachtragen, auf die eine
+    Session seit über einer Woche wartet und die im Board fehlen – eine Aufgabe für alle, statt jede Session zu wecken.
 - **Regeln kommen mit dem Start (v2.19, Schritt 1 zu D43):** Die Arbeitsregeln – neue Punkte sofort anlegen, Erledigtes
   abschließen, Verworfenes auf „verworfen“, Ideen umwandeln, Teilpunkte abhaken, wann und wie die Fußzeile erscheint, Übergabe,
   Kürzel bei mehreren Projekten – stehen als Zeile „Regeln:“ in der Antwort von `cotrack_status`. Grund: claude.ai-Chat und
@@ -247,6 +251,7 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
+  v3.4 ändert den Prompt nicht (wann eine Frage eine D wird, steht in der Server-Anweisung und bei `kind`).
   v3.3 ändert den Prompt nicht (das Entscheidungsprotokoll steht in der Server-Anweisung und bei den Parametern).
   v3.2 ändert den Prompt nicht (das Format der Fußzeile stellst du in der Web-App ein, der Abgleich bei „Stand?“ steht in der Server-Anweisung und bei `cotrack_footer`, die Faustregel zu Labels bei den Parametern).
   v3.1 ändert den Prompt nicht (Maßnahme und Ausgang von Warnungen stehen in der Server-Anweisung).
