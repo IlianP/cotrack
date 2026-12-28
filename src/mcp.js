@@ -22,6 +22,7 @@ import {
   updateProject,
   splitRef,
   footerFor,
+  footerResult,
   footerStyle,
   getSettings,
   normLayout,
@@ -690,6 +691,7 @@ const MSG = {
     labelNew: (l, known) => `Hinweis: Label „${l}“ ist neu im Projekt (vorhanden: ${known.join(", ")}). Passt eins davon besser, cotrack_update labels; sonst ignorieren.`,
     nothingOpen: "(nichts offen)",
     noChanges: "(keine Änderungen)",
+    noOwnChanges: (n) => `(keine Änderungen aus dieser Session; ${n} aus anderen)`,
     noChangesSince: (n) => `Keine Änderungen seit Stand ${n}.`,
     waitsFor: "wartet auf",
     short: "Kurz",
@@ -778,6 +780,7 @@ const MSG = {
     labelNew: (l, known) => `Note: the label "${l}" is new in this project (existing: ${known.join(", ")}). If one of them fits better, cotrack_update labels; otherwise ignore this.`,
     nothingOpen: "(nothing open)",
     noChanges: "(no changes)",
+    noOwnChanges: (n) => `(no changes from this session; ${n} from others)`,
     noChangesSince: (n) => `No changes since version ${n}.`,
     waitsFor: "waits for",
     short: "Short",
@@ -1087,14 +1090,14 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       // Without lang the footer speaks the instance language, like everything else here.
       // since: the version number from cotrack_status (a string or, from some clients, a number – 0 included) or an ISO time.
       const since = args.since === undefined || args.since === null || String(args.since).trim() === "" ? null : String(args.since).trim();
-      const layout = normLayout(args.layout);
-      const line = await footerFor(db, keys, {
-        since, delta: args.delta === true, layout, lang: optLang(args.lang) || lang, label: args.label || null,
+      const { text, onlyChanges, others } = await footerResult(db, keys, {
+        since, delta: args.delta === true, layout: normLayout(args.layout), lang: optLang(args.lang) || lang, label: args.label || null,
         origin, session: args.session || null, client: await client(),
       });
-      // Several projects with since (D51): empty means this session changed nothing, not that nothing is open.
-      const onlyChanges = args.delta === true || (since && keys.length > 1 && !["multi", "single"].includes(layout));
-      return line || (onlyChanges ? M.noChanges : M.nothingOpen);
+      // Several projects with since (D51): empty means this session changed nothing, not that nothing is open – and when other
+      // sessions did, the AI hears it: it may have sent the wrong session.
+      if (text || !(onlyChanges || args.delta === true)) return text || M.nothingOpen;
+      return others ? M.noOwnChanges(others) : M.noChanges;
     }
     case "cotrack_labels": {
       const project = await getProject(db, args.project);

@@ -17,10 +17,14 @@ Developer notes moved out of `CLAUDE.md` (A174): the footer's delta, the footer 
   - Way back to the full lists: `layout=multi` or `single` **in the request** (`buildMultiFooter`, a block per project as before). The
     setting does not count here; `changes` (request or setting) only turns the references into links.
   - Changes of other sessions are a number in the line of a project this session changed; alone they give a project no line. Nothing
-    changed: empty, over MCP "(keine Änderungen)" – also without `delta`.
+    changed: empty; over MCP "(keine Änderungen)", also without `delta`, or how many items other sessions changed (`noOwnChanges`) –
+    so a session that was not recognised does not pass for no work (`footerResult`: what an empty text means).
+  - Sessions are compared by `sessionKey` (`src/worker.js`): closing slash, query or only `session_…` do not matter; stored as sent.
   - An item shown in several of the projects (`also_in`) belongs to its home, or to the first project asked for that shows it (`placed`);
-    there it carries its code. Five changes per project are named (`CHANGES_MAX`): what is up for review first, then the latest.
-  - Without links only what is new has its short label – the rest was named in the conversation.
+    there it carries its code. Five changes per project are named (`CHANGES_MAX`) in the order of `changeRank`: up for review, new and theirs to react
+    to (D, A of the user), new W, the rest; what is theirs beyond that is told in the count (`moreYours`).
+  - Without links only what is new or up for review has its short label – what is finished was named in the conversation.
+  - `projectName` cuts names at 40 characters, `atLineStart` escapes what Markdown would read as a heading, list or quote.
   - The web app is not affected: it only asks for the footer of one project.
 - Layout `changes` (D38, methodology v3.2), chosen in the settings, never the default: `changesFooter` in `src/next-footer.js`, called by
   `footerFor` (and by `cotrack_status`, which otherwise builds the footer from the items it already has). At most three lines with Markdown

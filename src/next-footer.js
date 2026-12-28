@@ -11,16 +11,17 @@
  * Several projects (decision D51, whatever the layout set in the web app): never the full lists. One line per project the session
  * changed, with its name, then the next steps in these projects – projectsFooter, with links only in this layout:
  *
- *   cotrack – neu: D53 Titelkurz · zur Abnahme: A176 · erledigt: A177, A178
+ *   cotrack – neu: D53 Titelkurz · zur Abnahme: A176 Filterleiste · erledigt: A177, A178
  *   Timetracker – neu: I26 Stundensatz · erledigt: W7
  *   Als Nächstes für dich: cotrack D27 Routinen? · Timetracker A18 Abnahme Handy
  */
-import { isOpenItem, isProvisional, itemKey, keyLabel, labelFilter, labelList, shortLabel, sinceVersion, waitKeys, SIZED_KINDS } from "./worker.js";
+import { isOpenItem, isProvisional, itemKey, keyLabel, labelFilter, labelList, sessionKey, shortLabel, sinceVersion, waitKeys, SIZED_KINDS } from "./worker.js";
 
 const TEXT = {
   de: {
     groups: { created: "neu", review: "zur Abnahme", done: "erledigt", dropped: "verworfen", changed: "geändert" },
     more: (n) => `+${n} weitere`,
+    moreYours: (n, yours) => (n === yours ? `+${n} weitere für dich` : `+${n} weitere, davon ${yours} für dich`),
     others: (n) => `${n} aus anderen Sessions`,
     next: "Als Nächstes für dich",
     review: "☑ Zur Abnahme",
@@ -33,6 +34,7 @@ const TEXT = {
   en: {
     groups: { created: "new", review: "for review", done: "done", dropped: "dropped", changed: "changed" },
     more: (n) => `+${n} more`,
+    moreYours: (n, yours) => (n === yours ? `+${n} more for you` : `+${n} more, ${yours} of them for you`),
     others: (n) => `${n} from other sessions`,
     next: "Next for you",
     review: "☑ For review",
@@ -129,8 +131,9 @@ async function changesSince(db, since, items, { session, client }) {
     )
     .bind(version === null ? String(since) : version, JSON.stringify(slugs))
     .all();
+  const mine = sessionKey(session);
   const isOwn = (e) => {
-    if (session && e.session) return e.session === session;
+    if (mine && e.session) return sessionKey(e.session) === mine;
     return client === undefined || !e.client || clientKey(e.client) === clientKey(client);
   };
   const seen = new Map();
@@ -175,13 +178,15 @@ const oneLine = (s) => s.replace(/\s+/g, " ");
 // brackets in a short label would end the link text early
 const linkText = (s) => oneLine(s).replace(/[[\]\\]/g, (c) => ({ "[": "(", "]": ")" })[c] || "/");
 
-// "neu: … · erledigt: … · +2 weitere · 3 aus anderen Sessions" – named: the changes to name; name(item, group) writes one of them.
-function changesLine({ named, own, others }, { T, order, name, link }) {
+// "neu: … · erledigt: … · +2 weitere · 3 aus anderen Sessions" – named: the changes to name; name(item, group) writes one of them;
+// yours: how many of the rest the human has to react to.
+function changesLine({ named, own, others, yours = 0 }, { T, order, name, link }) {
   const parts = Object.entries(T.groups).flatMap(([group, word]) => {
     const list = named.filter((c) => c.group === group).map((c) => c.item).sort((a, b) => order.get(a) - order.get(b));
     return list.length ? [`${word}: ${list.map((i) => name(i, group)).join(", ")}`] : [];
   });
-  if (own.length > named.length) parts.push(T.more(own.length - named.length));
+  const rest = own.length - named.length;
+  if (rest > 0) parts.push(yours ? T.moreYours(rest, yours) : T.more(rest));
   if (others.length) parts.push(link ? link(T.others(others.length), "/home") : T.others(others.length));
   return parts.join(" · ");
 }
@@ -227,12 +232,31 @@ function countsLine(items, kinds, T) {
   return parts.join(" · ") || T.idle;
 }
 
+// Which changes are named first when there are more than CHANGES_MAX: what waits for the human's check, then new items they have to
+// react to (a question, an action of theirs), then new warnings, then the rest – the latest first within each.
+const REACT = 1; // up to here it is theirs to react to
+function changeRank({ item, group }) {
+  if (group === "review") return 0;
+  if (group !== "created") return 3;
+  if (item.kind === "D" || (item.kind === "A" && (item.owner || "user") === "user")) return REACT;
+  return item.kind === "W" ? 2 : 3;
+}
+
+// The name of a project: at most NAME_MAX characters; at the start of a line, Markdown must not turn "# x", "1. x" or "- x" into a
+// heading or a list.
+const NAME_MAX = 40;
+function projectName(p) {
+  const chars = [...oneLine(p.name)];
+  return chars.length > NAME_MAX ? `${chars.slice(0, NAME_MAX - 1).join("").trimEnd()}…` : chars.join("");
+}
+const atLineStart = (s) => s.replace(/^(?=(#{1,6}|[-+*])\s|>)/, "\\").replace(/^\d+(?=[.)]\s)/, "$&\\");
+
 // Several projects (D51), for every layout set in the web app: one line per project, by name, then up to three next steps.
 // With since only the projects this session changed – changes of other sessions are a number there and give no project a line of
-// its own; "" when it changed nothing. Without since the server cannot know them: every project with its numbers.
+// its own; text "" when it changed nothing (others: how many items other sessions changed then). Without since the server cannot know them: every project with its numbers.
 // lists: the items of each project, in the same order; links: references as links (layout "changes").
 export async function projectsFooter(db, { projects, lists, kinds, codes, since, delta, lang, label, origin, links, session, client }) {
-  if (delta && !since) return "";
+  if (delta && !since) return { text: "", others: 0 };
   const T = TEXT[lang] || TEXT.de;
   const inLabel = labelMatch(label);
   const link = links ? linker(origin) : null;
@@ -260,20 +284,21 @@ export async function projectsFooter(db, { projects, lists, kinds, codes, since,
   const order = new Map(items.map((i, n) => [i, n]));
   const lines = [], active = new Set();
   for (const p of projects) {
-    // when not all can be named: first what waits for the human's check, then the latest
-    const own = changes?.own.filter((c) => placeOf(c.item) === p).sort((a, b) => (b.group === "review") - (a.group === "review"));
+    const own = changes?.own.filter((c) => placeOf(c.item) === p).sort((a, b) => changeRank(a) - changeRank(b));
     if (changes && !own.length) continue;
     active.add(p);
     const text = changes
-      ? changesLine({ named: own.slice(0, CHANGES_MAX), own, others: changes.others.filter((i) => placeOf(i) === p) },
-        // without links only what is new needs its name – the rest was named in the conversation
-        { T, order, link, name: (i, group) => name(i, { short: Boolean(link) || group === "created" }) })
+      ? changesLine({ named: own.slice(0, CHANGES_MAX), own, others: changes.others.filter((i) => placeOf(i) === p),
+        yours: own.slice(CHANGES_MAX).filter((c) => changeRank(c) <= REACT).length },
+        // without links only what is new or up for review needs its name – what is finished was named in the conversation
+        { T, order, link, name: (i, group) => name(i, { short: Boolean(link) || ["created", "review"].includes(group) }) })
       : countsLine(shown.filter((i) => placeOf(i) === p), kinds, T);
-    lines.push(`${oneLine(p.name)} – ${text}`);
+    lines.push(`${atLineStart(projectName(p))} – ${text}`);
   }
-  if (delta || !lines.length) return lines.join("\n");
+  const result = () => ({ text: lines.join("\n"), others: changes?.others.length || 0 });
+  if (delta || !lines.length) return result();
   // ranked over all items: the order follows chains, also across projects and labels
   const next = nextItems(items, kinds).filter((i) => active.has(placeOf(i)) && inLabel(i)).slice(0, NEXT_MAX);
-  if (next.length) lines.push(`${T.next}: ${next.map((i) => name(i, { prefix: placeOf(i).name })).join(" · ")}`);
-  return lines.join("\n");
+  if (next.length) lines.push(`${T.next}: ${next.map((i) => name(i, { prefix: projectName(placeOf(i)) })).join(" · ")}`);
+  return result();
 }

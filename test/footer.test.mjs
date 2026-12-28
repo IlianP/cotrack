@@ -209,7 +209,7 @@ describe("footer: several projects (D51)", () => {
     await patch(p, it0.a1.ref, { status: "review", review_note: "Ansehen", session: S1 }, AI);
     await patch(p, it0.a2.ref, { status: "done", session: S1 }, AI);
     await patch(q, it0.b2.ref, { status: "done", session: S1 }, AI);
-    const lines = `Alpha – neu: ${now.d.ref} Titelkurz · zur Abnahme: ${it0.a1.ref} · erledigt: ${it0.a2.ref}\nBeta – erledigt: ${it0.b2.ref}`;
+    const lines = `Alpha – neu: ${now.d.ref} Titelkurz · zur Abnahme: ${it0.a1.ref} Export · erledigt: ${it0.a2.ref}\nBeta – erledigt: ${it0.b2.ref}`;
     const next = `Als Nächstes für dich: Beta ${it0.b1.ref} Abnahme Handy · Alpha ${it0.d1.ref} Routinen? · Alpha ${now.d.ref} Titelkurz`;
     assert.equal(await several(mine()), `${lines}\n${next}`);
     assert.equal(await several(mine("&delta=1")), lines, "delta: only the lines of the projects");
@@ -220,13 +220,13 @@ describe("footer: several projects (D51)", () => {
       `Alpha – geändert: ${it0.i1.ref} · 3 aus anderen Sessions\nGamma – geändert: ${it0.g1.ref}`, "seen from the other session");
     // who asks is not known: everything the AI changed since then
     assert.equal(await several(`&since=${since}&delta=1`),
-      `Alpha – neu: ${now.d.ref} Titelkurz · zur Abnahme: ${it0.a1.ref} · erledigt: ${it0.a2.ref} · geändert: ${it0.i1.ref}\nBeta – erledigt: ${it0.b2.ref}\nGamma – geändert: ${it0.g1.ref}`);
+      `Alpha – neu: ${now.d.ref} Titelkurz · zur Abnahme: ${it0.a1.ref} Export · erledigt: ${it0.a2.ref} · geändert: ${it0.i1.ref}\nBeta – erledigt: ${it0.b2.ref}\nGamma – geändert: ${it0.g1.ref}`);
     assert.equal(await several(`&since=${since}&delta=1`, [r, p]).then((t) => t.split("\n").map((l) => l.split(" ")[0]).join()), "Gamma,Alpha", "in the order asked for");
   });
 
   it("in English", async () => {
     const en = async (more) => (await api(`/footer?projects=${p},${q},${r}&lang=en${more}`)).body.footer;
-    assert.equal(await en(mine()), `Alpha – new: ${now.d.ref} Titelkurz · for review: ${it0.a1.ref} · done: ${it0.a2.ref} · 1 from other sessions\nBeta – done: ${it0.b2.ref}\n`
+    assert.equal(await en(mine()), `Alpha – new: ${now.d.ref} Titelkurz · for review: ${it0.a1.ref} Export · done: ${it0.a2.ref} · 1 from other sessions\nBeta – done: ${it0.b2.ref}\n`
       + `Next for you: Beta ${it0.b1.ref} Abnahme Handy · Alpha ${it0.d1.ref} Routinen? · Alpha ${now.d.ref} Titelkurz`);
     assert.match(await en(""), /^Alpha – 2 for you · 1 for review\nBeta – 1 for you\nGamma – 1 for you\nNext for you: /);
   });
@@ -268,7 +268,7 @@ describe("footer: several projects (D51)", () => {
     assert.equal(await several(q2, [g, k]), `Garten – neu: ${H}:${x.ref} Zaun\nAls Nächstes für dich: Garten ${H}:${x.ref} Zaun`);
   });
 
-  it("many changes: five are named – what is up for review, then the latest –, the rest is a number; a label narrows everything down", async () => {
+  it("many changes: five are named, the rest is a number; a label narrows everything down", async () => {
     const m = await freshProject("multimany", { name: "Viele" });
     const from = await version();
     const made = [];
@@ -280,7 +280,71 @@ describe("footer: several projects (D51)", () => {
     // what waits for the human's check is named even when it is the oldest change
     await patch(m, made[0].ref, { status: "review", review_note: "Ansehen", session: S1 }, AI);
     for (const i of made.slice(1)) await patch(m, i.ref, { status: "done", session: S1 }, AI);
-    assert.equal(await several(q2, [m, r]), `Viele – zur Abnahme: ${made[0].ref} · erledigt: ${made.slice(3).map((i) => i.ref).join(", ")} · +2 weitere`);
+    assert.equal(await several(q2, [m, r]), `Viele – zur Abnahme: ${made[0].ref} Teil 1 · erledigt: ${made.slice(3).map((i) => i.ref).join(", ")} · +2 weitere`);
+  });
+
+  it("what needs the human is never lost behind the number: review, new questions and actions of theirs, new warnings, then the latest", async () => {
+    const m = await freshProject("multiask", { name: "Eins" });
+    for (const title of ["Alt 1", "Alt 2", "Alt 3"]) await add(m, { kind: "D", title });
+    const work = [];
+    for (let n = 1; n <= 6; n++) work.push(await add(m, { kind: "A", title: `Schritt ${n}`, owner: "ai" }));
+    const from = await version();
+    const mk = (body) => add(m, { ...body, session: S1 }, AI);
+    const line = async (lang = "de") => (await api(`/footer?projects=${m},${r}&lang=${lang}&delta=1&since=${from}&session=${encodeURIComponent(S1)}`)).body.footer;
+    const ask = await mk({ kind: "D", title: "Neue Frage" }), risk = await mk({ kind: "W", title: "Neues Risiko" });
+    for (const i of work) await patch(m, i.ref, { status: "done", session: S1 }, AI);
+    const refs = (list) => list.map((i) => i.ref).join(", ");
+    assert.equal(await line(), `Eins – neu: ${ask.ref} Neue Frage, ${risk.ref} Neues Risiko · erledigt: ${refs(work.slice(3))} · +3 weitere`);
+    // an action of theirs comes before the warning, one of the AI's and an idea do not
+    const theirs = await mk({ kind: "A", title: "Zugang anlegen", owner: "user" });
+    const more = [await mk({ kind: "A", title: "Der KI", owner: "ai" }), await mk({ kind: "I", title: "Idee" }), await mk({ kind: "D", title: "Zweite Frage" })];
+    const named = (await line()).split(" · ");
+    assert.deepEqual([named.length, named.at(-1)], [2, "+7 weitere"]);
+    for (const i of [ask, theirs, more[2], risk, more[1]]) assert.ok(named[0].includes(`${i.ref} ${i.title}`), `${i.ref} ${i.title} in ${named[0]}`);
+    // more than five of them: the number says how many are theirs
+    for (const i of work.slice(0, 3)) await patch(m, i.ref, { status: "review", review_note: "Ansehen", session: S1 }, AI);
+    assert.equal(await line(), `Eins – neu: ${more[2].ref} Zweite Frage, ${theirs.ref} Zugang anlegen · zur Abnahme: ${work.slice(0, 3).map((i) => `${i.ref} ${i.title}`).join(", ")} · +7 weitere, davon 1 für dich`);
+    assert.match(await line("en"), / · \+7 more, 1 of them for you$/);
+    const all = await freshProject("multiall", { name: "Alles" });
+    const from2 = await version();
+    for (let n = 1; n <= 7; n++) await add(all, { kind: "D", title: `Frage ${n}`, session: S1 }, AI);
+    assert.match(await several(`&since=${from2}&session=${encodeURIComponent(S1)}&delta=1`, [all, r]), /^Alles – neu: \S+ Frage 3, .* Frage 7 · \+2 weitere für dich$/);
+  });
+
+  it("the session is recognised in other spellings; when nothing is this session's, the answer says what others changed", async () => {
+    const [m, n] = [await freshProject("multisess", { name: "Eins" }), await freshProject("multisess", { name: "Zwei" })];
+    const from = String(await version());
+    const a = await add(m, { kind: "A", title: "Mit Link", owner: "ai", session: S1 }, AI);
+    const b = await add(m, { kind: "A", title: "Mit Schrägstrich", owner: "ai", session: `${S1}/` }, AI);
+    const ask = async (session, more = {}) => (await mcp("cotrack_footer", { project: `${m},${n}`, since: from, delta: true, lang: "de", session, ...more })).text;
+    for (const s of [S1, `${S1}/`, `${S1}?x=1`, `${S1}#oben`, "session_eins", ` ${S1} `]) {
+      assert.equal((await ask(s, { layout: "changes" })).replace(/\]\([^)]*\)/g, "").replace(/\[/g, ""), `Eins – neu: ${a.ref} Mit Link, ${b.ref} Mit Schrägstrich`, s);
+    }
+    await add(n, { kind: "A", title: "Drüben", owner: "ai", session: "https://chat.example/c/7?a=1" }, AI);
+    assert.match(await ask("https://chat.example/c/7", { layout: "changes" }), /^Zwei – neu: \[A1 Drüben\]/, "other addresses: without the query");
+    for (const delta of [true, false]) assert.equal(await ask(S2, { delta }), "(keine Änderungen aus dieser Session; 3 aus anderen)");
+    await api("/settings", { method: "PATCH", body: { language: "en" } });
+    assert.equal(await ask(S2, { lang: "en" }), "(no changes from this session; 3 from others)");
+    await api("/settings", { method: "PATCH", body: { language: "de" } });
+    assert.equal(await ask(S2, { since: String(await version()) }), "(keine Änderungen)", "nobody changed anything");
+    assert.equal((await api(`/footer?projects=${m},${n}&since=${from}&session=${encodeURIComponent(S2)}`)).body.footer, "", "the API stays empty");
+  });
+
+  it("a project named twice counts as one, also in the answer when there is nothing", async () => {
+    const code = codes(1)[0], e = await freshProject("multitwice", { name: "Leer", code });
+    const since0 = String(await version());
+    await api("/settings", { method: "PATCH", body: { language: "de" } });
+    assert.equal((await mcp("cotrack_footer", { project: e, since: since0 })).text, "(nichts offen)");
+    assert.equal((await mcp("cotrack_footer", { project: `${e},${code}`, since: since0 })).text, "(nichts offen)");
+  });
+
+  it("long names are cut, and a name never starts a heading or a list", async () => {
+    const start = async (name) => (await several("", [await freshProject("multiname", { name }), r])).split("\n")[0];
+    assert.equal(await start("Ein Projektname, der für das Handy viel zu lang ist"), "Ein Projektname, der für das Handy viel… – nichts zu tun");
+    assert.equal(await start("x".repeat(40)), `${"x".repeat(40)} – nichts zu tun`);
+    for (const [name, want] of [["# Raute", "\\# Raute"], ["1. Umzug", "1\\. Umzug"], ["2) Bad", "2\\) Bad"], ["- Strich", "\\- Strich"], ["> Zitat", "\\> Zitat"], ["#1 Laden", "#1 Laden"], ["3D-Druck", "3D-Druck"]]) {
+      assert.equal(await start(name), `${want} – nichts zu tun`);
+    }
   });
 
   it("over MCP, whatever layout is set in the web app: the short form, nothing changed in words, and the rule in the tool", async () => {
@@ -290,7 +354,7 @@ describe("footer: several projects (D51)", () => {
       const line = (await mcp("cotrack_footer", { project, since: String(since), delta: true, session: S1 })).text;
       assert.equal(line.replace(/\]\([^)]*\)/g, "").replace(/\[/g, ""), footer_layout === "changes"
         ? `Alpha – neu: ${now.d.ref} Titelkurz · zur Abnahme: ${it0.a1.ref} Export · erledigt: ${it0.a2.ref} Import · 1 aus anderen Sessions\nBeta – erledigt: ${it0.b2.ref} Aufräumen`
-        : `Alpha – neu: ${now.d.ref} Titelkurz · zur Abnahme: ${it0.a1.ref} · erledigt: ${it0.a2.ref} · 1 aus anderen Sessions\nBeta – erledigt: ${it0.b2.ref}`, footer_layout);
+        : `Alpha – neu: ${now.d.ref} Titelkurz · zur Abnahme: ${it0.a1.ref} Export · erledigt: ${it0.a2.ref} · 1 aus anderen Sessions\nBeta – erledigt: ${it0.b2.ref}`, footer_layout);
       const latest = String(await version());
       for (const delta of [true, false]) assert.equal((await mcp("cotrack_footer", { project, since: latest, delta, session: S1 })).text, "(keine Änderungen)", `${footer_layout}, delta ${delta}`);
       assert.match((await mcp("cotrack_footer", { project, layout: "multi" })).text, new RegExp(`^${C[0]} ▸\n👤 `));

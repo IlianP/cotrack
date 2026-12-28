@@ -82,19 +82,20 @@
   set in the web app. Replaces the footer part of D4 (v2.4): one block per project with its code (`CT ▸ 👤 … · 🤖 …`) – with six
   repositories that was about 30 lines without an overview.
   - **Only projects this session changed**, one line each with the name written out, then at most three next items from these
-    projects: "cotrack – new: D53 Short titles · for review: A176 · done: A177, A178", then "Next for you: cotrack D27 Routines? ·
+    projects: "cotrack – new: D53 Short titles · for review: A176 Filter bar · done: A177, A178", then "Next for you: cotrack D27 Routines? ·
     Timetracker A18 Check on phone". The short line on changes is just the lines of the projects.
   - **Nothing changed: no footer.** What other sessions changed is only a number at a project this session changed as well; what you
     changed on the board yourself is left out.
-  - **At most five changes per project** with their reference – what waits for your check first, then the latest –, the rest as
-    "+2 more".
+  - **At most five changes per project** with their reference, first what needs you: what waits for your check, then new decisions
+    and actions for you, then new warnings, then everything else, the latest first within each. The rest is a number; if some of it still needs you, it
+    says so: "+4 more, 2 of them for you". What is new or up for review carries its short name.
   - **"Status?" across several projects:** one line of numbers per project ("cotrack – 24 for you · 4 AI · 6 for review"), plus the
     three next items. Ideas and warnings are not counted there.
   - If you do want to see everything, say so in the chat ("full footer for all projects"): the AI then fetches it with `layout` = `multi`
     or `single`. Nothing changes for a single project. Prompt unchanged; the rule lives at `cotrack_footer`.
 - **Several projects in one conversation (v2.4):** References in the text carry the code (`CT:A14`); for the footer see the point
-  above (up to v3.4 it got one block per project). New items belong to the project of the repo being worked on; if unclear, ask. Dependencies across project
-  boundaries do not exist for now.
+  above (up to v3.4 it got one block per project). New items belong to the project of the repo being worked on; if unclear, ask. Since v2.13
+  "waiting for" may also point to items of other projects (`IMM:A2`, see below).
 - **Effort and benefit (v2.10, decision D21):** Actions (A) and ideas (I) can carry two optional, coarse values –
   **effort** as the time of whoever is responsible (`XS` ≤ 5 min · `S` ≤ 30 min · `M` ≤ 2 h · `L` ≤ 1 day · `XL` more) and
   **benefit** for the project goal (low · medium · high). Never required.

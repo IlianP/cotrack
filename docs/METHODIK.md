@@ -130,19 +130,20 @@
   Format in der Web-App eingestellt ist. Löst den Fußzeilen-Teil von D4 (v2.4) ab: ein Block je Projekt mit Kürzel
   (`CT ▸ 👤 … · 🤖 …`) – bei sechs Repositories waren das rund 30 Zeilen ohne Überblick.
   - **Nur Projekte, die diese Session geändert hat**, je eine Zeile mit ausgeschriebenem Namen, darunter höchstens drei nächste
-    Punkte aus diesen Projekten: „cotrack – neu: D53 Titelkurz · zur Abnahme: A176 · erledigt: A177, A178“, dann „Als Nächstes für
+    Punkte aus diesen Projekten: „cotrack – neu: D53 Titelkurz · zur Abnahme: A176 Filterleiste · erledigt: A177, A178“, dann „Als Nächstes für
     dich: cotrack D27 Routinen? · Timetracker A18 Abnahme Handy“. Die Kurzzeile bei Änderungen besteht nur aus den Projektzeilen.
   - **Nichts geändert: keine Fußzeile.** Was andere Sessions geändert haben, steht nur als Zahl bei einem Projekt, das auch diese
     Session geändert hat; was du selbst im Board geändert hast, steht nicht da.
-  - **Höchstens fünf Änderungen je Projekt** mit Kennung – was auf deine Abnahme wartet zuerst, dann die neuesten –, der Rest als
-    „+2 weitere“.
+  - **Höchstens fünf Änderungen je Projekt** mit Kennung, zuerst was dich braucht: was auf deine Abnahme wartet, dann neue
+    Entscheidungen und Aufgaben für dich, dann neue Warnungen, dann das Übrige, jeweils das Neueste zuerst. Der Rest ist eine Zahl; sind darunter noch
+    Punkte für dich, steht es dabei: „+4 weitere, davon 2 für dich“. Neues und was zur Abnahme liegt, trägt seinen Kurznamen.
   - **„Stand?“ über mehrere Projekte:** je Projekt eine Zeile mit Zahlen („cotrack – 24 für dich · 4 KI · 6 zur Abnahme“), dazu die
     drei nächsten Punkte. Ideen und Warnungen zählt sie nicht mit.
   - Willst du doch einmal alles sehen, sag es im Chat („volle Fußzeile für alle Projekte“): Die KI ruft sie dann mit `layout` = `multi`
     oder `single` ab. Für ein einzelnes Projekt ändert sich nichts. Prompt unverändert; die Regel steht bei `cotrack_footer`.
 - **Mehrere Projekte in einem Gespräch (v2.4):** Kennungen im Text mit Kürzel (`CT:A14`); die Fußzeile dazu steht im Punkt darüber
   (bis v3.4 bekam sie je Projekt einen Block). Neue Punkte gehören zum Projekt des Repos,
-  an dem gerade gearbeitet wird; bei Unklarheit fragen. Abhängigkeiten über Projektgrenzen gibt es vorerst nicht.
+  an dem gerade gearbeitet wird; bei Unklarheit fragen. „Wartet auf“ darf seit v2.13 auch auf Punkte anderer Projekte zeigen (`IMM:A2`, siehe oben).
 - **Fälligkeiten (v2.14, Entscheidung D34):** Hat ein Punkt einen **echten Termin** (Frist, Veranstaltung, Zusage), steht
   er im Feld „Fällig“ (`due`, JJJJ-MM-TT). Die KI setzt es beim Anlegen oder Ändern mit – und **schätzt nie** einen Termin;
   ohne echten Termin bleibt das Feld leer. Erläuterungen zur Frist dürfen weiter in der Beschreibung stehen.

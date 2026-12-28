@@ -2378,7 +2378,11 @@ async function changedSince(db, version, items) {
 // lang: "de" | "en" from the request, or null for the instance setting `language`.
 // label: only items with one of these labels (D48), e.g. the label of the repository a session works in (COTRACK.md).
 // origin: the address for links ("changes", D38); session, client: whose changes are this session's own ("changes", several projects).
-export async function footerFor(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null, label = null, origin = "", session = null, client } = {}) {
+export const footerFor = async (db, keys, opts) => (await footerResult(db, keys, opts)).text;
+
+// The same with what an empty text means: onlyChanges = the short form for several projects with since (D51), so nothing was changed
+// by this session – others: how many items other sessions changed.
+export async function footerResult(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null, label = null, origin = "", session = null, client } = {}) {
   const projects = [];
   for (const key of keys) {
     const p = await getProject(db, key);
@@ -2395,17 +2399,17 @@ export async function footerFor(db, keys, { since = null, delta = false, max = 8
   if (several || links) {
     // The order of the next steps follows chains, also across labels: rank all items, then keep the label's (as in the web app).
     const all = label ? await Promise.all(projects.map((p) => projectItems(db, p, { status: "all" }))) : lists;
-    const shared = { kinds, codes, since, delta, lang: lang || settings.language, label, origin, session: String(session || "").trim(), client };
+    const shared = { kinds, codes, since, delta, lang: lang || settings.language, label, origin, session, client };
     return several
-      ? projectsFooter(db, { ...shared, projects, lists: all, links })
-      : changesFooter(db, { ...shared, project: projects[0], items: all[0] });
+      ? { ...(await projectsFooter(db, { ...shared, projects, lists: all, links })), onlyChanges: Boolean(since) }
+      : { text: await changesFooter(db, { ...shared, project: projects[0], items: all[0] }) };
   }
   const version = sinceVersion(since);
   const changed = version === null ? null : await changedSince(db, version, lists.flat());
   const opts = {
     since: version === null ? since : null, changed, deltaOnly: delta, max, lang: lang || settings.language, codes, ...footerStyle(settings, layout),
   };
-  if (projects.length === 1) return buildFooter(lists[0], kinds, { ...opts, viewSlug: projects[0].slug });
+  if (projects.length === 1) return { text: buildFooter(lists[0], kinds, { ...opts, viewSlug: projects[0].slug }) };
   // An item shown in several of the requested projects appears once (D26): in its home project's block, or – if that
   // project is not requested – in the first requested block that shows it. Hidden items still count for ⏸ and ▶.
   const asked = new Set(projects.map((p) => p.slug));
@@ -2420,7 +2424,7 @@ export async function footerFor(db, keys, { since = null, delta = false, max = 8
     }
     return { project, items: lists[i], hide };
   });
-  return buildMultiFooter(entries, kinds, opts);
+  return { text: buildMultiFooter(entries, kinds, opts) };
 }
 
 /**
@@ -2673,6 +2677,13 @@ function normSource(v) {
 
 // The session a change comes from (decision D35): the address of the chat or coding session, https only (the web app links it).
 const SESSION_MAX = 500;
+// For comparing two session addresses (footer): the id of a Claude Code session, whatever surrounds it – "…/session_x/", "…/session_x?y=1",
+// "session_x" –, otherwise the address without query, fragment and closing slash. Never stored: normSession keeps what was sent.
+export function sessionKey(v) {
+  const s = String(v ?? "").trim();
+  return /(?:^|\/)(session_\w+)/.exec(s)?.[1] || s.replace(/[?#].*$/, "").replace(/\/+$/, "");
+}
+
 function normSession(v) {
   if (v === undefined || v === null) return null;
   if (typeof v !== "string") throw new HttpError(400, "invalid_field", "session");
