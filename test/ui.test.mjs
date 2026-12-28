@@ -147,7 +147,9 @@ describe("web app", { skip }, () => {
     const full = (await api(`/projects/${p}/items`, { method: "POST", token: AI, body: { kind: "A", owner: "ai", title: "Voll",
       short: "Voll", body: "Text\n\n- [ ] eins", source: "docs/x.md", due: "2026-12-01", effort: "S", benefit: "high",
       waiting_on: empty, also_in: "", labels: "spiel", session: "https://claude.ai/code/session_01ABC" } })).body.item.ref;
-    const cells = (page) => page.$$eval("dialog[open] .opt", (els) => els.map((c) => {
+    // "Maßnahme gegen" (A91) is a further cell at the end, only in projects with open warnings – none here, so it must not show
+    assert.equal((await api(`/projects/${p}/items?kind=W`)).body.items.length, 0);
+    const cells = (page) => page.$$eval("dialog[open] .opt:not([hidden])", (els) => els.map((c) => {
       const btn = c.querySelector(":scope > .ai-add:not([hidden])"), r = c.getBoundingClientRect();
       return { f: c.dataset.field, slim: !!btn, h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top) };
     }));
@@ -780,7 +782,7 @@ describe("web app", { skip }, () => {
     const { page, ctx, errors } = await open(small);
     await page.waitForSelector("#kindChips .tg");
     const pressed = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.view || b.dataset.owner || b.dataset.kind), sel);
-    const filters = async () => ({ view: await pressed("#viewChips button"), owner: await pressed("#ownerChips button"), kind: await pressed("#kindChips .tg") });
+    const filters = async () => ({ view: await pressed("#viewChips button"), owner: await pressed("#ownerChips [data-owner]"), kind: await pressed("#kindChips .tg") });
     const go = async (slug) => { await page.evaluate((x) => { location.hash = x; }, slug); await page.waitForTimeout(500); };
     assert.deepEqual(await filters(), { view: ["open"], owner: [], kind: [] }, "a project without a record starts with the open items");
     // small project: everything, only ideas
@@ -1127,6 +1129,22 @@ describe("web app", { skip }, () => {
         const t = await look(page);
         assert.deepEqual([t.hits, t.out, t.up, t.one, t.counts], [[], [], false, false, true], `${width}px without a label: the usual arrangement`);
       }
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+    // the review pile (A89) takes room too and is never hidden behind the single button
+    const rev = (await api(`/projects/${slug}/items`, { method: "POST", token: AI, body: { kind: "A", title: "Zu prüfen", owner: "ai", labels: "minecraft" } })).body.item.ref;
+    await api(`/projects/${slug}/items/${rev}`, { method: "PATCH", token: AI, body: { status: "review", review_note: "Kurz ansehen" } });
+    for (const width of [360, 390, 424, 600]) {
+      const { page, ctx, errors } = await open(slug, { viewport: { width, height: 900 }, storage: { "cotrack.filters": JSON.stringify({ [slug]: { view: "all", labels: ["minecraft"] } }) } });
+      await page.waitForSelector("li.item");
+      await page.waitForFunction(() => document.querySelector("#labelBtn").textContent === "#minecraft");
+      const s = await look(page);
+      assert.deepEqual([s.hits, s.out], [[], []], `${width}px with ☑: no overlap, nothing outside (${JSON.stringify(s)})`);
+      assert.equal(await page.isVisible('#ownerChips [data-owner="review"]'), true, `${width}px: ☑ stays visible`);
+      if (width === 600) assert.deepEqual([s.up, s.one], [false, false]);
+      await page.click('#ownerChips [data-owner="review"]');
+      assert.deepEqual(await page.$$eval("li.item .title", (els) => els.map((e) => e.textContent)), ["Zu prüfen"]);
       assert.deepEqual(errors, []);
       await ctx.close();
     }

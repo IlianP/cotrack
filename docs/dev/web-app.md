@@ -29,9 +29,9 @@ Developer notes moved out of `CLAUDE.md` (A174): overview, quick access, board l
 - Phone search row (A170): below 700px `.bar-view` scrolls sideways instead of squeezing sort and density next to an open
   search (test in `test/ui.test.mjs`).
 - Filter bar short of room (A176): `fitFilterBar` tries `BAR_FITS` in order and keeps the first arrangement in which nothing is cut
-  or covered (`arrangeBar`, `rowFits`): as always · 👤 🤖 (`#ownerBox`) at the end of `.bar-view`, the row above · one button with a
+  or covered (`arrangeBar`, `rowFits`): as always · 👤 🤖 (`#ownerChips`) at the end of `.bar-view`, the row above · one button with a
   menu (`#ownerBtn`, `#ownerPop`), in the filter row or above · one button, no counts (`tight`), a long label cut. Du/KI gives way
-  before anything else. The menu is built from the buttons in `#ownerChips`, so a further toggle there appears in it. An open
+  before anything else. The review pile ☑ (A89) moves along but stays a button of its own beside the single one. An open
   search takes the room above, the bar rearranges by itself.
 - Menus under a button (sort, Du/KI, labels; A177): `followPops` keeps an open one at its button on scroll, resize and
   rearranging; a scroll never closes it – a render gives scrolled columns their place back (`kept`), and that scroll closed the label

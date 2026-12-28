@@ -43,6 +43,15 @@ describe("demo data", () => {
     }
   });
 
+  it("decision log (A92): every closed decision has an outcome, each language one of the AI still to confirm", () => {
+    const made = d.items.filter((i) => i.kind === "D" && i.status === "done");
+    assert.ok(made.length >= 12 && made.every((i) => i.result && i.decided_by), "outcome and who decided");
+    const open = (slugs) => made.filter((i) => slugs.includes(i.project_slug) && i.decided_by === "ai" && !i.confirmed_by).map((i) => `${slugs.indexOf(i.project_slug)}:D${i.seq}`);
+    assert.equal(open(DEMO_SLUGS).length, 1);
+    assert.deepEqual(open(SLUGS_EN), open(DEMO_SLUGS));
+    assert.ok(made.every((i) => i.decided_by !== "ai" || i.rationale));
+  });
+
   it("builds the English projects alone too (the screenshots)", () => {
     assert.deepEqual(buildDemo(Date.now(), contentEn).slugs, SLUGS_EN);
   });

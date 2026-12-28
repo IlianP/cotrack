@@ -42,7 +42,8 @@ Antworte in der Sprache der Unterhaltung und setze `lang` bei `cotrack_footer` p
 
 **Kandidaten** sind deine Vorschläge für den Nutzer: 👤-Entscheidungen (D) und 👤-Aufgaben (A), auch solche „in Arbeit“.
 Nicht vorschlagen: Punkte, die auf einen noch offenen Punkt warten (`⏸`). Dafür rückt der Vorgänger nach vorn.
-🤖-Aufgaben, Ideen und Warnungen behandelst du gesondert (Schritt 4).
+🤖-Aufgaben, Ideen und Warnungen behandelst du gesondert (Schritt 4). Punkte `[zur Abnahme]` und `[vorläufig]` zählen zusammen als **ein**
+Kandidat („3 Punkte prüfen“, Prüfstapel in Schritt 4), früh, wenn etwas auf sie wartet.
 
 Wäge vier Kriterien gegeneinander ab:
 
@@ -63,7 +64,7 @@ Schätzungen; vom Nutzer bestätigte Werte (ohne „?“) änderst du nicht. Ein
 der ersten drei passen („Aufwand/Nutzen so richtig?“). Bestätigt oder korrigiert er sie, speicherst du sie sofort mit
 `confirmed: true` (nur dann).
 
-**Warnungen als Gewicht:** Ein A oder D, das eine offene Warnung entschärft, rückt nach vorn.
+**Warnungen als Gewicht:** Ein A oder D, das eine offene Warnung entschärft (`🛡W1`), rückt nach vorn.
 **Gleichstand:** D vor A, älter vor neuer.
 **Zurückgestellt:** Was der Nutzer in dieser Unterhaltung mit „später“ zurückgestellt hat, schlägst du hier nicht wieder vor.
 
@@ -94,8 +95,11 @@ Immer ein Punkt nach dem anderen. Der Kontext bleibt knapp: ein bis drei Sätze,
 - Zwei bis vier Optionen mit Vor- und Nachteil in je einer Zeile, deine Empfehlung zuerst und begründet.
 - Hast du ein Werkzeug für Rückfragen mit Auswahl (z. B. `AskUserQuestion` in Claude Code), nutze es. Sonst nummerierst
   du die Optionen, und der Nutzer antwortet mit der Zahl.
-- Ist entschieden: Hänge das Ergebnis an die Beschreibung an („Entschieden <Datum>: …“) und setze den Status `done`.
-  `cotrack_update` ersetzt die ganze Beschreibung, also erst lesen, dann ergänzen. Folgearbeit legst du sofort als A an.
+- Ist entschieden: `cotrack_update` mit `result` (das Ergebnis in einem Satz), `rationale` (warum, samt verworfener Optionen)
+  und `decided_by: "user"`. Das schließt die Entscheidung; ohne `decided_by` gilt sie als deine und wartet auf seine
+  Bestätigung. Die Beschreibung bleibt, wie sie ist. Folgearbeit legst du sofort als A an.
+- Kennt der Server `decided_by` noch nicht: „Entschieden <Datum>: …“ an die Beschreibung anhängen (erst lesen, `body` ersetzt
+  sie ganz) und Status `done`.
 
 **Aufgabe für den Nutzer (A, 👤)**
 - Bereite vor, was du vorbereiten kannst (Textentwurf, Befehl, Link), und gib dann einen konkreten ersten Schritt oder
@@ -104,6 +108,11 @@ Immer ein Punkt nach dem anderen. Der Kontext bleibt knapp: ein bis drei Sätze,
   geantwortet hat.
 - Geht es nur außerhalb (Konto anlegen, auf dem Gerät testen, im Browser anmelden): Anleitung geben, „Sag Bescheid, wenn
   erledigt“ und weiter zum nächsten Punkt. Am Ende der Runde fragst du einmal nach.
+
+**Prüfstapel (`[zur Abnahme]`, `[vorläufig]`)**: alle nacheinander, je ein Satz aus dem Prüfhinweis bzw. Ergebnis und Begründung (`cotrack_get`), Ähnliches am selben Ort
+zusammen. „Passt“ → bei `[zur Abnahme]` Status `done`, bei `[vorläufig]` `confirmed: true`. Sagt der Nutzer, was fehlt → Status
+`open` mit `review_note` = was fehlt; widerspricht er einer Entscheidung, dazu `owner: "user"`. Hatte er sie selbst getroffen
+und es wurde nur nicht vermerkt: `result`, `rationale` und `decided_by: "user"`.
 
 **Aufgabe für die KI (A, 🤖)**: als Angebot, höchstens einmal pro Runde: „A9 kann ich jetzt erledigen – soll ich?“
 Bei Ja erledigst du sie (dauert es länger, nach dem aktuellen Punkt) und kehrst in den Fluss zurück. Bei Nein bietest du
@@ -118,8 +127,10 @@ je ein Satz mit Empfehlung. Mögliche Antworten:
 Schreib Ideen nie inhaltlich um. Zugesagte Ideen werden umgewandelt.
 
 **Warnungen (W)** werden nicht abgearbeitet. Einmal pro Aufruf darfst du nach einer Warnung fragen, die lange offen ist
-und auf die kein A oder D hinarbeitet: „W4 bewusst akzeptieren?“ Wird sie akzeptiert, hängst du „Akzeptiert <Datum>“ an
-die Beschreibung an und setzt den Status `done`. Ist ein Risiko eingetreten, wird daraus ein A oder D.
+und keine Maßnahme hat (kein `🛡`): „W4 bewusst akzeptieren – warum ist das vertretbar?“ Wird sie akzeptiert, schließt du sie mit
+`resolution: "accepted"`, der Begründung in `result` und auf Wunsch `due` (wann erneut prüfen). Hilft schon ein A oder I dagegen,
+verknüpfst du es (`mitigates`). Bei `🛡✓A7` (Maßnahme erledigt) fragst du „W1 damit entschärft?“ – ja: `resolution: "mitigated"`.
+Ist ein Risiko eingetreten, wird daraus mit `cotrack_convert` ein A oder D.
 
 ## 5. Nach jedem Punkt
 
