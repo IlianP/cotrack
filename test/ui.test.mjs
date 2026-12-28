@@ -782,7 +782,7 @@ describe("web app", { skip }, () => {
     const { page, ctx, errors } = await open(small);
     await page.waitForSelector("#kindChips .tg");
     const pressed = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.view || b.dataset.owner || b.dataset.kind), sel);
-    const filters = async () => ({ view: await pressed("#viewChips button"), owner: await pressed("#ownerChips button"), kind: await pressed("#kindChips .tg") });
+    const filters = async () => ({ view: await pressed("#viewChips button"), owner: await pressed("#ownerChips [data-owner]"), kind: await pressed("#kindChips .tg") });
     const go = async (slug) => { await page.evaluate((x) => { location.hash = x; }, slug); await page.waitForTimeout(500); };
     assert.deepEqual(await filters(), { view: ["open"], owner: [], kind: [] }, "a project without a record starts with the open items");
     // small project: everything, only ideas
@@ -1057,6 +1057,174 @@ describe("web app", { skip }, () => {
     assert.deepEqual([sort1, dense1], [sort0, dense0], "sort and density keep their width");
     const s = await page.evaluate(() => { const r = document.querySelector("#searchBox").getBoundingClientRect(); return Math.round(r.width); });
     assert.ok(s >= 130, `the search field keeps room to type (${s}px)`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  // A177: a column that is scrolled down gets its place back after every render; that scroll closed the menu after each tick.
+  it("the label menu stays open while several labels are picked, also with a column scrolled down (A177)", async () => {
+    const slug = await freshProject("ui-lblopen");
+    for (const [kind, title, labels] of [["D", "Entscheiden", "spiel"], ["A", "Bauen", "spiel"], ["A", "Malen", "grafik"], ...Array.from({ length: 40 }, (_, i) => ["W", `Achtung ${i}`, i % 2 ? "grafik" : "spiel"])]) {
+      await api(`/projects/${slug}/items`, { method: "POST", body: { kind, title, labels } });
+    }
+    const { page, ctx, errors } = await open(slug, { viewport: { width: 412, height: 915 } });
+    await page.waitForSelector("li.item");
+    await page.waitForFunction(() => !document.querySelector("#labelBox").hidden);
+    await page.click('#kindChips [data-kind="W"]');
+    await page.waitForTimeout(700);
+    const down = () => page.evaluate(() => { const ul = document.querySelector('.col[data-kind="W"] .items'); ul.scrollTop = 300; return ul.scrollTop; });
+    assert.ok(await down() > 100, "the column scrolls");
+    await page.waitForTimeout(150);
+    await page.click("#labelBtn");
+    for (const l of ["#spiel", "#grafik", "#spiel"]) {
+      await page.click(`#labelPop [role=menuitemcheckbox]:has-text("${l}")`, { timeout: 3000 });
+      await page.waitForTimeout(250);
+      assert.equal(await page.evaluate(() => document.querySelector("#labelPop").hidden), false, `still open after ${l}`);
+    }
+    // another filter starts the columns at the top, like the category and Du/KI
+    assert.equal(await page.evaluate(() => document.querySelector('.col[data-kind="W"] .items').scrollTop), 0);
+    // a change from elsewhere (the AI) arrives while it is open; the column keeps its place then
+    await down();
+    await api(`/projects/${slug}/items`, { method: "POST", token: AI, body: { kind: "A", title: "Von der KI", labels: "grafik" } });
+    await page.waitForFunction(() => /Von der KI/.test(document.querySelector("#board").textContent), null, { timeout: 15000 });
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => document.querySelector("#labelPop").hidden), false, "still open after a live update");
+    assert.ok(await page.evaluate(() => document.querySelector('.col[data-kind="W"] .items').scrollTop) > 100, "a live update keeps the column's place");
+    await page.mouse.click(200, 850);
+    assert.equal(await page.evaluate(() => document.querySelector("#labelPop").hidden), true, "a tap beside it closes it");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  // A176: a picked label took the room of 👤 🤖 and covered them. The bar now takes the first arrangement that fits.
+  it("phone: nothing in the filter bar covers anything else; Du/KI moves up or becomes one button first (A176)", async () => {
+    const slug = await freshProject("ui-tightbar");
+    for (const [kind, title, owner] of [["A", "Meins", "user"], ["A", "Der KI", "ai"], ["D", "Wählen", "user"], ["I", "Idee"], ["W", "Achtung"]]) {
+      await api(`/projects/${slug}/items`, { method: "POST", body: { kind, title, labels: "minecraft", ...(owner ? { owner } : {}) } });
+    }
+    const look = (page) => page.evaluate(() => {
+      const seen = (el) => el.getClientRects().length > 0;
+      const box = (el) => { const r = el.getBoundingClientRect(); return { id: el.id || el.dataset.kind || el.dataset.owner, l: r.left, r: r.right, t: r.top, b: r.bottom }; };
+      const all = [...document.querySelectorAll("#viewChips, #searchBox, #sortBtn, #denseBtn, #filterBar .tg, #ownerChips .tg")].filter(seen).map(box);
+      const hits = [];
+      all.forEach((a, i) => all.slice(i + 1).forEach((b) => { if (a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5 && a.id !== b.id) hits.push(a.id + "/" + b.id); }));
+      return { hits: [...new Set(hits)], out: all.filter((a) => a.r > innerWidth - 15.5 || a.l < 15.5).map((a) => a.id),
+        up: !document.querySelector("#filterBar").contains(document.querySelector("#ownerChips")),
+        one: seen(document.querySelector("#ownerBtn")), counts: seen(document.querySelector("#kindChips .n")) };
+    });
+    for (const width of [360, 375, 390, 412, 424, 440, 600]) {
+      const { page, ctx, errors } = await open(slug, { viewport: { width, height: 900 }, storage: { "cotrack.filters": JSON.stringify({ [slug]: { view: "all", labels: ["minecraft"] } }) } });
+      await page.waitForSelector("li.item");
+      await page.waitForFunction(() => document.querySelector("#labelBtn").textContent === "#minecraft");
+      const s = await look(page);
+      assert.deepEqual([s.hits, s.out], [[], []], `${width}px: no overlap, nothing outside (${JSON.stringify(s)})`);
+      if (width >= 375) assert.equal(s.counts, true, `${width}px: the counts stay as long as Du/KI can give way (${JSON.stringify(s)})`);
+      if ([424, 440].includes(width)) assert.deepEqual([s.up, s.one], [true, false], `${width}px: room in the upper row, both buttons go there`);
+      if (width === 390) assert.deepEqual([s.up, s.one], [false, true], "too little room there for both: one button, in its usual place");
+      if (width === 375) assert.deepEqual([s.up, s.one], [true, true], "one button, in the upper row");
+      if (width === 600) assert.deepEqual([s.up, s.one], [false, false], "enough room: as always");
+      // without the label everything fits in its usual place again
+      if (width >= 390) {
+        await page.click("#labelBtn"); await page.click("#labelPop .lp-clear"); await page.keyboard.press("Escape");
+        const t = await look(page);
+        assert.deepEqual([t.hits, t.out, t.up, t.one, t.counts], [[], [], false, false, true], `${width}px without a label: the usual arrangement`);
+      }
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+    // the review pile (A89) takes room too and is never hidden behind the single button
+    const rev = (await api(`/projects/${slug}/items`, { method: "POST", token: AI, body: { kind: "A", title: "Zu prüfen", owner: "ai", labels: "minecraft" } })).body.item.ref;
+    await api(`/projects/${slug}/items/${rev}`, { method: "PATCH", token: AI, body: { status: "review", review_note: "Kurz ansehen" } });
+    for (const width of [360, 390, 424, 600]) {
+      const { page, ctx, errors } = await open(slug, { viewport: { width, height: 900 }, storage: { "cotrack.filters": JSON.stringify({ [slug]: { view: "all", labels: ["minecraft"] } }) } });
+      await page.waitForSelector("li.item");
+      await page.waitForFunction(() => document.querySelector("#labelBtn").textContent === "#minecraft");
+      const s = await look(page);
+      assert.deepEqual([s.hits, s.out], [[], []], `${width}px with ☑: no overlap, nothing outside (${JSON.stringify(s)})`);
+      assert.equal(await page.isVisible('#ownerChips [data-owner="review"]'), true, `${width}px: ☑ stays visible`);
+      if (width === 600) assert.deepEqual([s.up, s.one], [false, false]);
+      await page.click('#ownerChips [data-owner="review"]');
+      assert.deepEqual(await page.$$eval("li.item .title", (els) => els.map((e) => e.textContent)), ["Zu prüfen"]);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  });
+
+  it("phone: the single Du/KI button opens a menu, shows the choice, and lifts it again (A176)", async () => {
+    const slug = await freshProject("ui-onebtn");
+    for (const [title, owner] of [["Meins", "user"], ["Der KI", "ai"]]) await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", title, owner, labels: "minecraft" } });
+    const { page, ctx, errors } = await open(slug, { viewport: { width: 375, height: 800 }, storage: { "cotrack.filters": JSON.stringify({ [slug]: { view: "open", labels: ["minecraft"] } }) } });
+    await page.waitForSelector("li.item");
+    await page.waitForSelector("#ownerBtn", { state: "visible" });
+    const titles = () => page.$$eval("li.item .title", (els) => els.map((e) => e.textContent).sort());
+    const pick = async (n) => { await page.click("#ownerBtn"); await page.click(`#ownerPop [role=menuitemradio] >> nth=${n}`); };
+    assert.equal(await page.getAttribute("#ownerBtn", "aria-pressed"), "false");
+    await pick(2);
+    assert.deepEqual(await titles(), ["Der KI"]);
+    assert.equal(await page.evaluate(() => document.querySelector("#ownerPop").hidden), true, "one choice: the menu closes");
+    assert.equal(await page.textContent("#ownerBtn"), "🤖");
+    assert.equal(await page.getAttribute("#ownerBtn", "aria-pressed"), "true");
+    await pick(1);
+    assert.deepEqual(await titles(), ["Meins"]);
+    await pick(0);
+    assert.deepEqual(await titles(), ["Der KI", "Meins"], "everyone again");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it("search: from Ketten, \"CODE:A1\" stays there while the item's chain is in view, otherwise it opens the board (A178)", async () => {
+    const other = await freshProject("ui-chfrom"), slug = await freshProject("ui-chto");
+    await api(`/projects/${other}/items`, { method: "POST", body: { kind: "A", title: "Im anderen Projekt" } });
+    const add = async (body) => (await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", owner: "ai", ...body } })).body.item.ref;
+    const done = await add({ title: "Schon fertig" }), next = await add({ title: "Danach", waiting_on: done });
+    await add({ title: "Ganz zuletzt", waiting_on: next });
+    await api(`/projects/${slug}/items/${done}`, { method: "PATCH", body: { status: "done" } });
+    // "closed" shows only chains without open items: the finished item's chain is not among them
+    for (const [view, ref, mode] of [["closed", done, "board"], ["open", next, "deps"]]) {
+      const { page, ctx, errors } = await open(other, { storage: { "cotrack.mode": "deps", "cotrack.filters": JSON.stringify({ [slug]: { view } }) } });
+      await page.waitForSelector("#deps:not([hidden])");
+      await page.click("#searchBtn");
+      await page.fill("#search", `${slug}:${ref}`);
+      await page.waitForFunction((s) => location.hash === "#" + s, slug, { timeout: 5000 });
+      await page.waitForSelector(mode === "deps" ? `#deps [data-key$=":${ref}"]` : `li.item .ref:text-is("${ref}")`, { timeout: 5000 });
+      await page.waitForTimeout(400);
+      assert.equal(await page.getAttribute(`#modeSwitch [data-mode="${mode}"]`, "aria-pressed"), "true", `${view}: ${mode}`);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  });
+
+  // A178: a reference with its project's code, pasted into the search of another project
+  it("search: \"CODE:A1\" switches to that project, shows the item although it is closed or filtered out, and says so (A178)", async () => {
+    const letters = () => Array.from({ length: 4 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join("");
+    const code = letters(), other = await freshProject("ui-srcfrom"), slug = await freshProject("ui-srcto", { code });
+    await api(`/projects/${other}/items`, { method: "POST", body: { kind: "A", title: "Im anderen Projekt" } });
+    const add = async (title, owner) => (await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "A", title, owner } })).body.item.ref;
+    const first = await add("Offener Punkt", "user"), done = await add("Längst erledigt", "ai");
+    await api(`/projects/${slug}/items/${done}`, { method: "PATCH", body: { status: "done" } });
+    const stored = { [slug]: { view: "open", owner: "user", kind: "" } };
+    const { page, ctx, errors } = await open(other, { viewport: { width: 412, height: 915 }, storage: { "cotrack.filters": JSON.stringify(stored) } });
+    await page.waitForSelector("li.item");
+    await page.click("#searchBtn");
+    // an ordinary search with a colon stays where it is
+    await page.fill("#search", "anderen:");
+    await page.waitForTimeout(900);
+    assert.equal(await page.evaluate(() => location.hash), "#" + other);
+    await page.fill("#search", `${code.toLowerCase()}:${done.toLowerCase()}`);
+    await page.waitForFunction((s) => location.hash === "#" + s, slug, { timeout: 5000 });
+    await page.waitForFunction((r) => [...document.querySelectorAll("li.item .ref")].some((e) => e.textContent === r), done, { timeout: 5000 });
+    assert.deepEqual(await refsShown(page), [done], "exactly the item, closed and the AI's");
+    assert.match(await page.textContent("#toast"), new RegExp(code), "the toast names the project");
+    assert.equal(await page.inputValue("#search"), done, "the field shows what is searched here");
+    assert.deepEqual(await page.evaluate((s) => { const f = JSON.parse(localStorage.getItem("cotrack.filters"))[s]; return [f.view, f.owner]; }, slug), ["open", "user"], "the project's own filters stay remembered");
+    // with the code of the project in view, and Enter
+    await page.fill("#search", `${code}:${first}`);
+    await page.press("#search", "Enter");
+    await page.waitForFunction((r) => document.querySelector("li.item .ref")?.textContent === r, first, { timeout: 5000 });
+    // an item that does not exist: the project stays, a toast says so
+    await page.fill("#search", `${other}:A99`);
+    await page.waitForFunction(() => /A99/.test(document.querySelector("#toast").textContent), null, { timeout: 5000 });
+    assert.equal(await page.evaluate(() => location.hash), "#" + slug);
     assert.deepEqual(errors, []);
     await ctx.close();
   });

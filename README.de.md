@@ -139,7 +139,8 @@ Alles, was cotrack kann – von Teilpunkten, Fälligkeiten und Rückgängig bis 
 - **Schnellzugriff und Links auf Punkte** – Strg+K / ⌘K (oder ☰) öffnet ein Feld für alles: ein Punkt aus irgendeinem
   Projekt per Kennung („A14“, „WEB:A14“) oder Stichwort, ein Projekt, eine Ansicht. Jeder Punkt hat einen Link
   (`…/#projekt/A14`, im Bearbeiten-Dialog zu kopieren; `cotrack_get` nennt ihn der KI), und Kennungen auf den Karten
-  (⏸ A10, ▶ A16) öffnen den Punkt, den sie nennen.
+  (⏸ A10, ▶ A16) öffnen den Punkt, den sie nennen. Auch die Suche im Board nimmt „WEB:A14“: Sie wechselt in das Projekt
+  und zeigt den Punkt.
 - **Sortierung und Kompakt-Ansicht** – das Symbol neben der Suche sortiert das Board nach Nummer (Standard), nach letzter
   Änderung, nach Anlage oder nach Fälligkeit. Nach Zeit sortiert zeigt jede Karte, wie lange es her ist (wer: im Tooltip),
   und was in den letzten 24 Stunden geändert wurde, ist leicht hinterlegt. Das Symbol daneben schaltet durch: Karten, kompakt

@@ -131,7 +131,8 @@ Everything cotrack does – from sub-items, due dates and undo to statistics and
   your next three items, what waits or sits with the AI, and what is due. Projects that need you come first.
 - **Quick access and links to items** – Ctrl+K / ⌘K (or ☰) opens one field for everything: an item of any project by
   reference ("A14", "WEB:A14") or keyword, a project, a view. Every item has a link (`…/#project/A14`, copied in the edit
-  dialog; `cotrack_get` tells the AI), and references on the cards (⏸ A10, ▶ A16) open the item they name.
+  dialog; `cotrack_get` tells the AI), and references on the cards (⏸ A10, ▶ A16) open the item they name. The board's
+  search takes "WEB:A14" too: it switches to that project and shows the item.
 - **Sort and compact view** – the icon next to the search sorts the board by number (default), by last change, by date
   added or by due date. Sorted by time, each card shows how long ago it was (who: in the tooltip), and what changed in the
   last 24 hours is tinted. The icon next to it steps through cards, a compact view with the whole title (for narrow
