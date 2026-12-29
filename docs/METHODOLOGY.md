@@ -7,7 +7,7 @@
 > the same as the web app's; without a choice German). It also sets the language of the server's instructions, tool descriptions and answers. The letters A/D/I/W and the references are language-independent.
 > The history sections below still show the earlier labels ("Du:", "KI:").
 
-## Current: Methodology v3.4 (as of 28 December 2026)
+## Current: Methodology v3.5 (as of 29 December 2026)
 
 | Letter | Meaning | Footer |
 |---|---|---|
@@ -63,6 +63,9 @@
   - **"☑ For review"** when something waits for your check.
   - Several projects share the three lines, the references then carry their code. When the footer appears stays the same; on
     "Status?" it shows the next step instead of the list of all items. The default stays "multi-line".
+- **References in the chat are links (v3.5):** Every reference the AI names in the chat opens the item on the board with a click – in
+  every footer format, in the short line, in running text, lists and tables. In code, commits and files it stays plain text. The
+  footer and the answers to changes bring the links ready-made; for its own sentences `cotrack_status` gives the pattern ("Links:" line).
 - **Who controls what (v2.7):** The **prompt** controls the AI's behaviour (whether and when it uses cotrack, when the footer
   appears, fallback without cotrack). The **server** controls what it can enforce itself (references, audit trail, the look of
   the footer). The **web app settings** set the default for that look. They do not override the prompt; they take effect
@@ -249,6 +252,7 @@
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
+  v3.5 does not change the prompt (the links come from the server, the rule is in its instructions and in the answer of `cotrack_status`).
   v3.4 does not change the prompt (when a question becomes a D is in the server's instructions and at `kind`).
   v3.3 does not change the prompt (the decision log is in the server's instructions and at the parameters).
   v3.2 does not change the prompt (you choose the footer's format in the web app; reconciling on "Status?" is in the server's instructions and at `cotrack_footer`, the rule of thumb for labels at the parameters).

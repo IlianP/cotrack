@@ -382,7 +382,7 @@ describe("decision log over MCP (A92)", () => {
   it("an open decision the AI converts is closed without a word as well", async () => {
     const d = await add(p, { kind: "D", title: "Umziehen?" });
     const { text } = await mcp("cotrack_convert", { project: p, ref: d.ref, kind: "A" });
-    assert.match(text, /^D\d+ → A\d+: Umziehen\?\nHinweis: Entscheidung ohne Ergebnis geschlossen\. Sie gilt deshalb als deine/);
+    assert.match(text, /^\[D\d+\]\([^)]+\) → \[A\d+\]\([^)]+\): Umziehen\?\nHinweis: Entscheidung ohne Ergebnis geschlossen\. Sie gilt deshalb als deine/);
     assert.deepEqual(log(await item(p, d.ref)), ["done", null, null, "ai", null]);
   });
 

@@ -81,6 +81,7 @@ Ob du nach einer neuen Version etwas tun musst, steht in der letzten Spalte.
 
 | Version | Was ist neu | Neu einspielen? |
 |---|---|---|
+| v3.5 (29.12.2026) | **Kennungen im Chat sind Links:** jede genannte Kennung öffnet den Punkt im Board, in jedem Fußzeilen-Format und im Fließtext. Links und Regel kommen vom MCP-Server. | Nein – Prompt unverändert |
 | v3.4 (28.12.2026) | **Wann eine Frage eine Entscheidung wird:** sobald ohne deine Antwort Arbeit liegen bleibt – nicht erst, wenn sie „das Gespräch überdauert“, denn das kann die KI nicht wissen. Die Regel steht in der Anweisung des MCP-Servers. | Nein – Prompt unverändert |
 | v3.3 (25.12.2026) | **Entscheidungsprotokoll:** Entscheidungen werden mit Ergebnis, Begründung und „entschieden von“ geschlossen. Was die KI Wesentliches selbst entscheidet, gilt vorläufig und liegt im Prüfstapel, bis du bestätigst oder widersprichst. Die Regel steht in der Anweisung des MCP-Servers. | Nein – Prompt unverändert |
 | v3.2 (25.12.2026) | **Fußzeile „Änderungen und nächster Schritt“** zur Auswahl (☰ → Chat-Fußzeile → Anpassen): was die Session geändert hat, deine ein bis drei nächsten Punkte, was zur Abnahme liegt – mit Links. **„Stand?“ und „Übergabe“** gleichen zuerst die Session mit cotrack ab: Fehlendes anlegen, Erledigtes schließen, dann Fußzeile. **Faustregel** für Label, eigenes Projekt und „Auch angezeigt in“. | Nein – Prompt unverändert |

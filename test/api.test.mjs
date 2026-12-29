@@ -75,7 +75,7 @@ describe("session links (D35)", () => {
     const iref = refOf((await mcp("cotrack_add", { project: p, kind: "I", title: "Idea", session: S1 })).text);
     const r = await mcp("cotrack_convert", { project: p, ref: iref, kind: "A", session: S4 });
     assert.equal(r.error, false, r.text);
-    const aref = r.text.match(/→ (\w+)/)[1];
+    const aref = refOf(r.text.split(" → ")[1]);
     const a = await item(p, aref), i = await item(p, iref);
     assert.deepEqual([a.first_session, a.last_session], [S1, S4]);
     assert.deepEqual([i.first_session, i.last_session], [S1, S4]);
