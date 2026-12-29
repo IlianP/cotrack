@@ -102,6 +102,6 @@ the guard rails: what breaks silently when it is missed.
 - Installable app (PWA), retired categories: `docs/dev/web-app.md` (`src/pwa.js`).
 - Decision log A92 (migration 0017) – a decision of the AI is `done` but in the review pile until confirmed (`isProvisional`); lists take it along
   with `pile=1`: `docs/dev/decisions.md` (`decisionChanges`, `decisionBox`).
-- Footer delta A121, footer bar in the board A134, layout "changes" D38, instance settings: `docs/dev/footer.md` (`buildFooter`, `groupMark`,
-  `src/next-footer.js`).
+- Footer delta A121, footer bar in the board A134, layout "changes" D38, several projects D51 (never the full lists unless the request names
+  `multi`/`single`), instance settings: `docs/dev/footer.md` (`buildFooter`, `groupMark`, `src/next-footer.js`).
   Who controls what (prompt vs. server vs. settings) is explained in `docs/PROMPT.md` → "Wozu der Prompt?".

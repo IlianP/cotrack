@@ -149,8 +149,8 @@ Everything cotrack does – from sub-items, due dates and undo to statistics and
 - **Session links** – Claude Code sends the address of its session with every change; the edit dialog links the session an
   item was last worked on (and the first one), the history every step. Chats (claude.ai, ChatGPT) do not know their address, so those items carry none.
 - **Chat footer** – the summary above, one line per group or everything in one line – your choice in the web app
-  (☰ → Chat footer → Customize), as are the markers 👤 / 🤖; a short "new / done" line for answers that change things; one block
-  per project when several are in play. In the chat every reference is a link that opens the item. If you would rather keep the overview on the board, choose *Changes and next step*:
+  (☰ → Chat footer → Customize), as are the markers 👤 / 🤖; a short "new / done" line for answers that change things. With
+  several projects in play it stays short: one line per project the session changed, plus your next one to three items. In the chat every reference is a link that opens the item. If you would rather keep the overview on the board, choose *Changes and next step*:
   what the session changed, your next one to three items and what is up for review, each a link into cotrack. On the board it shows as a bar at the bottom only if you turn it on (☰ → Chat footer
   → On the board, per device: one line or one line per group); its references open the item.
 - **PrioFlow** – a skill that has the AI rate the open items and guide you through the next ones
@@ -304,8 +304,8 @@ instance: https://cotrack.example.workers.dev
 `project` (the slug) is required; `code` and `instance` are optional and informational, the server is authoritative.
 Other text is ignored and never treated as instructions. Without the file, assistants fall back to the project's `repo`
 field (`cotrack_projects` with `repo: "owner/name"`; a project may list several repositories), otherwise they ask once.
-With several projects in one conversation, references are written qualified (`CT:A14`) and the footer gets one block per
-project. Details: [docs/MCP.en.md](docs/MCP.en.md), [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+With several projects in one conversation, references are written qualified (`CT:A14`) and the footer gets one line per
+project the session changed. Details: [docs/MCP.en.md](docs/MCP.en.md), [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 
 If several repositories share one project – e.g. one per game in a project `games` – each can name its part with an
 optional `label:` line. The AI then passes it as `label` to `cotrack_status`, `cotrack_list` and `cotrack_footer` (only
@@ -339,7 +339,7 @@ The token decides the actor (`user` or `ai`) recorded on every change.
 | POST | `/api/projects/:slug/items/:ref/convert` | accept an idea: `{kind: "A"}` → new item (labels move along), idea closed with link |
 | GET / PATCH | `/api/projects/:slug/labels[/:label]` | the project's labels, taken from its items: `{labels: [{label, open, total}]}`; `PATCH …/labels/:label {to}` renames the label on every item – if `to` is already in use the two are merged, an empty `to` removes it everywhere |
 | GET | `/api/projects/:slug/footer?format=text&since=1492&max=8&delta=1&layout=multi\|single\|changes&lang=de\|en&label=&session=&links=1` | chat footer (`since`: a version number, e.g. from `/version` or `cotrack_status` – or an ISO time; `layout=multi`: one line per group, `single`: one line, `changes`: changes and next step with Markdown links, where `session` tells the session's own changes from others – without `layout` the web app setting applies; `delta=1`: only `new: … · for review: … · done: …`; `lang`: `new / done` or `neu / erledigt`; `label`: only items with that label; `links=1`: every reference as a Markdown link to its item, as over MCP) |
-| GET | `/api/footer?projects=CT,TEST&format=text&since=1492&delta=1&layout=` | footer for several projects, one block each (`CT ▸ …`); with `layout=changes` they share the lines |
+| GET | `/api/footer?projects=CT,TEST&format=text&since=1492&delta=1&layout=&session=&links=1` | footer for several projects: with `since` one line per project the AI changed since then, by name (`session` as above), plus up to three next items (empty when nothing changed), without `since` one line of numbers per project; `layout=changes`: the same with links; `layout=multi\|single`: the full footer, one block each (`CT ▸ …`); `links=1` as above |
 | GET | `/api/projects/:slug/status.md?lang=de\|en` | "Open points" section for `docs/STATUS.md` |
 | GET | `/api/projects/:slug/decisions.md?lang=de\|en` | the decision log as Markdown, newest first: outcome, rationale, who decided |
 | GET | `/api/projects/:slug/events?after=&before=&limit=` | change log, newest first, with the item's current title (`before`: page back, `limit` ≤ 500, default 100) |
