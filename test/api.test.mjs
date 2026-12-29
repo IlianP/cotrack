@@ -76,7 +76,7 @@ describe("session links (D35)", () => {
     const iref = refOf((await mcp("cotrack_add", { project: p, kind: "I", title: "Idea", session: S1 })).text);
     const r = await mcp("cotrack_convert", { project: p, ref: iref, kind: "A", session: S4 });
     assert.equal(r.error, false, r.text);
-    const aref = r.text.match(/→ (\w+)/)[1];
+    const aref = refOf(r.text.split(" → ")[1]);
     const a = await item(p, aref), i = await item(p, iref);
     assert.deepEqual([a.first_session, a.last_session], [S1, S4]);
     assert.deepEqual([i.first_session, i.last_session], [S1, S4]);
@@ -287,7 +287,7 @@ describe("deadlines go into the due field (A183)", () => {
     const add = await mcp("cotrack_add", { project: p, kind: "A", title: "Pay the bill", body: "Zahlungsfrist: zwei Wochen ab Empfang" });
     assert.match(add.text, HINT);
     assert.match(add.text, /Zahlungsfrist/);
-    const ref = add.text.match(/^A\d+/)[0];
+    const ref = refOf(add.text);
     assert.doesNotMatch((await mcp("cotrack_update", { project: p, ref, status: "doing" })).text, HINT, "text untouched");
     assert.match((await mcp("cotrack_update", { project: p, ref, title: "Pay the court's bill" })).text, HINT);
     assert.doesNotMatch((await mcp("cotrack_update", { project: p, ref, body: "Zahlungsfrist: keine mehr", due: "" })).text, HINT, "cleared on purpose");
@@ -298,14 +298,14 @@ describe("deadlines go into the due field (A183)", () => {
 
   it("converting takes the due date along, but not an accepted warning's date to look again", async () => {
     const idea = await mcp("cotrack_add", { project: p, kind: "I", title: "Apply", due: "2099-03-01" });
-    const conv = await mcp("cotrack_convert", { project: p, ref: idea.text.match(/^I\d+/)[0], kind: "A", owner: "ai" });
-    const ref = conv.text.match(/→ (A\d+)/)[1];
+    const conv = await mcp("cotrack_convert", { project: p, ref: refOf(idea.text), kind: "A", owner: "ai" });
+    const ref = conv.text.match(/→ \[?(A\d+)/)[1];
     assert.match((await mcp("cotrack_get", { project: p, ref })).text, /2099-03-01/);
-    const w = (await mcp("cotrack_add", { project: p, kind: "W", title: "Risk" })).text.match(/^W\d+/)[0];
+    const w = refOf((await mcp("cotrack_add", { project: p, kind: "W", title: "Risk" })).text);
     await mcp("cotrack_update", { project: p, ref: w, status: "done", resolution: "accepted", result: "fine", due: "2099-04-01" });
     const conv2 = await mcp("cotrack_convert", { project: p, ref: w, kind: "A", owner: "ai" });
     assert.equal(conv2.error, false, conv2.text);
-    assert.doesNotMatch((await mcp("cotrack_get", { project: p, ref: conv2.text.match(/→ (A\d+)/)[1] })).text, /2099-04-01/);
+    assert.doesNotMatch((await mcp("cotrack_get", { project: p, ref: conv2.text.match(/→ \[?(A\d+)/)[1] })).text, /2099-04-01/);
   });
 
   it("instructions, rules line and the title's description name the field, in both languages", async () => {

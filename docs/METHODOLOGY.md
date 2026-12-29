@@ -63,6 +63,9 @@
   - **"☑ For review"** when something waits for your check.
   - Several projects share the three lines, the references then carry their code. When the footer appears stays the same; on
     "Status?" it shows the next step instead of the list of all items. The default stays "multi-line".
+- **References in the chat are links (v3.5):** Every reference the AI names in the chat opens the item on the board with a click – in
+  every footer format, in the short line, in running text, lists and tables. In code, commits and files it stays plain text. The
+  footer and the answers to changes bring the links ready-made; for its own sentences `cotrack_status` gives the pattern ("Links:" line).
 - **Who controls what (v2.7):** The **prompt** controls the AI's behaviour (whether and when it uses cotrack, when the footer
   appears, fallback without cotrack). The **server** controls what it can enforce itself (references, audit trail, the look of
   the footer). The **web app settings** set the default for that look. They do not override the prompt; they take effect
@@ -81,7 +84,7 @@
 - **Several projects in one conversation (v2.4):** References in the text carry the code (`CT:A14`); the footer gets one block per
   project: single-line `CT ▸ 👤 … · 🤖 …`, multi-line a `CT ▸` line with the group lines below. On changes, only projects
   with changes. New items belong to the project of the repo being worked on; if unclear, ask. Dependencies across project
-  boundaries do not exist for now.
+  boundaries work since v2.13 (`IMM:A2`, see below).
 - **Effort and benefit (v2.10, decision D21):** Actions (A) and ideas (I) can carry two optional, coarse values –
   **effort** as the time of whoever is responsible (`XS` ≤ 5 min · `S` ≤ 30 min · `M` ≤ 2 h · `L` ≤ 1 day · `XL` more) and
   **benefit** for the project goal (low · medium · high). Never required.
@@ -254,6 +257,7 @@
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
   v3.6 does not change the prompt (the rule on deadlines is in the server's instructions, the "Rules:" line and at `due`).
+  v3.5 does not change the prompt (the links come from the server, the rule is in its instructions and in the answer of `cotrack_status`).
   v3.4 does not change the prompt (when a question becomes a D is in the server's instructions and at `kind`).
   v3.3 does not change the prompt (the decision log is in the server's instructions and at the parameters).
   v3.2 does not change the prompt (you choose the footer's format in the web app; reconciling on "Status?" is in the server's instructions and at `cotrack_footer`, the rule of thumb for labels at the parameters).

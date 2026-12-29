@@ -380,6 +380,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
       lang: optLang(q.get("lang")),
       label: q.get("label") || null,
       origin: url.origin,
+      links: q.get("links") === "1",
       session: q.get("session") || null,
     });
     if (q.get("format") === "text") return plain(textLine);
@@ -471,6 +472,7 @@ async function route(req, db, url, actor, { guest = false } = {}) {
           lang: optLang(q.get("lang")),
           label: q.get("label") || null,
           origin: url.origin,
+          links: q.get("links") === "1",
           session: q.get("session") || null,
         });
         if (q.get("format") === "text") return plain(textLine);
@@ -962,6 +964,12 @@ export function keyLabel(key, viewSlug, codes) {
   const i = key.indexOf(":");
   const slug = key.slice(0, i), ref = key.slice(i + 1);
   return slug === viewSlug ? ref : `${codes?.get(slug) || slug}:${ref}`;
+}
+// A reference as a Markdown link that opens the item in the web app: "[A7](https://…/#cotrack/A7)". The address carries the
+// slug, never the code: hashTarget in src/ui.html knows only slugs.
+export function refLink(key, viewSlug, codes, origin) {
+  const i = key.indexOf(":");
+  return `[${keyLabel(key, viewSlug, codes)}](${origin}/#${encodeURIComponent(key.slice(0, i))}/${key.slice(i + 1)})`;
 }
 // slug -> what references show for it (the code, else the slug)
 export async function projectCodes(db) {
@@ -2089,14 +2097,15 @@ export function buildFooter(
   kinds,
   {
     max = 8, since = null, deltaOnly = false, layout = FOOTER_LAYOUT_DEFAULT, lang = "de", labels = FOOTER_OWNER_LABELS,
-    viewSlug = items[0]?.project_slug, codes = null, hide = null, changed = null,
+    viewSlug = items[0]?.project_slug, codes = null, hide = null, changed = null, linkOrigin = "",
   } = {},
 ) {
   // since: an ISO time (compared with created_at / closed_at) – or, when footerFor got a version number, `changed`:
   // the keys created or closed by events after that version (sinceVersion, changedSince).
   // hide: keys shown in another block of a multi-project footer – left out here, but still counted for ⏸ and ▶.
   // References are relative to the project in view: "A2" for its own items, "IMM:A2" for items of other projects (D26).
-  const lbl = (key) => keyLabel(key, viewSlug, codes);
+  // linkOrigin: the web app's address – every reference becomes a Markdown link to its item (answers for the chat).
+  const lbl = (key) => (linkOrigin ? refLink(key, viewSlug, codes, linkOrigin) : keyLabel(key, viewSlug, codes));
   const kindBy = new Map(kinds.map((k) => [k.code, k]));
   const groups = new Map();
   let toReview = 0; // waiting for the human's check (A89): only counted, whoever is responsible
@@ -2379,7 +2388,7 @@ async function changedSince(db, version, items) {
 // lang: "de" | "en" from the request, or null for the instance setting `language`.
 // label: only items with one of these labels (D48), e.g. the label of the repository a session works in (COTRACK.md).
 // origin, session, client: only for "changes" (D38) – the address for its links, and whose changes are this session's own.
-export async function footerFor(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null, label = null, origin = "", session = null, client } = {}) {
+export async function footerFor(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null, label = null, origin = "", links = false, session = null, client } = {}) {
   const projects = [];
   for (const key of keys) {
     const p = await getProject(db, key);
@@ -2400,6 +2409,7 @@ export async function footerFor(db, keys, { since = null, delta = false, max = 8
   const changed = version === null ? null : await changedSince(db, version, lists.flat());
   const opts = {
     since: version === null ? since : null, changed, deltaOnly: delta, max, lang: lang || settings.language, codes, ...footerStyle(settings, layout),
+    linkOrigin: links ? origin : "", // the layout "changes" always has links
   };
   if (projects.length === 1) return buildFooter(lists[0], kinds, { ...opts, viewSlug: projects[0].slug });
   // An item shown in several of the requested projects appears once (D26): in its home project's block, or – if that

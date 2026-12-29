@@ -150,7 +150,7 @@ Everything cotrack does – from sub-items, due dates and undo to statistics and
   item was last worked on (and the first one), the history every step. Chats (claude.ai, ChatGPT) do not know their address, so those items carry none.
 - **Chat footer** – the summary above, one line per group or everything in one line – your choice in the web app
   (☰ → Chat footer → Customize), as are the markers 👤 / 🤖; a short "new / done" line for answers that change things; one block
-  per project when several are in play. If you would rather keep the overview on the board, choose *Changes and next step*:
+  per project when several are in play. In the chat every reference is a link that opens the item. If you would rather keep the overview on the board, choose *Changes and next step*:
   what the session changed, your next one to three items and what is up for review, each a link into cotrack. On the board it shows as a bar at the bottom only if you turn it on (☰ → Chat footer
   → On the board, per device: one line or one line per group); its references open the item.
 - **PrioFlow** – a skill that has the AI rate the open items and guide you through the next ones
@@ -338,7 +338,7 @@ The token decides the actor (`user` or `ai`) recorded on every change.
 | POST | `/api/projects/:slug/items/:ref/restore` | bring a deleted item back under its own reference, from the snapshot in its last event (only while the deletion is its latest event) |
 | POST | `/api/projects/:slug/items/:ref/convert` | accept an idea: `{kind: "A"}` → new item (labels move along), idea closed with link |
 | GET / PATCH | `/api/projects/:slug/labels[/:label]` | the project's labels, taken from its items: `{labels: [{label, open, total}]}`; `PATCH …/labels/:label {to}` renames the label on every item – if `to` is already in use the two are merged, an empty `to` removes it everywhere |
-| GET | `/api/projects/:slug/footer?format=text&since=1492&max=8&delta=1&layout=multi\|single\|changes&lang=de\|en&label=&session=` | chat footer (`since`: a version number, e.g. from `/version` or `cotrack_status` – or an ISO time; `layout=multi`: one line per group, `single`: one line, `changes`: changes and next step with Markdown links, where `session` tells the session's own changes from others – without `layout` the web app setting applies; `delta=1`: only `new: … · for review: … · done: …`; `lang`: `new / done` or `neu / erledigt`; `label`: only items with that label) |
+| GET | `/api/projects/:slug/footer?format=text&since=1492&max=8&delta=1&layout=multi\|single\|changes&lang=de\|en&label=&session=&links=1` | chat footer (`since`: a version number, e.g. from `/version` or `cotrack_status` – or an ISO time; `layout=multi`: one line per group, `single`: one line, `changes`: changes and next step with Markdown links, where `session` tells the session's own changes from others – without `layout` the web app setting applies; `delta=1`: only `new: … · for review: … · done: …`; `lang`: `new / done` or `neu / erledigt`; `label`: only items with that label; `links=1`: every reference as a Markdown link to its item, as over MCP) |
 | GET | `/api/footer?projects=CT,TEST&format=text&since=1492&delta=1&layout=` | footer for several projects, one block each (`CT ▸ …`); with `layout=changes` they share the lines |
 | GET | `/api/projects/:slug/status.md?lang=de\|en` | "Open points" section for `docs/STATUS.md` |
 | GET | `/api/projects/:slug/decisions.md?lang=de\|en` | the decision log as Markdown, newest first: outcome, rationale, who decided |
