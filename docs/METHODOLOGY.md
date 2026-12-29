@@ -7,7 +7,7 @@
 > the same as the web app's; without a choice German). It also sets the language of the server's instructions, tool descriptions and answers. The letters A/D/I/W and the references are language-independent.
 > The history sections below still show the earlier labels ("Du:", "KI:").
 
-## Current: Methodology v3.4 (as of 28 December 2026)
+## Current: Methodology v3.6 (as of 29 December 2026)
 
 | Letter | Meaning | Footer |
 |---|---|---|
@@ -98,7 +98,7 @@
     PrioFlow uses the stored values and fills in missing ones.
 - **Short titles (v2.11, decision D23):** The title says in **at most 80 characters** what to do, decide or watch out for.
   Everything else goes into the description: for D the options with a recommendation, for A steps or instructions, for W impact
-  and countermeasure, plus reasons, figures, deadlines and progress – progress is never appended to the title. Reason: an
+  and countermeasure, plus reasons, figures and progress (deadlines: the "Due" field) – progress is never appended to the title. Reason: an
   analysis on 15 November found titles over 100 characters in 169 of 231 open items, with the details in the title instead of
   the description.
   - No hard limit: from 100 characters on, the MCP server answers with a note (the item is saved anyway), and the web app counts
@@ -132,6 +132,10 @@
 - **Due dates (v2.14, decision D34):** If an item has a **real date** (deadline, event, commitment), it goes into the
   "Due" field (`due`, YYYY-MM-DD). The AI sets it when adding or changing the item – and **never estimates** a date;
   without a real date the field stays empty. Notes on the deadline may still go into the description.
+  - **Always into the field (v3.6):** when a deadline or date is named, also in a document, it belongs in the field, not only in the
+    text – otherwise neither the web app nor Next sees it. The AI works out relative ones ("two weeks from receipt") when the start is
+    known, otherwise it asks you. When the text names a date and the field is empty, the server points it out to the AI. When an idea
+    is converted, the due date moves along.
   - The web app shows the weekday and how far away it is ("Thu, 19/11 · 2 days overdue"), amber from two days before, red
     after. The board can be sorted by due date, the overview counts what is overdue across all projects. In the item
     lists the date reads `📅2026-11-24`.
@@ -249,6 +253,7 @@
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
+  v3.6 does not change the prompt (the rule on deadlines is in the server's instructions, the "Rules:" line and at `due`).
   v3.4 does not change the prompt (when a question becomes a D is in the server's instructions and at `kind`).
   v3.3 does not change the prompt (the decision log is in the server's instructions and at the parameters).
   v3.2 does not change the prompt (you choose the footer's format in the web app; reconciling on "Status?" is in the server's instructions and at `cotrack_footer`, the rule of thumb for labels at the parameters).

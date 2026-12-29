@@ -52,7 +52,9 @@ Wäge vier Kriterien gegeneinander ab:
 2. **Schnell erledigt:** Nimm den gespeicherten Aufwand (`⏱XS` … `⏱XL` in der Liste); fehlt er, schätze ihn aus Titel und
    Beschreibung. Punkte mit `XS` (unter etwa fünf Minuten: PR mergen, Einstellung setzen, Text freigeben) streust du früh ein,
    damit der Stapel spürbar schrumpft. Warten wichtigere Punkte, stehen unter den ersten drei höchstens zwei Quick Wins.
-3. **Frist und Alter:** Termine und abgelaufene Probephasen aus dem Text („nach ein paar Tagen“, ein Datum), lange
+3. **Frist und Alter:** Zuerst das Feld „Fällig“ (`📅2027-01-15` in der Liste): Überfälliges und was in den nächsten zwei Tagen fällig ist,
+   kommt unter die ersten drei. Nennt nur der Text einen echten Termin, trag ihn mit `cotrack_update` (`due`) nach, nie geschätzt. Dazu
+   abgelaufene Probephasen aus dem Text („nach ein paar Tagen“, ein Datum), lange
    liegende Punkte (niedrige Nummer, altes Anlagedatum), Punkte „in Arbeit“, die stocken.
 4. **Wirkung aufs Projektziel:** Nimm den gespeicherten Nutzen (`★hoch`, `★mittel`, `★gering`); eine Entscheidung erbt den
    Nutzen der Punkte, die auf sie warten. Fehlt er, wäge selbst ab: Was bringt das Projekt sichtbar voran (Veröffentlichung,

@@ -1969,6 +1969,8 @@ function conversionInput(item, input) {
     waiting_on: item.waiting_on,
     also_in: item.also_in ?? null,
     labels: item.labels ?? null,
+    // The deadline travels along (A183); on an accepted warning the date only says when to look again.
+    due: item.resolution === "accepted" ? null : item.due,
     session: input.session,
     // Effort and benefit travel to an action; a decision inherits its benefit instead.
     ...(SIZED_KINDS.includes(String(input.kind || "").toUpperCase()) ? { effort: item.effort, benefit: item.benefit } : {}),

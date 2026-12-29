@@ -79,7 +79,7 @@ the guard rails: what breaks silently when it is missed.
 - Effort and benefit D21 – A and I only; `confirmed` only when the user named them: `docs/dev/items.md`.
 - Short titles D23 and brief descriptions D25 – hints, no hard limits: `docs/dev/items.md` (`titleHint`, `bodyHint`).
 - Items across projects D26 – keys are `slug:REF` everywhere: `docs/dev/items.md` (`projectItems`, `linkedScope`).
-- Due dates – only real dates: `docs/dev/items.md` (`duePill`, `dueParam`).
+- Due dates – only real dates, always in `due` when one is named (A183): `docs/dev/items.md` (`duePill`, `dueParam`, `dueHint`, `src/named-date.js`).
 - Labels D48 (migration 0014) – lists work without the migration, label filters match nothing: `docs/dev/items.md`.
 - Sources D36 and source links – at most 3 lines, never a session link: `docs/dev/items.md` (`normSource`, `sourceLink`).
 - Several repositories per project (A168): `docs/dev/items.md` (`normRepos`, `repoList`).

@@ -51,7 +51,9 @@ Weigh four criteria against each other:
 2. **Quick to do:** take the stored effort (`⏱XS` … `⏱XL` in the list); if it is missing, estimate it from title and
    description. Items with `XS` (under about five minutes: merge a PR, change a setting, approve a text) go in early so the
    pile visibly shrinks. If more important items are waiting, at most two quick wins make the top three.
-3. **Deadline and age:** dates and expired trial periods in the text ("after a few days", a date), items that have been
+3. **Deadline and age:** first the "Due" field (`📅2027-01-15` in the list): what is overdue or due within the next two days
+   belongs in the top three. If only the text names a real date, add it with `cotrack_update` (`due`), never estimated. Also
+   expired trial periods in the text ("after a few days", a date), items that have been
    lying around (low number, old creation date), items "in progress" that have stalled.
 4. **Impact on the project goal:** take the stored benefit (`★high`, `★medium`, `★low`); a decision inherits the benefit
    of the items waiting for it. If it is missing, weigh it yourself: what visibly moves the project forward (release, users,

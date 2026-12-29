@@ -32,7 +32,10 @@ Developer notes moved out of `CLAUDE.md` (A174): sub-items, effort and benefit, 
 - Due dates (D34, methodology v2.14): `due` (YYYY-MM-DD) is shown by `duePill` (`dueDays`, `dueRel`; amber from `DUE_SOON`
   = 2 days before, red after), sorts the board (`SORTS` → `due`) and brings items forward in Next (`dueUrgent` in
   `nextQueue`). The AI sets it via `cotrack_add`/`cotrack_update` only for real dates (`dueParam` and the instructions in
-  `src/mcp.js`). `demo/seed.mjs` writes due dates relative to today (`due(days)`).
+  `src/mcp.js`). A183 (methodology v3.6): the AI hardly used the field, because the title rule sent deadlines into the body. Now the
+  instructions, the rules line, `title` and `dueParam` name `due`, and `dueHint` answers an add or a change of title/body whose text
+  names a coming date or a deadline (`namedDate` in `src/named-date.js`; past dates, links and ticked sub-items do not count) while `due` is empty. Converting
+  takes `due` along, except from an accepted warning (there it is the date to look again). `demo/seed.mjs` writes due dates relative to today (`due(days)`).
 - Labels (decision D48, methodology v2.20, migration 0014): free labels on items of every kind, column `labels` = comma list,
   lower case, no "#", at most `MAX_LABELS` (5) of at most `LABEL_MAX` (30) characters matching `LABEL_RE` – all three in
   `src/worker.js` and `src/ui.html` (sync test). `normLabels`/`labelList`/`labelFilter` in `src/worker.js`; a project's labels

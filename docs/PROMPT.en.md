@@ -81,6 +81,7 @@ Whether a new version needs anything from you is in the last column.
 
 | Version | What's new | Reinstall? |
 |---|---|---|
+| v3.6 (29 Dec 2026) | **Deadlines into the field:** when you or a document name a deadline or date, the AI always enters it in the "Due" field, not only in the text. If the date is not certain, it asks. The server points it out when the text names a date and the field is empty. | No – prompt unchanged |
 | v3.4 (28 Dec 2026) | **When a question becomes a decision:** as soon as work stalls without your answer – not only when it "outlasts the conversation", which the AI cannot know. The rule lives in the MCP server's instructions. | No – prompt unchanged |
 | v3.3 (25 Dec 2026) | **Decision log:** decisions are closed with outcome, rationale and who decided. What matters and the AI decides itself is provisional and sits in the review pile until you confirm or object. The rule lives in the MCP server's instructions. | No – prompt unchanged |
 | v3.2 (25 Dec 2026) | **Footer "changes and next step"** as an option (☰ → Chat footer → Customize): what the session changed, your next one to three items, what is up for review – with links. **"Status?" and "Handover"** first reconcile the session with cotrack: add what is missing, close what is done, then the footer. **Rule of thumb** for label, project of its own and "Also shown in". | No – prompt unchanged |

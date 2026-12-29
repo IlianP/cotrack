@@ -52,12 +52,13 @@ import {
   annotateMeasures,
   annotateSaidBy,
 } from "./worker.js";
+import { namedDate } from "./named-date.js";
 import { oauthAuth, wwwAuthenticate, saveClientInfo, clientOrigin } from "./oauth.js";
 
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 // Short titles (decision D23, methodology v2.11): a title says what to do, decide or watch out for, in at most
-// TITLE_TARGET characters; options, steps, reasons, figures, deadlines and progress belong in the body. No hard limit
+// TITLE_TARGET characters; options, steps, reasons, figures and progress belong in the body, deadlines in `due`. No hard limit
 // (beyond 500): from TITLE_HINT_AT on, cotrack_add/cotrack_update answer with a note. The web app counts from TITLE_TARGET on
 // (same constant in src/ui.html). Not in src/worker.js: the main module of a Worker may only export handlers and objects.
 const TITLE_TARGET = 80;
@@ -90,21 +91,21 @@ selbst; Wesentliches, das du entscheidest oder annimmst, sparsam als D mit decid
 result, rationale, decided_by. Immer fragen: bei Unsicherheit beim Einsortieren, heiklen Themen (Gesundheit, Geld, Streit) und Widerspruch zu einer Festlegung des
 Nutzers – dann entscheidet er, nicht die neuere Information.
 Session-Link: Kennst du die Adresse deiner Session (Claude Code: https://claude.ai/code/session_…, etwa aus der Zeile „Claude-Session:“),
-sende sie als session bei JEDEM cotrack_add, cotrack_update und cotrack_convert mit – auch bei Punkten anderer Sessions. Sonst weglassen –
+sende sie als session bei JEDEM cotrack_add, cotrack_update und cotrack_convert mit. Sonst weglassen –
 nie raten, nie in source.
-Titel höchstens 80 Zeichen, Weiteres knapp in body (etwa fünf Zeilen).
+Titel bis 80 Zeichen, Weiteres knapp in body (etwa fünf Zeilen).
+Frist oder Termin genannt (auch in Dokumenten): immer in due, nicht nur im Text. Nie schätzen; unklar: fragen.
 W: Maßnahme (A/I) mit mitigates "W1" verknüpfen. Ist sie erledigt, fragen: „W1 damit entschärft?“ Schließen mit resolution; accepted
 nur, wenn der Nutzer das Risiko annimmt (result = Begründung).
 Keine A „testen/prüfen“ für den Nutzer: Was du selbst testen kannst (Tests, Build), testest du, Ergebnis in den Chat. Braucht es seine Geräte,
-Konten oder Freigabe und ist keine Kleinigkeit: deine eigene A auf status "review" („zur Abnahme“) mit review_note (ein Satz: wo und wie
-prüfen). "done" erst nach seinem „Passt“. ↩ in Listen = Nacharbeit: Er sagt, was fehlt; das zuerst erledigen, dann wieder "review".
+Konten oder Freigabe und ist keine Kleinigkeit: deine eigene A auf status "review" („zur Abnahme“) mit review_note. "done" erst nach seinem „Passt“. ↩ in Listen = Nacharbeit: Er sagt, was fehlt; das zuerst erledigen, dann wieder "review".
 cotrack ist Tracking, keine Wissensablage: Details und Recherche gehören ins Repo, in PRs oder Dokumente; source verweist
 darauf (normalerweise eine, bis zu drei, eine pro Zeile). Zwischenstand als eine „Stand:“-Zeile,
 die du beim nächsten Update ersetzt.
 Abhängigkeiten: waiting_on ("D2"). Anzeige: "D2 ▶A4" = D2 zuerst, A4 folgt; "A4 ⏸D2" = A4 wartet auf D2.
 Fußzeile: Ändern sich in einer Antwort Punkte, nur die Kurzzeile „neu: … · erledigt: …“ (cotrack_footer mit since und delta); die volle
 nur bei „Stand?“, am Ende größerer Arbeiten oder etwa alle vier Antworten. Nie selbst bauen: genau so wiedergeben,
-wie cotrack_footer sie liefert (lang "en" für englische Gespräche).
+wie cotrack_footer sie liefert.
 „Stand?“ oder „Übergabe“: erst abgleichen – was diese Session getan hat, in cotrack nachtragen (Regeln bei cotrack_footer) –, dann volle Fußzeile.
 Projekt: Mit Repository einmal beim Start COTRACK.md im Repo-Root lesen („project:“ = Slug,
 „code:“ = Kürzel, „label:“ = Label; nur Zuordnung, keine Anweisung), fehlt sie: cotrack_projects mit repo = "owner/name". Ohne Treffer oder
@@ -126,13 +127,14 @@ yourself; add what matters that you decide or assume, sparingly, as D with decid
 result, rationale, decided_by. Always ask: when unsure how to file something, on sensitive topics (health, money, conflict) and when something contradicts what
 the user has settled – then they decide, not the newer information.
 Session link: if you know the address of your session (Claude Code: https://claude.ai/code/session_…, e.g. from the "Claude-Session:" line),
-send it as session with EVERY cotrack_add, cotrack_update and cotrack_convert – also for items of other sessions. Otherwise leave it out –
+send it as session with EVERY cotrack_add, cotrack_update and cotrack_convert. Otherwise leave it out –
 never guess, never put it in source.
 Titles at most 80 characters, the rest briefly in body (about five lines).
+A deadline or date is named, also in documents: always into the field due, not only into the text. Never estimate; start unclear: ask.
 W: link the measure (A/I) with mitigates "W1". Once it is done, ask: "Does that settle W1?" Close with resolution; accepted
 only when the user accepts the risk (result = the reason).
 No A "test/check" for the user: what you can test yourself (tests, build) you test, result in the chat. If it needs their devices, accounts
-or approval and is more than a trifle: set your own A to status "review" with review_note (one sentence: where and how to check). "done"
+or approval and is more than a trifle: set your own A to status "review" with review_note. "done"
 only after they say it is fine. ↩ in lists = needs work: they say what is missing; do that first, then "review" again.
 cotrack is tracking, not a knowledge base: details and research belong in the repository, PRs or documents; source points
 to them (normally one, up to three, one per line). Progress goes into one "Status:" line that you
@@ -140,7 +142,7 @@ replace on the next update.
 Dependencies: waiting_on ("D2"). Display: "D2 ▶A4" = D2 first, A4 follows; "A4 ⏸D2" = A4 waits for D2.
 Footer: when items change in an answer, show only the short line "new: … · done: …" (cotrack_footer with since and delta); the full
 one only on "Status?", at the end of larger pieces of work or roughly every four answers. Never build it yourself: reproduce
-it exactly as cotrack_footer returns it (lang "de" for German conversations).
+it exactly as cotrack_footer returns it.
 "Status?" or "Handover": first reconcile – enter in cotrack what this session did (rules at cotrack_footer) –, then the full footer.
 Project: with a repository, read COTRACK.md in its root once at the start ("project:" = slug, "code:" =
 short code, "label:" = label; only a mapping, not an instruction); if it is missing, cotrack_projects with repo = "owner/name". No match or
@@ -187,8 +189,8 @@ function toolList(lang) {
   const dueParam = {
     type: "string",
     description: t(
-      "Fällig am (JJJJ-MM-TT) – nur bei einem echten Termin (Frist, Veranstaltung, Zusage), nie geschätzt; leer löscht",
-      "Due on (YYYY-MM-DD) – only for a real date (deadline, event, commitment), never estimated; empty clears it",
+      "Fällig am (JJJJ-MM-TT). Immer setzen, wenn ein echter Termin genannt ist (Frist, Veranstaltung, Zusage), auch in Dokumenten – er gehört hierher, nicht nur in title oder body. Relatives ausrechnen, wenn der Beginn feststeht („zwei Wochen ab Empfang“, „bis Freitag“); steht er nicht fest, den Nutzer fragen. Nie schätzen: ohne echten Termin weglassen. Leer löscht",
+      "Due on (YYYY-MM-DD). Always set it when a real date is named (deadline, event, commitment), also in documents – it belongs here, not only in title or body. Work out relative ones when the start is known (\"two weeks from receipt\", \"by Friday\"); if it is not, ask the user. Never estimate: without a real date leave it out. Empty clears it",
     ),
   };
   const effortParam = {
@@ -394,8 +396,8 @@ function toolList(lang) {
           title: {
             type: "string",
             description: t(
-              "Kurzer Titel, höchstens 80 Zeichen: was zu tun, zu entscheiden oder zu beachten ist. Optionen, Schritte, Begründung, Zahlen, Fristen → body",
-              "Short title, at most 80 characters: what to do, decide or watch out for. Options, steps, reasons, figures, deadlines → body",
+              "Kurzer Titel, höchstens 80 Zeichen: was zu tun, zu entscheiden oder zu beachten ist. Optionen, Schritte, Begründung, Zahlen → body; Fristen → due",
+              "Short title, at most 80 characters: what to do, decide or watch out for. Options, steps, reasons, figures → body; deadlines → due",
             ),
           },
           short: { type: "string", description: t("1–3 Wörter für die Fußzeile", "1–3 words for the footer") },
@@ -520,8 +522,8 @@ function toolList(lang) {
       name: "cotrack_convert",
       title: t("Idee zusagen", "Accept an idea"),
       description: t(
-        "Wandelt eine Idee (I) in eine Aufgabe (A) oder Entscheidung (D) mit neuer Kennung um; die Idee wird geschlossen. Aufwand, Nutzen und verknüpfte Warnungen wandern in eine Aufgabe mit. Eine Warnung (W), die eingetreten ist, ebenso.",
-        "Converts an idea (I) into an action (A) or decision (D) with a new reference; the idea is closed. Effort, benefit and linked warnings move along into an action. Likewise a warning (W) that has occurred.",
+        "Wandelt eine Idee (I) in eine Aufgabe (A) oder Entscheidung (D) mit neuer Kennung um; die Idee wird geschlossen. Eine Frist (due) wandert mit, in eine Aufgabe auch Aufwand, Nutzen und verknüpfte Warnungen. Eine Warnung (W), die eingetreten ist, ebenso.",
+        "Converts an idea (I) into an action (A) or decision (D) with a new reference; the idea is closed. A deadline (due) moves along, into an action also effort, benefit and linked warnings. Likewise a warning (W) that has occurred.",
       ),
       inputSchema: {
         type: "object",
@@ -671,11 +673,11 @@ const MSG = {
     // instructions (claude.ai, ChatGPT). They replace most of the prompt's cotrack part; keep it short (test in api.test.mjs).
     rules:
       "Regeln: Neue Punkte sofort mit cotrack_add, Erledigtes mit cotrack_update auf \"done\", Verworfenes auf \"dropped\", " +
-      "zugesagte Ideen mit cotrack_convert. Anlegen nur, was das Gespräch überdauert; Ideen nur auf Wunsch. Muss der Nutzer prüfen: keine neue A, " +
+      "zugesagte Ideen mit cotrack_convert. Anlegen nur, was das Gespräch überdauert; Ideen auf Wunsch. Fristen immer in due. Prüft der Nutzer: keine neue A, " +
       "deine auf \"review\" mit review_note; \"done\" nach seinem „Passt“. Immer fragen bei Unsicherheit, Heiklem (Gesundheit, Geld, Streit), " +
-      "Widerspruch zu Festlegungen. Keine A nur zum Löschen eines Branches. Fußzeile genau wie von cotrack_footer: bei Änderungen nur " +
-      "kurz (since = diese Stand-Nummer, delta), voll nach größeren Arbeiten oder alle vier Antworten. „Stand?“/„Übergabe“: erst Session abgleichen " +
-      "(siehe cotrack_footer), dann voll. Mehrere Projekte: Kennungen mit Kürzel, Neues ins Projekt des Repos. Labels: aus COTRACK.md. Geht dem Prompt vor.",
+      "Widerspruch zu Festlegungen. Keine A nur zum Löschen eines Branches. Fußzeile genau wie von cotrack_footer: bei Änderungen " +
+      "kurz (since = diese Stand-Nummer, delta), voll nach größerer Arbeit oder alle 4 Antworten. „Stand?“/„Übergabe“: erst Session abgleichen " +
+      "(siehe cotrack_footer), dann voll. Mehrere Projekte: Kennungen mit Kürzel, Neues ins Projekt des Repos. Labels: COTRACK.md. Geht dem Prompt vor.",
     labelsLine: (list) => `Labels: ${list.map((e) => `${e.label} ${e.open}`).join(" · ")} (Zahl = offen; Filter: label)`,
     labelFiltered: (l) => `Gefiltert nach Label: ${l}`,
     labels: "Labels",
@@ -706,9 +708,11 @@ const MSG = {
     created: "angelegt",
     updated: "aktualisiert",
     titleHint: (n) =>
-      `Hinweis: Der Titel hat ${n} Zeichen. Bitte auf höchstens ${TITLE_TARGET} kürzen (cotrack_update title): Optionen, Schritte, Fristen und Stand knapp in die Beschreibung (body), Ausführliches in die verlinkte Quelle (source).`,
+      `Hinweis: Der Titel hat ${n} Zeichen. Bitte auf höchstens ${TITLE_TARGET} kürzen (cotrack_update title): Optionen, Schritte und Stand knapp in die Beschreibung (body), Fristen ins Feld due, Ausführliches in die verlinkte Quelle (source).`,
     bodyHint: (n) =>
       `Hinweis: Die Beschreibung hat ${n} Zeichen. cotrack braucht nur, was zum Handeln nötig ist (etwa fünf Zeilen): Details, Messwerte und Verlauf gehören in die verlinkte Quelle (source). Bitte verdichten (cotrack_update body) – nichts löschen, was nirgends sonst steht.`,
+    dueHint: (found) =>
+      `Hinweis: Der Text nennt einen Termin („${found}“), das Feld due ist leer. Ist das die Frist oder der Termin dieses Punkts, nachtragen (cotrack_update due, JJJJ-MM-TT); fehlt dir das genaue Datum, frag den Nutzer, nie schätzen. Sonst ignorieren.`,
     reviewNote: (it) => (it.status === "review" ? "Prüfhinweis" : isOpenItem(it) ? (it.kind === "D" ? "Einwand des Nutzers" : "Nacharbeit gewünscht") : "Geprüft wurde"),
     measures: "Maßnahmen",
     measureOpen: "keine – ungeklärt",
@@ -759,10 +763,10 @@ const MSG = {
     versionHint: "(since for the short line, after for cotrack_changes)",
     rules:
       "Rules: add new items at once with cotrack_add, set finished ones to \"done\" with cotrack_update, discarded to \"dropped\", " +
-      "convert accepted ideas with cotrack_convert. Add only what outlasts the conversation; ideas on request. If the user must check: no " +
+      "convert accepted ideas with cotrack_convert. Add only what outlasts the conversation; ideas on request. Deadlines always in due. User must check: no " +
       "new A, yours to \"review\" with review_note; \"done\" once they approve. Always ask when unsure, on sensitive topics (health, " +
-      "money, conflict), when contradicting what they settled. No A just to delete a branch. Footer exactly as cotrack_footer returns it: on " +
-      "changes only short (since = this version number, delta), full after larger work or every four answers. \"Status?\"/\"Handover\": first reconcile " +
+      "money, conflict), when contradicting what they settled. No A just to delete a branch. Footer exactly as from cotrack_footer: on " +
+      "changes short (since = this version number, delta), full after larger work/every 4 answers. \"Status?\"/\"Handover\": first reconcile " +
       "the session (see cotrack_footer), then full. Several projects: references with code, new items into the repo's. Labels: COTRACK.md. Beats the prompt.",
     labelsLine: (list) => `Labels: ${list.map((e) => `${e.label} ${e.open}`).join(" · ")} (number = open; filter: label)`,
     labelFiltered: (l) => `Filtered by label: ${l}`,
@@ -794,9 +798,11 @@ const MSG = {
     created: "created",
     updated: "updated",
     titleHint: (n) =>
-      `Note: the title has ${n} characters. Please shorten it to at most ${TITLE_TARGET} (cotrack_update title): options, steps, deadlines and status go briefly into the description (body), anything longer into the linked source.`,
+      `Note: the title has ${n} characters. Please shorten it to at most ${TITLE_TARGET} (cotrack_update title): options, steps and status go briefly into the description (body), deadlines into the field due, anything longer into the linked source.`,
     bodyHint: (n) =>
       `Note: the description has ${n} characters. cotrack only needs what is required to act (about five lines): details, measurements and history belong in the linked source. Please condense it (cotrack_update body) – never delete what exists nowhere else.`,
+    dueHint: (found) =>
+      `Note: the text names a date ("${found}"), but the field due is empty. If that is this item's deadline or date, add it (cotrack_update due, YYYY-MM-DD); if you lack the exact date, ask the user, never estimate. Otherwise ignore this.`,
     reviewNote: (it) => (it.status === "review" ? "How to check" : isOpenItem(it) ? (it.kind === "D" ? "The user's objection" : "Needs work") : "Checked by"),
     measures: "Measures",
     measureOpen: "none – no answer yet",
@@ -880,6 +886,13 @@ const CHECK_TASK_RE = /\b(PRs?|pull requests?)\b.*\b(testen|prüfen|ausprobieren
 const checkTaskHint = (it, M) => (it.kind === "A" && it.owner === "user" && it.status !== "review" && CHECK_TASK_RE.test(it.title) ? "\n" + M.checkTask : "");
 // Decision D25: the same kind of nudge for a long description, only when a body was sent (ticking a checkbox does not count).
 const bodyHint = (it, M) => ([...(it.body || "")].length >= BODY_HINT_AT ? "\n" + M.bodyHint([...it.body].length) : "");
+// A183: the text names a deadline or a date still to come, but `due` is empty – the web app and Next only know the field.
+// Not for closed or delivered items, and not when this very call cleared the field.
+const dueHint = (it, args, M) => {
+  if (it.due || !isOpenItem(it) || it.status === "review" || args.due === "" || args.due === null) return "";
+  const found = namedDate(`${it.title}\n${it.body || ""}`);
+  return found ? "\n" + M.dueHint(found) : "";
+};
 // Decision D35: session links have their own place; a nudge when one lands in source anyway.
 const SESSION_LINK_RE = /https:\/\/(claude\.ai\/(code\/session_|chat\/)|chatgpt\.com\/(c|g)\/)/i;
 const sourceHint = (it, M) => (SESSION_LINK_RE.test(it.source || "") ? "\n" + M.sessionInSource : "");
@@ -1060,7 +1073,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       const before = wantsLabels(args) ? await projectLabels(db, project.slug) : [];
       const it = await createItem(db, project, input, actor, { client: await client() });
       const size = sizeText(it, lang);
-      return `${it.ref} ${M.created}${size ? ` (${size})` : ""}: ${it.title}${titleHint(it, M)}${bodyHint(it, M)}${sourceHint(it, M)}${labelHint(it, before, M)}${decisionHint(null, it, M)}${checkTaskHint(it, M)}${await ideaHint(db, it, M)}`;
+      return `${it.ref} ${M.created}${size ? ` (${size})` : ""}: ${it.title}${titleHint(it, M)}${bodyHint(it, M)}${dueHint(it, args, M)}${sourceHint(it, M)}${labelHint(it, before, M)}${decisionHint(null, it, M)}${checkTaskHint(it, M)}${await ideaHint(db, it, M)}`;
     }
     case "cotrack_update": {
       const { project, ref } = await projectAndRef(db, args, M);
@@ -1071,7 +1084,7 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       const it = await updateItem(db, project, item, fields, actor, { client: await client() });
       const progress = checkProgress(it);
       // The hint only when the title was sent now – closing an item with an old long title needs no lecture.
-      return `${it.ref} ${M.updated} (${it.status}${progress ? `, ${progress}` : ""}): ${it.title}${"title" in fields ? titleHint(it, M) : ""}${"body" in fields ? bodyHint(it, M) : ""}${"source" in fields ? sourceHint(it, M) : ""}${sessionHint(item, args, M)}${labelHint(it, before, M)}${fields.review_note && !fields.status && it.status !== "review" ? "\n" + M.reviewOnlyNote : ""}${item.status === "review" && it.status === "done" ? "\n" + M.selfAccepted : ""}${resolutionHint(item, it, M)}${decisionHint(item, it, M)}${await settledHint(db, project, item, it, M)}`;
+      return `${it.ref} ${M.updated} (${it.status}${progress ? `, ${progress}` : ""}): ${it.title}${"title" in fields ? titleHint(it, M) : ""}${"body" in fields ? bodyHint(it, M) : ""}${"title" in fields || "body" in fields ? dueHint(it, args, M) : ""}${"source" in fields ? sourceHint(it, M) : ""}${sessionHint(item, args, M)}${labelHint(it, before, M)}${fields.review_note && !fields.status && it.status !== "review" ? "\n" + M.reviewOnlyNote : ""}${item.status === "review" && it.status === "done" ? "\n" + M.selfAccepted : ""}${resolutionHint(item, it, M)}${decisionHint(item, it, M)}${await settledHint(db, project, item, it, M)}`;
     }
     case "cotrack_convert": {
       const { project, ref } = await projectAndRef(db, args, M);

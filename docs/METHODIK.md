@@ -7,7 +7,7 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v3.4 (Stand 28. Dezember 2026)
+## Gültig: Methodik v3.6 (Stand 29. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
@@ -50,7 +50,7 @@
     ChatGPT-Prompt). PrioFlow nutzt die gespeicherten Werte und ergänzt fehlende.
 - **Kurze Titel (v2.11, Entscheidung D23):** Der Titel sagt in **höchstens 80 Zeichen**, was zu tun, zu entscheiden oder zu
   beachten ist. Alles Weitere steht in der Beschreibung: bei D die Optionen mit Empfehlung, bei A Schritte oder Anleitung, bei W
-  Auswirkung und Gegenmaßnahme, dazu Begründung, Zahlen, Fristen und Zwischenstände – Zwischenstände werden nie an den Titel
+  Auswirkung und Gegenmaßnahme, dazu Begründung, Zahlen und Zwischenstände (Fristen: Feld „Fällig“) – Zwischenstände werden nie an den Titel
   gehängt. Anlass: Eine Auswertung am 15.11. fand bei 169 von 231 offenen Punkten Titel über 100 Zeichen, die Details standen im
   Titel statt in der Beschreibung.
   - Keine harte Grenze: Ab 100 Zeichen antwortet der MCP-Server mit einem Hinweis (der Punkt wird trotzdem gespeichert), die
@@ -132,6 +132,10 @@
 - **Fälligkeiten (v2.14, Entscheidung D34):** Hat ein Punkt einen **echten Termin** (Frist, Veranstaltung, Zusage), steht
   er im Feld „Fällig“ (`due`, JJJJ-MM-TT). Die KI setzt es beim Anlegen oder Ändern mit – und **schätzt nie** einen Termin;
   ohne echten Termin bleibt das Feld leer. Erläuterungen zur Frist dürfen weiter in der Beschreibung stehen.
+  - **Immer ins Feld (v3.6):** Wird eine Frist oder ein Termin genannt, auch in einem Dokument, gehört er ins Feld, nicht nur in den
+    Text – sonst sehen ihn weder Web-App noch Next. Relatives („zwei Wochen ab Empfang“) rechnet die KI aus, wenn der Beginn
+    feststeht, sonst fragt sie dich. Nennt der Text einen Termin und das Feld ist leer, weist der Server die KI darauf hin. Beim
+    Umwandeln einer Idee wandert die Fälligkeit mit.
   - Die Web-App zeigt Wochentag und Abstand („Do., 19.11. · 2 Tage überfällig“), gelb ab zwei Tagen vorher, rot danach.
     Das Board lässt sich nach Fälligkeit sortieren, die Übersicht zählt Überfälliges über alle Projekte. In den Punktlisten
     steht der Termin als `📅2026-11-24`.
@@ -251,6 +255,7 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
+  v3.6 ändert den Prompt nicht (die Regel zu Fristen steht in der Server-Anweisung, in der Zeile „Regeln:“ und bei `due`).
   v3.4 ändert den Prompt nicht (wann eine Frage eine D wird, steht in der Server-Anweisung und bei `kind`).
   v3.3 ändert den Prompt nicht (das Entscheidungsprotokoll steht in der Server-Anweisung und bei den Parametern).
   v3.2 ändert den Prompt nicht (das Format der Fußzeile stellst du in der Web-App ein, der Abgleich bei „Stand?“ steht in der Server-Anweisung und bei `cotrack_footer`, die Faustregel zu Labels bei den Parametern).
