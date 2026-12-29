@@ -7,7 +7,7 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v3.4 (Stand 28. Dezember 2026)
+## Gültig: Methodik v3.5 (Stand 29. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
@@ -111,6 +111,9 @@
   - **„☑ Zur Abnahme“**, wenn etwas auf deine Prüfung wartet.
   - Mehrere Projekte teilen sich die drei Zeilen, die Kennungen tragen dann ihr Kürzel. Wann die Fußzeile erscheint, bleibt
     gleich; bei „Stand?“ steht statt der Liste aller Punkte der nächste Schritt da. Standard bleibt „mehrzeilig“.
+- **Kennungen im Chat sind Links (v3.5):** Jede Kennung, die die KI im Chat nennt, öffnet per Klick den Punkt im Board – in jedem
+  Fußzeilen-Format, in der Kurzzeile, im Fließtext, in Listen und Tabellen. In Code, Commits und Dateien bleibt sie reiner Text. Die
+  Fußzeile und die Antworten auf Änderungen bringen die Links fertig mit; für eigene Sätze nennt `cotrack_status` das Muster (Zeile „Links:“).
 - **Wer regelt was (v2.7):** Der **Prompt** regelt das Verhalten der KI (ob und wann sie cotrack nutzt, wann die Fußzeile
   erscheint, Rückfall ohne cotrack). Der **Server** regelt, was er selbst durchsetzen kann (Kennungen, Protokoll, Aussehen
   der Fußzeile). Die **Einstellungen der Web-App** geben den Standard für dieses Aussehen vor. Sie überschreiben den Prompt
@@ -251,6 +254,7 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
+  v3.5 ändert den Prompt nicht (die Links kommen vom Server, die Regel steht in seiner Anweisung und in der Antwort von `cotrack_status`).
   v3.4 ändert den Prompt nicht (wann eine Frage eine D wird, steht in der Server-Anweisung und bei `kind`).
   v3.3 ändert den Prompt nicht (das Entscheidungsprotokoll steht in der Server-Anweisung und bei den Parametern).
   v3.2 ändert den Prompt nicht (das Format der Fußzeile stellst du in der Web-App ein, der Abgleich bei „Stand?“ steht in der Server-Anweisung und bei `cotrack_footer`, die Faustregel zu Labels bei den Parametern).

@@ -113,7 +113,7 @@ describe("footer: changes and next step over MCP and as a setting (D38)", () => 
   it("the default stays one line per group; once chosen, cotrack_footer and cotrack_status use the new layout", async () => {
     assert.equal(before0.defaults.footer_layout, "multi");
     const d = await add(p, { kind: "D", title: "Name wählen" });
-    assert.match((await mcp("cotrack_footer", { project: p })).text, new RegExp(`^👤 ${d.ref} Name wählen$`));
+    assert.match((await mcp("cotrack_footer", { project: p })).text, new RegExp(`^👤 \\[${d.ref}\\]\\(${BASE}/#${p}/${d.ref}\\) Name wählen$`));
     assert.equal((await api("/settings", { method: "PATCH", body: { footer_layout: "quatsch" } })).status, 400);
     assert.equal((await api("/settings", { method: "PATCH", body: { footer_layout: "changes", language: "de" } })).body.settings.footer_layout, "changes");
     const next = `Als Nächstes für dich: ${L(p, d)}`;
@@ -151,6 +151,54 @@ describe("footer: changes and next step over MCP and as a setting (D38)", () => 
       assert.deepEqual(tool.inputSchema.properties.layout.enum, ["multi", "single", "changes"]);
       assert.match(tool.description, language === "de" ? /Änderungen und nächster Schritt.*Links/ : /changes and next step.*links/);
       assert.match(tool.inputSchema.properties.session.description, language === "de" ? /anderer Sessions/ : /other sessions/);
+    }
+  });
+});
+
+describe("references in the chat are links (A184)", () => {
+  let p, q, before0;
+  const R = (slug, ref, code = "") => `[${code}${ref}](${BASE}/#${slug}/${ref})`;
+  before(async () => { p = await freshProject("reflink"); q = await freshProject("reflinkb"); before0 = (await api("/settings")).body; });
+  after(async () => { await api("/settings", { method: "PATCH", body: { language: before0.stored.includes("language") ? before0.settings.language : null } }); });
+
+  it("every reference in the footer of the other layouts, markers and short line included – the API only with links=1", async () => {
+    const d = await add(p, { kind: "D", title: "Name" }), a = await add(p, { kind: "A", title: "Logo", owner: "ai", waiting_on: d.ref });
+    const plain = `👤 ${d.ref} ▶${a.ref} Name\n🤖 ${a.ref} Logo`, linked = `👤 ${R(p, d.ref)} ▶${R(p, a.ref)} Name\n🤖 ${R(p, a.ref)} Logo`;
+    const get = async (more = "") => (await api(`/projects/${p}/footer?lang=de&layout=multi${more}`)).body.footer;
+    assert.equal(await get(), plain, "the board's own bar and scripts keep the plain text");
+    assert.equal(await get("&links=1"), linked);
+    assert.equal((await mcp("cotrack_footer", { project: p, lang: "de", layout: "multi" })).text, linked);
+    assert.equal((await mcp("cotrack_footer", { project: p, lang: "de", layout: "single" })).text, linked.replace("\n", " · "));
+    const since = String(await version());
+    const b = await add(p, { kind: "I", title: "Idee" });
+    assert.equal((await mcp("cotrack_footer", { project: p, lang: "de", layout: "multi", since, delta: true })).text, `neu: ${R(p, b.ref)}`);
+  });
+
+  it("across projects the text has the code, the address the slug", async () => {
+    const far = await add(q, { kind: "A", title: "Dort" });
+    const here = await add(p, { kind: "A", title: "Hier", waiting_on: `${q}:${far.ref}` });
+    const code = (await api("/projects")).body.projects.find((x) => x.slug === q).code;
+    const { text } = await mcp("cotrack_footer", { project: p, lang: "de", layout: "multi" });
+    assert.ok(text.includes(`${R(p, here.ref)} ⏸${R(q, far.ref, code + ":")} Hier`), text);
+    const both = (await mcp("cotrack_footer", { project: `${p},${q}`, lang: "de", layout: "single" })).text;
+    assert.ok(both.includes(`${code} ▸ 👤 ${R(q, far.ref)}`), both);
+    // the session start gives the AI the pattern for its own sentences, for the other project too
+    const line = (await mcp("cotrack_status", { project: p })).text.split("\n").find((l) => l.startsWith("Links:"));
+    assert.ok(line.includes(`${R(p, "A7")}, ${R(q, far.ref, code + ":")}`), line);
+  });
+
+  it("the answers to a change and the instructions, in both languages", async () => {
+    for (const language of ["de", "en"]) {
+      await api("/settings", { method: "PATCH", body: { language } });
+      const idea = (await mcp("cotrack_add", { project: p, kind: "I", title: "Knopf" })).text, ref = refOf(idea);
+      assert.ok(idea.startsWith(`${R(p, ref)} `), idea);
+      const upd = (await mcp("cotrack_update", { project: p, ref, short: "Knopf" })).text;
+      assert.ok(upd.startsWith(`${R(p, ref)} `), upd);
+      const conv = (await mcp("cotrack_convert", { project: p, ref, kind: "A" })).text;
+      assert.match(conv, /^\[I\d+\]\([^)]+\) → \[A\d+\]\([^)]+\): Knopf/);
+      const de = language === "de";
+      assert.match((await mcp("cotrack_status", { project: p })).text, de ? /^Links: Jede Kennung.*Fließtext/m : /^Links: write every reference.*running text/m);
+      assert.match((await mcpRaw("initialize", { protocolVersion: "2025-06-18" })).instructions, de ? /Kennungen im Chat immer als Link/ : /References in the chat always as links/);
     }
   });
 });

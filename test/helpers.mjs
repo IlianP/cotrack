@@ -51,7 +51,7 @@ export async function freshProject(prefix, extra = {}) {
 
 export const item = async (slug, ref) => (await api(`/projects/${slug}/items/${ref}`)).body.item;
 export const events = async (slug, ref) => (await api(`/projects/${slug}/items/${ref}/events`)).body.events;
-export const refOf = (text) => text.split(" ")[0];
+export const refOf = (text) => /^\[?([A-Z]+\d+)/.exec(text)?.[1]; // "[A7](https://…) angelegt: …"
 
 /* OAuth, as an MCP client does it (src/oauth.js): register, let the human allow it on the consent page, swap the code. */
 export const REDIRECT = "https://app.example/callback";
