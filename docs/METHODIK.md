@@ -128,7 +128,7 @@
   Projektanweisungen; (4) sonst einmal nachfragen. Nie selbst ein Projekt anlegen.
 - **Mehrere Projekte in einem Gespräch (v2.4):** Kennungen im Text mit Kürzel (`CT:A14`); die Fußzeile bekommt je Projekt einen Block:
   einzeilig `CT ▸ 👤 … · 🤖 …`, mehrzeilig eine Zeile `CT ▸` und darunter die Gruppenzeilen. Bei Änderungen nur Projekte mit Änderungen. Neue Punkte gehören zum Projekt des Repos,
-  an dem gerade gearbeitet wird; bei Unklarheit fragen. Abhängigkeiten über Projektgrenzen gibt es vorerst nicht.
+  an dem gerade gearbeitet wird; bei Unklarheit fragen. Abhängigkeiten über Projektgrenzen gehen seit v2.13 (`IMM:A2`, siehe oben).
 - **Fälligkeiten (v2.14, Entscheidung D34):** Hat ein Punkt einen **echten Termin** (Frist, Veranstaltung, Zusage), steht
   er im Feld „Fällig“ (`due`, JJJJ-MM-TT). Die KI setzt es beim Anlegen oder Ändern mit – und **schätzt nie** einen Termin;
   ohne echten Termin bleibt das Feld leer. Erläuterungen zur Frist dürfen weiter in der Beschreibung stehen.

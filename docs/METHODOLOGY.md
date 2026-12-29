@@ -81,7 +81,7 @@
 - **Several projects in one conversation (v2.4):** References in the text carry the code (`CT:A14`); the footer gets one block per
   project: single-line `CT ▸ 👤 … · 🤖 …`, multi-line a `CT ▸` line with the group lines below. On changes, only projects
   with changes. New items belong to the project of the repo being worked on; if unclear, ask. Dependencies across project
-  boundaries do not exist for now.
+  boundaries work since v2.13 (`IMM:A2`, see below).
 - **Effort and benefit (v2.10, decision D21):** Actions (A) and ideas (I) can carry two optional, coarse values –
   **effort** as the time of whoever is responsible (`XS` ≤ 5 min · `S` ≤ 30 min · `M` ≤ 2 h · `L` ≤ 1 day · `XL` more) and
   **benefit** for the project goal (low · medium · high). Never required.
