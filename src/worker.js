@@ -8,7 +8,7 @@ import UI_HTML from "./ui.html";
 import { pwaResponse } from "./pwa.js";
 import { handleMcp } from "./mcp.js";
 import { handleOAuth, listConnections, endConnections } from "./oauth.js";
-import { changesFooter } from "./next-footer.js";
+import { changesFooter, projectsFooter } from "./next-footer.js";
 import { seedStatements } from "../demo/data.mjs";
 import { DEMO_SLUGS_ALL as DEMO_SLUGS, contentAll } from "../demo/data.en.mjs"; // German and English (A132)
 
@@ -2332,9 +2332,9 @@ async function updateSettings(db, input, actor) {
 }
 
 /**
- * Footer for several projects (decided 2026-11-04, D4): one line per project, prefixed with its code
- * (or slug), e.g. "CT ▸ 👤 D1 … · 🤖 A2 …". Projects without anything to show are left out,
- * so with `deltaOnly` only projects with changes appear.
+ * The full footer for several projects (decided 2026-11-04, D4) – since D51 only when the request asks for layout=multi or
+ * single, otherwise projectsFooter (src/next-footer.js). One line per project, prefixed with its code (or slug), e.g.
+ * "CT ▸ 👤 D1 … · 🤖 A2 …". Projects without anything to show are left out, so with `deltaOnly` only projects with changes appear.
  */
 export function buildMultiFooter(entries, kinds, opts = {}) {
   return entries
@@ -2382,13 +2382,18 @@ async function changedSince(db, version, items) {
   return changed;
 }
 
-// Footer for one or more projects given by slug or code; a single project has no project label.
+// Footer for one or more projects given by slug or code; a single project has no project label. Several projects get the short
+// form (D51: one line per project with its name) unless the request itself asks for multi or single – the setting does not count.
 // since: a version number (see sinceVersion) or an ISO time.
 // layout: "multi" | "single" | "changes" from the request, or null for the web app setting.
 // lang: "de" | "en" from the request, or null for the instance setting `language`.
 // label: only items with one of these labels (D48), e.g. the label of the repository a session works in (COTRACK.md).
-// origin, session, client: only for "changes" (D38) – the address for its links, and whose changes are this session's own.
-export async function footerFor(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null, label = null, origin = "", links = false, session = null, client } = {}) {
+// origin: the address for links ("changes", D38), links: references as links in the other layouts too (A184); session, client: whose changes are this session's own ("changes", several projects).
+export const footerFor = async (db, keys, opts) => (await footerResult(db, keys, opts)).text;
+
+// The same with what an empty text means: onlyChanges = the short form for several projects with since (D51), so nothing was changed
+// by this session – others: how many items other sessions changed.
+export async function footerResult(db, keys, { since = null, delta = false, max = 8, layout = null, lang = null, label = null, origin = "", links = false, session = null, client } = {}) {
   const projects = [];
   for (const key of keys) {
     const p = await getProject(db, key);
@@ -2400,10 +2405,15 @@ export async function footerFor(db, keys, { since = null, delta = false, max = 8
     projectCodes(db),
     ...projects.map((p) => projectItems(db, p, { status: "all", label })),
   ]);
-  if (footerStyle(settings, layout).layout === "changes") {
+  const linkNames = footerStyle(settings, layout).layout === "changes"; // reference and name as one link
+  const several = projects.length > 1 && (!layout || linkNames);
+  if (several || linkNames) {
     // The order of the next steps follows chains, also across labels: rank all items, then keep the label's (as in the web app).
     const all = label ? await Promise.all(projects.map((p) => projectItems(db, p, { status: "all" }))) : lists;
-    return changesFooter(db, { projects, items: all.flat(), kinds, codes, since, delta, lang: lang || settings.language, label, origin, session, client });
+    const shared = { kinds, codes, since, delta, lang: lang || settings.language, label, origin, session, client };
+    return several
+      ? { ...(await projectsFooter(db, { ...shared, projects, lists: all, linkNames, linkRefs: links })), onlyChanges: Boolean(since) }
+      : { text: await changesFooter(db, { ...shared, project: projects[0], items: all[0] }) };
   }
   const version = sinceVersion(since);
   const changed = version === null ? null : await changedSince(db, version, lists.flat());
@@ -2411,7 +2421,7 @@ export async function footerFor(db, keys, { since = null, delta = false, max = 8
     since: version === null ? since : null, changed, deltaOnly: delta, max, lang: lang || settings.language, codes, ...footerStyle(settings, layout),
     linkOrigin: links ? origin : "", // the layout "changes" always has links
   };
-  if (projects.length === 1) return buildFooter(lists[0], kinds, { ...opts, viewSlug: projects[0].slug });
+  if (projects.length === 1) return { text: buildFooter(lists[0], kinds, { ...opts, viewSlug: projects[0].slug }) };
   // An item shown in several of the requested projects appears once (D26): in its home project's block, or – if that
   // project is not requested – in the first requested block that shows it. Hidden items still count for ⏸ and ▶.
   const asked = new Set(projects.map((p) => p.slug));
@@ -2426,7 +2436,7 @@ export async function footerFor(db, keys, { since = null, delta = false, max = 8
     }
     return { project, items: lists[i], hide };
   });
-  return buildMultiFooter(entries, kinds, opts);
+  return { text: buildMultiFooter(entries, kinds, opts) };
 }
 
 /**
@@ -2679,6 +2689,13 @@ function normSource(v) {
 
 // The session a change comes from (decision D35): the address of the chat or coding session, https only (the web app links it).
 const SESSION_MAX = 500;
+// For comparing two session addresses (footer): the id of a Claude Code session, whatever surrounds it – "…/session_x/", "…/session_x?y=1",
+// "session_x" –, otherwise the address without query, fragment and closing slash. Never stored: normSession keeps what was sent.
+export function sessionKey(v) {
+  const s = String(v ?? "").trim();
+  return /(?:^|\/)(session_\w+)/.exec(s)?.[1] || s.replace(/[?#].*$/, "").replace(/\/+$/, "");
+}
+
 function normSession(v) {
   if (v === undefined || v === null) return null;
   if (typeof v !== "string") throw new HttpError(400, "invalid_field", "session");

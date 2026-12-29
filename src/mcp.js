@@ -22,6 +22,7 @@ import {
   updateProject,
   splitRef,
   footerFor,
+  footerResult,
   footerStyle,
   getSettings,
   normLayout,
@@ -546,7 +547,8 @@ function toolList(lang) {
           "Bei ⚠️ stehen nur ungeklärte Warnungen einzeln („+1 mit Maßnahme“ = eine weitere hat eine); „W1 ✓A7“ = Maßnahme A7 erledigt: fragen, ob W1 damit entschärft ist. " +
           "Mit since (Stand-Nummer aus cotrack_status) auch „neu“, „zur Abnahme“ und „erledigt“; mit delta nur diese Kurzzeile (immer einzeilig). " +
           "Hat der Nutzer „Änderungen und nächster Schritt“ gewählt, kommen stattdessen bis zu drei Zeilen mit Markdown-Links, auch mit delta: samt Links wiedergeben, session mitsenden. " +
-          "Bei mehreren Projekten (durch Komma getrennt) ein Block je Projekt, mit Kürzel davor („CT ▸ …“); Projekte ohne Inhalt entfallen.\n" +
+          "Mehrere Projekte (durch Komma getrennt): nie die volle Liste. Mit since nur die Projekte, die diese Session geändert hat, je eine Zeile mit Namen, dazu bis zu drei nächste Punkte " +
+          "(mit delta ohne sie; nichts geändert = keine Fußzeile); session mitsenden. Ohne since je Projekt eine Zeile mit Zahlen – für „Stand?“.\n" +
           "Bei „Stand?“, „Wie ist der Stand?“ oder „Übergabe“ zuerst die Session mit cotrack abgleichen (cotrack_changes seit dem Start lesen). " +
           "Selbst: Fehlendes anlegen (vorher mit cotrack_list suchen, nichts doppelt), in dieser Session Erledigtes schließen, Zuständigkeit, waiting_on und Status " +
           "(doing, blocked) berichtigen, im Chat Entschiedenes als D mit Ergebnis schließen, Folgeaufgabe anlegen. " +
@@ -558,7 +560,8 @@ function toolList(lang) {
           "⚠️ lists only warnings without an answer (\"+1 with a measure\" = one more has one); \"W1 ✓A7\" = measure A7 is done: ask whether that settles W1. " +
           "With since (the version number from cotrack_status) also \"new\", \"for review\" and \"done\"; with delta only that short line (always one line). " +
           "If the user chose \"changes and next step\", you get up to three lines with Markdown links instead, with delta too: reproduce them with their links and send session. " +
-          "For several projects (separated by commas) one block per project, prefixed with its code (\"CT ▸ …\"); projects with nothing to show are left out.\n" +
+          "Several projects (separated by commas): never the full list. With since only the projects this session changed, one line each with its name, plus up to three next items " +
+          "(without them with delta; nothing changed = no footer); send session. Without since one line of numbers per project – for \"Status?\".\n" +
           "On \"Status?\", \"Where do we stand?\" or \"Handover\" first reconcile the session with cotrack (read cotrack_changes since the start). " +
           "Yourself: add what is missing (search with cotrack_list first, nothing twice), close what this session finished, correct owner, waiting_on and status " +
           "(doing, blocked), close what was decided in the chat as a D with its result, add the follow-up action. " +
@@ -588,15 +591,15 @@ function toolList(lang) {
             type: "string",
             enum: ["multi", "single", "changes"],
             description: t(
-              "Weglassen: dann gilt die Einstellung des Nutzers in der Web-App. Nur setzen, wenn er im Gespräch ausdrücklich ein anderes Format will (multi = jede Gruppe eine Zeile, single = alles in einer Zeile, changes = Änderungen dieser Session und die nächsten Schritte, mit Links).",
-              "Leave out: then the user's setting in the web app applies. Only set it when they explicitly ask for a different format in the conversation (multi = one line per group, single = everything in one line, changes = this session's changes and the next steps, with links).",
+              "Weglassen: dann gilt die Einstellung des Nutzers in der Web-App. Nur setzen, wenn er im Gespräch ausdrücklich ein anderes Format will (multi = jede Gruppe eine Zeile, single = alles in einer Zeile, changes = Änderungen dieser Session und die nächsten Schritte, mit Links). Bei mehreren Projekten geben multi und single die volle Liste je Projekt.",
+              "Leave out: then the user's setting in the web app applies. Only set it when they explicitly ask for a different format in the conversation (multi = one line per group, single = everything in one line, changes = this session's changes and the next steps, with links). With several projects, multi and single give the full list per project.",
             ),
           },
           session: {
             type: "string",
             description: t(
-              "Adresse dieser Session, wie bei cotrack_update – trennt im Format „Änderungen und nächster Schritt“ deine Änderungen von denen anderer Sessions. Unbekannt: weglassen, nie raten",
-              "Address of this session, as for cotrack_update – in the format \"changes and next step\" it tells your changes from those of other sessions. Unknown: leave it out, never guess",
+              "Adresse dieser Session, wie bei cotrack_update – trennt im Format „Änderungen und nächster Schritt“ und bei mehreren Projekten deine Änderungen von denen anderer Sessions. Unbekannt: weglassen, nie raten",
+              "Address of this session, as for cotrack_update – in the format \"changes and next step\" and with several projects it tells your changes from those of other sessions. Unknown: leave it out, never guess",
             ),
           },
           lang: {
@@ -690,6 +693,7 @@ const MSG = {
     labelNew: (l, known) => `Hinweis: Label „${l}“ ist neu im Projekt (vorhanden: ${known.join(", ")}). Passt eins davon besser, cotrack_update labels; sonst ignorieren.`,
     nothingOpen: "(nichts offen)",
     noChanges: "(keine Änderungen)",
+    noOwnChanges: (n) => `(keine Änderungen aus dieser Session; ${n} aus anderen)`,
     noChangesSince: (n) => `Keine Änderungen seit Stand ${n}.`,
     waitsFor: "wartet auf",
     short: "Kurz",
@@ -781,6 +785,7 @@ const MSG = {
     labelNew: (l, known) => `Note: the label "${l}" is new in this project (existing: ${known.join(", ")}). If one of them fits better, cotrack_update labels; otherwise ignore this.`,
     nothingOpen: "(nothing open)",
     noChanges: "(no changes)",
+    noOwnChanges: (n) => `(no changes from this session; ${n} from others)`,
     noChangesSince: (n) => `No changes since version ${n}.`,
     waitsFor: "waits for",
     short: "Short",
@@ -1105,11 +1110,14 @@ async function callTool(name, args, db, actor, lang, origin = "", client = async
       // Without lang the footer speaks the instance language, like everything else here.
       // since: the version number from cotrack_status (a string or, from some clients, a number – 0 included) or an ISO time.
       const since = args.since === undefined || args.since === null || String(args.since).trim() === "" ? null : String(args.since).trim();
-      const line = await footerFor(db, keys, {
+      const { text, onlyChanges, others } = await footerResult(db, keys, {
         since, delta: args.delta === true, layout: normLayout(args.layout), lang: optLang(args.lang) || lang, label: args.label || null,
         origin, links: true, session: args.session || null, client: await client(),
       });
-      return line || (args.delta === true ? M.noChanges : M.nothingOpen);
+      // Several projects with since (D51): empty means this session changed nothing, not that nothing is open – and when other
+      // sessions did, the AI hears it: it may have sent the wrong session.
+      if (text || !(onlyChanges || args.delta === true)) return text || M.nothingOpen;
+      return others ? M.noOwnChanges(others) : M.noChanges;
     }
     case "cotrack_labels": {
       const project = await getProject(db, args.project);

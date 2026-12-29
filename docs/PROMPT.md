@@ -81,7 +81,8 @@ Ob du nach einer neuen Version etwas tun musst, steht in der letzten Spalte.
 
 | Version | Was ist neu | Neu einspielen? |
 |---|---|---|
-| v3.6 (29.12.2026) | **Fristen ins Feld:** Nennst du oder ein Dokument eine Frist oder einen Termin, trägt die KI ihn immer im Feld „Fällig“ ein, nicht nur im Text. Steht das Datum nicht fest, fragt sie. Der Server weist sie darauf hin, wenn der Text einen Termin nennt und das Feld leer ist. | Nein – Prompt unverändert |
+| v3.7 (29.12.2026) | **Fristen ins Feld:** Nennst du oder ein Dokument eine Frist oder einen Termin, trägt die KI ihn immer im Feld „Fällig“ ein, nicht nur im Text. Steht das Datum nicht fest, fragt sie. Der Server weist sie darauf hin, wenn der Text einen Termin nennt und das Feld leer ist. | Nein – Prompt unverändert |
+| v3.6 (29.12.2026) | **Kurze Fußzeile bei mehreren Projekten:** nie mehr die volle Liste, sondern eine Zeile je Projekt, das die Session geändert hat, mit Namen, dazu bis zu drei nächste Punkte; bei „Stand?“ je Projekt eine Zeile mit Zahlen. Die Fußzeile baut der Server. | Nein – Prompt unverändert |
 | v3.5 (29.12.2026) | **Kennungen im Chat sind Links:** jede genannte Kennung öffnet den Punkt im Board, in jedem Fußzeilen-Format und im Fließtext. Links und Regel kommen vom MCP-Server. | Nein – Prompt unverändert |
 | v3.4 (28.12.2026) | **Wann eine Frage eine Entscheidung wird:** sobald ohne deine Antwort Arbeit liegen bleibt – nicht erst, wenn sie „das Gespräch überdauert“, denn das kann die KI nicht wissen. Die Regel steht in der Anweisung des MCP-Servers. | Nein – Prompt unverändert |
 | v3.3 (25.12.2026) | **Entscheidungsprotokoll:** Entscheidungen werden mit Ergebnis, Begründung und „entschieden von“ geschlossen. Was die KI Wesentliches selbst entscheidet, gilt vorläufig und liegt im Prüfstapel, bis du bestätigst oder widersprichst. Die Regel steht in der Anweisung des MCP-Servers. | Nein – Prompt unverändert |
