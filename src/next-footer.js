@@ -9,13 +9,13 @@
  * Markdown links, because every chat the footer appears in renders them; unrendered they still read as "[A7 Fußzeile]".
  *
  * Several projects (decision D51, whatever the layout set in the web app): never the full lists. One line per project the session
- * changed, with its name, then the next steps in these projects – projectsFooter, with links only in this layout:
+ * changed, with its name, then the next steps in these projects – projectsFooter, reference and name are one link only in this layout, over MCP the reference alone in the others:
  *
  *   cotrack – neu: D53 Titelkurz · zur Abnahme: A176 Filterleiste · erledigt: A177, A178
  *   Timetracker – neu: I26 Stundensatz · erledigt: W7
  *   Als Nächstes für dich: cotrack D27 Routinen? · Timetracker A18 Abnahme Handy
  */
-import { isOpenItem, isProvisional, itemKey, keyLabel, labelFilter, labelList, sessionKey, shortLabel, sinceVersion, waitKeys, SIZED_KINDS } from "./worker.js";
+import { isOpenItem, isProvisional, itemKey, keyLabel, labelFilter, labelList, refLink, sessionKey, shortLabel, sinceVersion, waitKeys, SIZED_KINDS } from "./worker.js";
 
 const TEXT = {
   de: {
@@ -254,12 +254,12 @@ const atLineStart = (s) => s.replace(/^(?=(#{1,6}|[-+*])\s|>)/, "\\").replace(/^
 // Several projects (D51), for every layout set in the web app: one line per project, by name, then up to three next steps.
 // With since only the projects this session changed – changes of other sessions are a number there and give no project a line of
 // its own; text "" when it changed nothing (others: how many items other sessions changed then). Without since the server cannot know them: every project with its numbers.
-// lists: the items of each project, in the same order; links: references as links (layout "changes").
-export async function projectsFooter(db, { projects, lists, kinds, codes, since, delta, lang, label, origin, links, session, client }) {
+// lists: the items of each project, in the same order; linkNames: reference and name as one link (layout "changes"); linkRefs: in the other layouts the reference alone, for the chat (A184).
+export async function projectsFooter(db, { projects, lists, kinds, codes, since, delta, lang, label, origin, linkNames, linkRefs, session, client }) {
   if (delta && !since) return { text: "", others: 0 };
   const T = TEXT[lang] || TEXT.de;
   const inLabel = labelMatch(label);
-  const link = links ? linker(origin) : null;
+  const link = linkNames ? linker(origin) : null;
   // An item shown in several of the projects (also_in, D26) counts once: at home, or – when that project was not asked for –
   // in the first one that shows it.
   const placed = new Map(), items = [];
@@ -275,7 +275,8 @@ export async function projectsFooter(db, { projects, lists, kinds, codes, since,
   const placeOf = (i) => placed.get(itemKey(i));
   // The reference as it reads in its project's line; with prefix the name goes in front of it.
   const name = (i, { short = true, prefix = "" } = {}) => {
-    const text = [prefix, keyLabel(itemKey(i), placeOf(i).slug, codes), short ? shortLabel(i) : ""].filter(Boolean).join(" ");
+    const ref = !link && linkRefs ? refLink(itemKey(i), placeOf(i).slug, codes, origin) : keyLabel(itemKey(i), placeOf(i).slug, codes);
+    const text = [prefix, ref, short ? shortLabel(i) : ""].filter(Boolean).join(" ");
     return link ? link(linkText(text), itemHash(i)) : oneLine(text);
   };
 

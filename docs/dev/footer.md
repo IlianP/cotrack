@@ -9,7 +9,7 @@ Developer notes moved out of `CLAUDE.md` (A174): the footer's delta, the footer 
 - Footer bar in the board (A134): off by default; ☰ → Chat-Fußzeile → Im Board (`boardFooterRow`) turns it on per device –
   `state.boardFooter`, localStorage `cotrack.boardFooter` = `single` | `multi` (`BOARD_FOOTERS`). `renderFooter` fetches only
   while it is shown; `footerNodes` turns the references in it into `refLink`s (`FOOTER_REF`, `footerKey`).
-- Several projects (D51, methodology v3.5; replaces the footer part of D4): `footerFor` with two or more different projects calls
+- Several projects (D51, methodology v3.6; replaces the footer part of D4): `footerFor` with two or more different projects calls
   `projectsFooter` in `src/next-footer.js`, whatever layout is set in the web app – never the full lists. With `since` one line per
   project this session changed (`changesSince`, as below), by name, then up to three next steps (`nextItems`) from these projects;
   `delta` leaves the next steps out. Without `since` the server cannot know the session: one line of numbers per project
@@ -37,6 +37,9 @@ Developer notes moved out of `CLAUDE.md` (A174): the footer's delta, the footer 
   - Going back: a worker from before D38 does not know the stored value and shows everything in one line; choosing a layout there overwrites it.
   - Links: `#slug/A7`, and for the rest `#slug/next`, `#slug/review` (`*` = all projects, no longer written since D51) and `#/home` for the overview (`hashTarget`,
     `openHashView`). A page from before D38 just opens the project.
+- References as links (A184, methodology v3.5): `refLink` in `src/worker.js` writes `[A7](origin/#slug/A7)` – always the slug, `hashTarget` does not
+  know codes. `buildFooter` links every reference (entries, ▶ ⏸ ✓, short line) when it gets `linkOrigin`, `projectsFooter` likewise (there the layout `changes` links reference and name together); MCP always passes it, the API only
+  with `links=1`, because the board's own bar (`footerNodes`) and scripts read the plain text.
 - Instance settings (table `settings`, migration 0006; web app ☰ → Chat-Fußzeile → Anpassen; `GET/PATCH /api/settings`) set the footer's
   default layout and group markers for API and MCP. Only the user token may change them; a `layout` in a request wins. A marker gets a ":" only when it ends in text ("Du:"), never after an emoji (`groupMark` in `src/worker.js`, `mark` in
   `src/ui.html` – keep both in sync).

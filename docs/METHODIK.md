@@ -7,7 +7,7 @@
 > dieselbe wie für die Web-App; ohne Wahl Deutsch). Sie bestimmt auch die Sprache der Anweisung, Werkzeugbeschreibungen und Antworten des Servers.
 > Die Buchstaben A/D/I/W und die Kennungen sind sprachunabhängig.
 
-## Gültig: Methodik v3.5 (Stand 28. Dezember 2026)
+## Gültig: Methodik v3.6 (Stand 29. Dezember 2026)
 
 | Kürzel | Bedeutung | Fußzeile |
 |---|---|---|
@@ -109,8 +109,11 @@
     geändert hast, steht nicht da. Getrennt wird nach dem Session-Link, ohne ihn (claude.ai-Chat, ChatGPT) nach dem Programm.
   - **„Als Nächstes für dich“:** ein bis drei Punkte in der Reihenfolge von Next, der Rest als Zahl.
   - **„☑ Zur Abnahme“**, wenn etwas auf deine Prüfung wartet.
-  - Bei mehreren Projekten gilt seit v3.5 die kurze Form unten, hier mit Links. Wann die Fußzeile erscheint, bleibt
+  - Bei mehreren Projekten gilt seit v3.6 die kurze Form unten, hier mit Links. Wann die Fußzeile erscheint, bleibt
     gleich; bei „Stand?“ steht statt der Liste aller Punkte der nächste Schritt da. Standard bleibt „mehrzeilig“.
+- **Kennungen im Chat sind Links (v3.5):** Jede Kennung, die die KI im Chat nennt, öffnet per Klick den Punkt im Board – in jedem
+  Fußzeilen-Format, in der Kurzzeile, im Fließtext, in Listen und Tabellen. In Code, Commits und Dateien bleibt sie reiner Text. Die
+  Fußzeile und die Antworten auf Änderungen bringen die Links fertig mit; für eigene Sätze nennt `cotrack_status` das Muster (Zeile „Links:“).
 - **Wer regelt was (v2.7):** Der **Prompt** regelt das Verhalten der KI (ob und wann sie cotrack nutzt, wann die Fußzeile
   erscheint, Rückfall ohne cotrack). Der **Server** regelt, was er selbst durchsetzen kann (Kennungen, Protokoll, Aussehen
   der Fußzeile). Die **Einstellungen der Web-App** geben den Standard für dieses Aussehen vor. Sie überschreiben den Prompt
@@ -126,7 +129,7 @@
   (`project:`/`code:`, seit v2.20 optional `label:`), einmal beim Start und wenn ein Repository hinzukommt; (2) `cotrack_projects`
   mit dem Repository (`owner/name`; ein Projekt kann mehrere Repositories haben); (3) ohne Repository das Projekt aus den
   Projektanweisungen; (4) sonst einmal nachfragen. Nie selbst ein Projekt anlegen.
-- **Fußzeile bei mehreren Projekten (v3.5, Entscheidung D51):** Ab zwei Projekten kommt **nie die volle Liste**, egal welches
+- **Fußzeile bei mehreren Projekten (v3.6, Entscheidung D51):** Ab zwei Projekten kommt **nie die volle Liste**, egal welches
   Format in der Web-App eingestellt ist. Löst den Fußzeilen-Teil von D4 (v2.4) ab: ein Block je Projekt mit Kürzel
   (`CT ▸ 👤 … · 🤖 …`) – bei sechs Repositories waren das rund 30 Zeilen ohne Überblick.
   - **Nur Projekte, die diese Session geändert hat**, je eine Zeile mit ausgeschriebenem Namen, darunter höchstens drei nächste
@@ -142,7 +145,7 @@
   - Willst du doch einmal alles sehen, sag es im Chat („volle Fußzeile für alle Projekte“): Die KI ruft sie dann mit `layout` = `multi`
     oder `single` ab. Für ein einzelnes Projekt ändert sich nichts. Prompt unverändert; die Regel steht bei `cotrack_footer`.
 - **Mehrere Projekte in einem Gespräch (v2.4):** Kennungen im Text mit Kürzel (`CT:A14`); die Fußzeile dazu steht im Punkt darüber
-  (bis v3.4 bekam sie je Projekt einen Block). Neue Punkte gehören zum Projekt des Repos,
+  (bis v3.5 bekam sie je Projekt einen Block). Neue Punkte gehören zum Projekt des Repos,
   an dem gerade gearbeitet wird; bei Unklarheit fragen. „Wartet auf“ darf seit v2.13 auch auf Punkte anderer Projekte zeigen (`IMM:A2`, siehe oben).
 - **Fälligkeiten (v2.14, Entscheidung D34):** Hat ein Punkt einen **echten Termin** (Frist, Veranstaltung, Zusage), steht
   er im Feld „Fällig“ (`due`, JJJJ-MM-TT). Die KI setzt es beim Anlegen oder Ändern mit – und **schätzt nie** einen Termin;
@@ -266,7 +269,8 @@
 - **Nicht übernommen:** P (Problem), L (Erkenntnis) in der Fußzeile, fortlaufende Projektnummer.
 - Der Prompt-Text dazu: [PROMPT.md](PROMPT.md) – zweiteilig: Basis (ohne cotrack nutzbar) und cotrack-Zusatz (nur mit MCP). Beide Dateien müssen immer zueinander passen – ebenso mit den englischen Fassungen
   ([METHODOLOGY.md](METHODOLOGY.md), [PROMPT.en.md](PROMPT.en.md)).
-  v3.5 ändert den Prompt nicht (die Fußzeile bei mehreren Projekten baut der Server, die Regel steht bei `cotrack_footer`).
+  v3.6 ändert den Prompt nicht (die Fußzeile bei mehreren Projekten baut der Server, die Regel steht bei `cotrack_footer`).
+  v3.5 ändert den Prompt nicht (die Links kommen vom Server, die Regel steht in seiner Anweisung und in der Antwort von `cotrack_status`).
   v3.4 ändert den Prompt nicht (wann eine Frage eine D wird, steht in der Server-Anweisung und bei `kind`).
   v3.3 ändert den Prompt nicht (das Entscheidungsprotokoll steht in der Server-Anweisung und bei den Parametern).
   v3.2 ändert den Prompt nicht (das Format der Fußzeile stellst du in der Web-App ein, der Abgleich bei „Stand?“ steht in der Server-Anweisung und bei `cotrack_footer`, die Faustregel zu Labels bei den Parametern).

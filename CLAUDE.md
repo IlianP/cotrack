@@ -16,7 +16,7 @@ the guard rails: what breaks silently when it is missed.
   `label:` for a repo that is one part of a shared project, D48). Keep it in sync with the board.
 - Open points of this project live in cotrack itself (project `cotrack`), never in `docs/STATUS.md` (that file only
   links to the board). Use the cotrack MCP tools if connected, otherwise the API with `COTRACK_TOKEN`:
-  `curl -s -H "Authorization: Bearer $COTRACK_TOKEN" https://cotrack.ilianos1.workers.dev/api/projects/cotrack/footer?format=text`
+  `curl -s -H "Authorization: Bearer $COTRACK_TOKEN" "https://cotrack.ilianos1.workers.dev/api/projects/cotrack/footer?format=text&links=1"`
 - Keep references stable: never renumber, never reuse. Accepted ideas are converted (`/convert`), not edited.
 - All user text in the UI must be rendered via `textContent` (the `h()` helper) – never `innerHTML`.
 - Never export plain numbers or strings from `src/worker.js`: as the Worker's main module, its named exports must be

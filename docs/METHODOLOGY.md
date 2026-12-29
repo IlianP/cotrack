@@ -7,7 +7,7 @@
 > the same as the web app's; without a choice German). It also sets the language of the server's instructions, tool descriptions and answers. The letters A/D/I/W and the references are language-independent.
 > The history sections below still show the earlier labels ("Du:", "KI:").
 
-## Current: Methodology v3.5 (as of 28 December 2026)
+## Current: Methodology v3.6 (as of 29 December 2026)
 
 | Letter | Meaning | Footer |
 |---|---|---|
@@ -61,8 +61,11 @@
     left out. The session link tells them apart, without one (claude.ai chat, ChatGPT) the program.
   - **"Next for you":** one to three items in the order of Next, the rest as a number.
   - **"☑ For review"** when something waits for your check.
-  - With several projects the short form below applies since v3.5, here with links. When the footer appears stays the same; on
+  - With several projects the short form below applies since v3.6, here with links. When the footer appears stays the same; on
     "Status?" it shows the next step instead of the list of all items. The default stays "multi-line".
+- **References in the chat are links (v3.5):** Every reference the AI names in the chat opens the item on the board with a click – in
+  every footer format, in the short line, in running text, lists and tables. In code, commits and files it stays plain text. The
+  footer and the answers to changes bring the links ready-made; for its own sentences `cotrack_status` gives the pattern ("Links:" line).
 - **Who controls what (v2.7):** The **prompt** controls the AI's behaviour (whether and when it uses cotrack, when the footer
   appears, fallback without cotrack). The **server** controls what it can enforce itself (references, audit trail, the look of
   the footer). The **web app settings** set the default for that look. They do not override the prompt; they take effect
@@ -78,7 +81,7 @@
   (`project:`/`code:`, since v2.20 optionally `label:`), read once at the start and whenever a repository is added;
   (2) `cotrack_projects` with the repository (`owner/name`; a project can have several repositories); (3) without a
   repository, the project from the project instructions; (4) otherwise ask once. Never create a project on your own.
-- **Footer for several projects (v3.5, decision D51):** From two projects on there is **never the full list**, whatever format is
+- **Footer for several projects (v3.6, decision D51):** From two projects on there is **never the full list**, whatever format is
   set in the web app. Replaces the footer part of D4 (v2.4): one block per project with its code (`CT ▸ 👤 … · 🤖 …`) – with six
   repositories that was about 30 lines without an overview.
   - **Only projects this session changed**, one line each with the name written out, then at most three next items from these
@@ -94,7 +97,7 @@
   - If you do want to see everything, say so in the chat ("full footer for all projects"): the AI then fetches it with `layout` = `multi`
     or `single`. Nothing changes for a single project. Prompt unchanged; the rule lives at `cotrack_footer`.
 - **Several projects in one conversation (v2.4):** References in the text carry the code (`CT:A14`); for the footer see the point
-  above (up to v3.4 it got one block per project). New items belong to the project of the repo being worked on; if unclear, ask. Since v2.13
+  above (up to v3.5 it got one block per project). New items belong to the project of the repo being worked on; if unclear, ask. Since v2.13
   "waiting for" may also point to items of other projects (`IMM:A2`, see below).
 - **Effort and benefit (v2.10, decision D21):** Actions (A) and ideas (I) can carry two optional, coarse values –
   **effort** as the time of whoever is responsible (`XS` ≤ 5 min · `S` ≤ 30 min · `M` ≤ 2 h · `L` ≤ 1 day · `XL` more) and
@@ -263,7 +266,8 @@
   [skills/en/prioflow/SKILL.md](../skills/en/prioflow/SKILL.md).
 - **Not adopted:** P (problem), L (lesson) in the footer, a running project-wide number.
 - The corresponding prompt text: [PROMPT.en.md](PROMPT.en.md) – in two parts: base (usable without cotrack) and cotrack addendum (MCP only). Both files must always match.
-  v3.5 does not change the prompt (the server builds the footer for several projects, the rule lives at `cotrack_footer`).
+  v3.6 does not change the prompt (the server builds the footer for several projects, the rule lives at `cotrack_footer`).
+  v3.5 does not change the prompt (the links come from the server, the rule is in its instructions and in the answer of `cotrack_status`).
   v3.4 does not change the prompt (when a question becomes a D is in the server's instructions and at `kind`).
   v3.3 does not change the prompt (the decision log is in the server's instructions and at the parameters).
   v3.2 does not change the prompt (you choose the footer's format in the web app; reconciling on "Status?" is in the server's instructions and at `cotrack_footer`, the rule of thumb for labels at the parameters).

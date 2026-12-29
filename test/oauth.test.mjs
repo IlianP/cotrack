@@ -189,7 +189,7 @@ describe("origin of changes (D47)", () => {
     assert.equal(tick.data.client.name, "claude-code");
     const idea = refOf(await call("cotrack_add", { project: p, kind: "I", title: "Idee" }));
     const conv = await call("cotrack_convert", { project: p, ref: idea, kind: "A", session: S });
-    const target = conv.split(" → ")[1].split(":")[0];
+    const target = refOf(conv.split(" → ")[1]);
     const [c] = await events(p, idea);
     assert.equal(c.action, "converted");
     assert.deepEqual([c.data.session, c.data.client.name], [S, "claude-code"]);
@@ -239,15 +239,15 @@ describe("origin of changes (D47)", () => {
     const done = refOf(await call("cotrack_add", { project: p, kind: "A", title: "Gleich fertig", owner: "ai", short: "Fertig" }));
     await call("cotrack_update", { project: p, ref: done, status: "done" });
     const delta = (await mcp("cotrack_footer", { project: p, since: String(stand), delta: true })).text;
-    assert.match(delta, new RegExp(`(neu|new): ${ref}\\b`));
-    assert.match(delta, new RegExp(`(erledigt|done): ${done}\\b`));
+    assert.match(delta, new RegExp(`(neu|new): \\[${ref}\\]\\(`));
+    assert.match(delta, new RegExp(`(erledigt|done): \\[${done}\\]\\(`));
     const full = await call("cotrack_footer", { project: p });
-    assert.match(full, new RegExp(`${ref} Neu da`));
+    assert.match(full, new RegExp(`\\[${ref}\\]\\(${BASE}/#${p}/${ref}\\) Neu da`));
     const changes = (await mcp("cotrack_changes", { project: p, after: stand })).text;
     assert.match(changes, new RegExp(`^${ref} created \\((KI|AI)\\): Nach dem Stand`, "m"));
     assert.match(changes, new RegExp(`^${done} done \\((KI|AI)\\): status=done`, "m"));
     assert.doesNotMatch(changes, /client|claude-code|Origin app/);
-    const api_ = await api(`/projects/${p}/footer?format=text&since=${stand}&delta=1`);
+    const api_ = await api(`/projects/${p}/footer?format=text&links=1&since=${stand}&delta=1`);
     assert.equal(api_.status, 200);
     assert.equal(api_.body.trim(), delta.trim());
   });

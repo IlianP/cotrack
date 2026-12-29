@@ -81,7 +81,8 @@ Whether a new version needs anything from you is in the last column.
 
 | Version | What's new | Reinstall? |
 |---|---|---|
-| v3.5 (28 Dec 2026) | **Short footer for several projects:** never the full list any more, but one line per project the session changed, by name, plus up to three next items; on "Status?" one line of numbers per project. The server builds the footer. | No – prompt unchanged |
+| v3.6 (29 Dec 2026) | **Short footer for several projects:** never the full list any more, but one line per project the session changed, by name, plus up to three next items; on "Status?" one line of numbers per project. The server builds the footer. | No – prompt unchanged |
+| v3.5 (29 Dec 2026) | **References in the chat are links:** every reference named opens the item on the board, in every footer format and in running text. Links and rule come from the MCP server. | No – prompt unchanged |
 | v3.4 (28 Dec 2026) | **When a question becomes a decision:** as soon as work stalls without your answer – not only when it "outlasts the conversation", which the AI cannot know. The rule lives in the MCP server's instructions. | No – prompt unchanged |
 | v3.3 (25 Dec 2026) | **Decision log:** decisions are closed with outcome, rationale and who decided. What matters and the AI decides itself is provisional and sits in the review pile until you confirm or object. The rule lives in the MCP server's instructions. | No – prompt unchanged |
 | v3.2 (25 Dec 2026) | **Footer "changes and next step"** as an option (☰ → Chat footer → Customize): what the session changed, your next one to three items, what is up for review – with links. **"Status?" and "Handover"** first reconcile the session with cotrack: add what is missing, close what is done, then the footer. **Rule of thumb** for label, project of its own and "Also shown in". | No – prompt unchanged |
