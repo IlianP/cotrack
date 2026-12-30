@@ -81,6 +81,7 @@ Whether a new version needs anything from you is in the last column.
 
 | Version | What's new | Reinstall? |
 |---|---|---|
+| v3.7 (29 Dec 2026) | **Deadlines into the field:** when you or a document name a deadline or date, the AI always enters it in the "Due" field, not only in the text. If the date is not certain, it asks. The server points it out when the text names a date and the field is empty. | No – prompt unchanged |
 | v3.6 (29 Dec 2026) | **Short footer for several projects:** never the full list any more, but one line per project the session changed, by name, plus up to three next items; on "Status?" one line of numbers per project. The server builds the footer. | No – prompt unchanged |
 | v3.5 (29 Dec 2026) | **References in the chat are links:** every reference named opens the item on the board, in every footer format and in running text. Links and rule come from the MCP server. | No – prompt unchanged |
 | v3.4 (28 Dec 2026) | **When a question becomes a decision:** as soon as work stalls without your answer – not only when it "outlasts the conversation", which the AI cannot know. The rule lives in the MCP server's instructions. | No – prompt unchanged |

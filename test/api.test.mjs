@@ -2,6 +2,7 @@
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
 import { BASE, AI, api, mcp, mcpRaw, freshProject, item, events, refOf } from "./helpers.mjs";
+import { namedDate } from "../src/named-date.js";
 
 const S1 = "https://claude.ai/code/session_01AAA", S2 = "https://claude.ai/code/session_01BBB";
 const S3 = "https://claude.ai/code/session_01CCC", S4 = "https://claude.ai/code/session_01DDD";
@@ -246,6 +247,77 @@ describe("instructions fit Claude Code's limit (A146)", () => {
         assert.ok(at >= 0 && at < 1500, `${language}: session rule at ${at}`);
         // The same 4,096-character cut applies to each tool description.
         for (const t of (await mcpRaw("tools/list")).tools) assert.ok([...t.description].length <= 4000, `${language} ${t.name}: ${[...t.description].length}`);
+      }
+    } finally {
+      await api("/settings", { method: "PATCH", body: { language: before.settings?.language ?? before.language ?? null } });
+    }
+  });
+});
+
+describe("deadlines go into the due field (A183)", () => {
+  let p;
+  before(async () => { p = await freshProject("deadlines"); });
+  const HINT = /das Feld due ist leer|the field due is empty/;
+
+  it("finds deadlines and coming dates in a text, not past dates or look-alikes", () => {
+    const found = (text) => namedDate(text, "2026-12-29");
+    for (const [text, want] of [
+      ["Zahlungsfrist laut Schreiben: zwei Wochen ab Empfang", "Zahlungsfrist"],
+      ["Rechnung fristgerecht begleichen", "fristgerecht"],
+      ["Antwort bis 15.1. schicken", "bis 15.1."],
+      ["Antwort bis zum 15.01.2027 schicken", "bis zum 15.01.2027"],
+      ["Termin am 5. Januar", "am 5. Januar"],
+      ["Treffen 2027-02-01", "2027-02-01"],
+      ["Rückmeldung bis Freitag", "bis Freitag"],
+      ["Kündigen bis Ende März", "bis Ende März"],
+      ["Widerspruch innerhalb von 14 Tagen", "innerhalb von 14 Tagen"],
+      ["Heute noch: bis 29.12.2026", "bis 29.12.2026"],
+      ["Send the form by January 15", "by January 15"],
+      ["Pay by Friday", "by Friday"],
+      ["Reply within two weeks", "within two weeks"],
+    ]) assert.equal(found(text), want, text);
+    for (const text of [
+      "Kostenrechnung vom 11.11.2026", "Am 20.11. besprochen", "Stand 29.12.2026: läuft", "Kurzfristig klären, unbefristet",
+      "Keine Frist genannt", "Siehe Abschnitt 2.1. der Doku", "Methodik v3.4, bis zu drei Quellen", "Am Freitag besprochen",
+      "https://example.com/2027-05-01/plan", "- [x] Antwort bis 15.1. schicken", "Bis 31.2.2027", "", null,
+    ]) assert.equal(found(text), null, String(text));
+  });
+
+  it("add and update point out a date in the text while due is empty", async () => {
+    const add = await mcp("cotrack_add", { project: p, kind: "A", title: "Pay the bill", body: "Zahlungsfrist: zwei Wochen ab Empfang" });
+    assert.match(add.text, HINT);
+    assert.match(add.text, /Zahlungsfrist/);
+    const ref = refOf(add.text);
+    assert.doesNotMatch((await mcp("cotrack_update", { project: p, ref, status: "doing" })).text, HINT, "text untouched");
+    assert.match((await mcp("cotrack_update", { project: p, ref, title: "Pay the court's bill" })).text, HINT);
+    assert.doesNotMatch((await mcp("cotrack_update", { project: p, ref, body: "Zahlungsfrist: keine mehr", due: "" })).text, HINT, "cleared on purpose");
+    assert.doesNotMatch((await mcp("cotrack_update", { project: p, ref, body: "Zahlungsfrist: 15.1.2099", due: "2099-01-15" })).text, HINT);
+    assert.doesNotMatch((await mcp("cotrack_update", { project: p, ref, due: "", body: "bis 15.1.2099", status: "done" })).text, HINT);
+    assert.doesNotMatch((await mcp("cotrack_add", { project: p, kind: "A", title: "No date at all" })).text, HINT);
+  });
+
+  it("converting takes the due date along, but not an accepted warning's date to look again", async () => {
+    const idea = await mcp("cotrack_add", { project: p, kind: "I", title: "Apply", due: "2099-03-01" });
+    const conv = await mcp("cotrack_convert", { project: p, ref: refOf(idea.text), kind: "A", owner: "ai" });
+    const ref = conv.text.match(/→ \[?(A\d+)/)[1];
+    assert.match((await mcp("cotrack_get", { project: p, ref })).text, /2099-03-01/);
+    const w = refOf((await mcp("cotrack_add", { project: p, kind: "W", title: "Risk" })).text);
+    await mcp("cotrack_update", { project: p, ref: w, status: "done", resolution: "accepted", result: "fine", due: "2099-04-01" });
+    const conv2 = await mcp("cotrack_convert", { project: p, ref: w, kind: "A", owner: "ai" });
+    assert.equal(conv2.error, false, conv2.text);
+    assert.doesNotMatch((await mcp("cotrack_get", { project: p, ref: conv2.text.match(/→ \[?(A\d+)/)[1] })).text, /2099-04-01/);
+  });
+
+  it("instructions, rules line and the title's description name the field, in both languages", async () => {
+    const before = (await api("/settings")).body;
+    try {
+      for (const language of ["de", "en"]) {
+        assert.equal((await api("/settings", { method: "PATCH", body: { language } })).status, 200);
+        assert.match((await mcpRaw("initialize", { protocolVersion: "2025-06-18" })).instructions, language === "de" ? /immer in due/ : /always into the field due/);
+        const add = (await mcpRaw("tools/list")).tools.find((t) => t.name === "cotrack_add");
+        assert.match(add.inputSchema.properties.title.description, language === "de" ? /Fristen → due/ : /deadlines → due/);
+        const { text } = await mcp("cotrack_status", { project: p });
+        assert.match(text.split("\n").find((l) => /^(Regeln|Rules):/.test(l)), language === "de" ? /Fristen immer in due/ : /Deadlines always in due/);
       }
     } finally {
       await api("/settings", { method: "PATCH", body: { language: before.settings?.language ?? before.language ?? null } });
