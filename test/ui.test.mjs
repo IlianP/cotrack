@@ -106,8 +106,7 @@ describe("web app", { skip }, () => {
       const measure = () => page.evaluate(() => {
         const t = document.querySelector("dialog[open] .src-input"), cs = getComputedStyle(t), r = t.getBoundingClientRect();
         const lh = parseFloat(cs.lineHeight), top = r.top + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop) - t.scrollTop;
-        return { fieldTop: r.top, shortTop: document.querySelector('dialog[open] [data-field="short"] input').getBoundingClientRect().top,
-          links: [...document.querySelectorAll("dialog[open] .src-open a")].map((a) => {
+        return { links: [...document.querySelectorAll("dialog[open] .src-open a")].map((a) => {
             const b = a.getBoundingClientRect();
             return { href: a.href, name: a.getAttribute("aria-label"), line: (b.top - top) / lh, h: b.height, beside: b.left >= r.right - 1 };
           }) };
@@ -116,7 +115,6 @@ describe("web app", { skip }, () => {
       assert.deepEqual(m.links.map((l) => l.href), [source.split("\n")[0], source.split("\n")[2]]);
       assert.deepEqual(m.links.map((l) => Math.round(l.line * 10) / 10), [0, 2], "each ↗ is level with its own line, plain text has none");
       assert.ok(m.links.every((l) => l.beside && l.h >= 24 && l.name.includes(l.href)), JSON.stringify(m.links));
-      if (viewport.width === 1000) assert.ok(Math.abs(m.fieldTop - m.shortTop) < 1, "the field starts level with its neighbour");
       // more lines than fit (blank ones count): the ↗ scroll along
       await page.fill("dialog[open] .src-input", "\n".repeat(9) + source.split("\n")[0]);
       await page.evaluate(() => { const t = document.querySelector("dialog[open] .src-input"); t.scrollTop = t.scrollHeight; });
@@ -187,7 +185,7 @@ describe("web app", { skip }, () => {
       const btn = c.querySelector(":scope > .ai-add:not([hidden])"), r = c.getBoundingClientRect();
       return { f: c.dataset.field, slim: !!btn, h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top) };
     }));
-    const order = ["checks", "effort", "benefit", "short", "source", "waiting_on", "due", "labels", "also_in"];
+    const order = ["short", "checks", "effort", "benefit", "source", "waiting_on", "due", "labels", "also_in"];
     for (const viewport of [{ width: 1000, height: 1200 }, { width: 390, height: 1400 }]) {
       const a = await open(`${p}/${empty}`, { viewport });
       await a.page.waitForSelector("dialog[open] .opt");
@@ -195,7 +193,7 @@ describe("web app", { skip }, () => {
       assert.deepEqual(e.map((c) => c.f), order, "fixed order");
       assert.ok(e.every((c) => c.slim && c.h <= 34), `every empty field is a slim button (${viewport.width}px)`);
       // pairs stay side by side, also on a phone: same row, left one first
-      for (const [l, r] of [["effort", "benefit"], ["short", "source"], ["waiting_on", "due"], ["labels", "also_in"]]) {
+      for (const [l, r] of [["effort", "benefit"], ["waiting_on", "due"], ["labels", "also_in"]]) {
         const [cl, cr] = [e.find((c) => c.f === l), e.find((c) => c.f === r)];
         assert.ok(cl.y === cr.y && cl.x < cr.x, `${l} | ${r} side by side (${viewport.width}px)`);
       }
@@ -203,6 +201,9 @@ describe("web app", { skip }, () => {
       await b.page.waitForSelector("dialog[open] .opt");
       const g = await cells(b.page);
       assert.deepEqual(g.map((c) => c.f), order, "same cells in the same order when filled");
+      // "Kurz" (not "Kurzlabel", labels are something else) directly below the title, above the description (A185)
+      assert.deepEqual(await b.page.$eval('dialog[open] .opt[data-field="short"]', (c) => [c.querySelector("label").firstChild.textContent,
+        c.previousElementSibling.firstChild.textContent, c.nextElementSibling.firstChild.textContent]), ["Kurz", "Titel", "Beschreibung"]);
       assert.ok(g.filter((c) => c.f !== "also_in").every((c) => !c.slim), "filled fields are shown as fields");
       if (viewport.width > 560) assert.deepEqual(g.map((c) => c.x), e.map((c) => c.x), "each field keeps its column");
       // the session is a line of links above the history, not a field (A152); none known: no line
@@ -581,7 +582,7 @@ describe("web app", { skip }, () => {
       // four categories, so the columns are narrow on the tablet and wide on a large screen
       const sp = await freshProject("ui-short"), MID = "Impressum und Datenschutz anpassen";
       await api(`/projects/${sp}/items`, { method: "POST", body: { kind: "A", title: MID, short: "Impressum" } });
-      await api(`/projects/${sp}/items`, { method: "POST", body: { kind: "A", title: `${MID} ohne Kurzlabel` } });
+      await api(`/projects/${sp}/items`, { method: "POST", body: { kind: "A", title: `${MID} ohne Kurzform` } });
       await api(`/projects/${sp}/items`, { method: "POST", body: { kind: "A", title: "Kurz genug", short: "Anderes Label" } });
       for (const kind of ["D", "I", "W"]) await api(`/projects/${sp}/items`, { method: "POST", body: { kind, title: "Noch einer" } });
       const titles = (page) => page.evaluate(() => [...document.querySelectorAll('#board section.col[data-kind="A"] li.item')]
@@ -589,7 +590,7 @@ describe("web app", { skip }, () => {
       const { page, ctx, errors } = await open(sp, { viewport: LAND, storage: { "cotrack.dense": "1" } });
       await page.waitForSelector("#board li.item.dense");
       let t = await titles(page);
-      assert.deepEqual(t.map((x) => x.text), ["Impressum", `${MID} ohne Kurzlabel`, "Kurz genug"]);
+      assert.deepEqual(t.map((x) => x.text), ["Impressum", `${MID} ohne Kurzform`, "Kurz genug"]);
       assert.equal(t[0].tip, MID, "the tooltip keeps the whole title");
       // wide enough for the title: it comes back
       await page.setViewportSize({ width: 2400, height: 900 });

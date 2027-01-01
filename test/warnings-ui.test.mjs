@@ -58,7 +58,8 @@ describe("web app: warnings (A91)", { skip }, () => {
     await card(page, w.ref).locator(".title").click();
     await page.locator("dialog[open] .w-box.ask").getByRole("button", { name: "Entschärft" }).click();
     await until(async () => (await item(p, w.ref)).resolution === "mitigated", "settled");
-    assert.match(await page.locator("#toast").textContent(), /W1 entschärft/);
+    // the page shows it a moment after the server has saved
+    await until(async () => /W1 entschärft/.test(await page.locator("#toast").textContent()), "toast: W1 entschärft");
     assert.deepEqual(errors, []);
     await close();
   });
@@ -127,7 +128,7 @@ describe("web app: warnings (A91)", { skip }, () => {
     await cell.waitFor();
     // the last of the optional fields, a slim button like the others while empty (I34)
     assert.deepEqual(await page.$$eval("dialog[open] .opt:not([hidden])", (els) => els.map((c) => c.dataset.field)),
-      ["checks", "effort", "benefit", "short", "source", "waiting_on", "due", "labels", "also_in", "mitigates"]);
+      ["short", "checks", "effort", "benefit", "source", "waiting_on", "due", "labels", "also_in", "mitigates"]);
     assert.ok((await cell.boundingBox()).height <= 34);
     await cell.getByRole("button", { name: "+ Maßnahme gegen" }).click();
     await page.keyboard.type("W2,");
