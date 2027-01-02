@@ -58,11 +58,12 @@ Developer notes moved out of `CLAUDE.md` (A174): overview, quick access, board l
   the device's last choice (`cotrack.dense`, `cotrack.sort`, `cotrack.depsSort` – still written on every change). The
   overview's tiles set filters on purpose and skip the stored ones (`homeGo(…, keepFilters)`) without saving them. Search text
   and the mode (Board · Next · Ketten) are not part of it.
-- Empty fields in the edit dialog (I34): every optional field (sub-items, effort/benefit, short label, waiting on, source,
+- Empty fields in the edit dialog (I34): every optional field (sub-items, effort/benefit, short form, waiting on, source,
   due, labels, also in) sits in a cell of its own (`optCell`, `.opt[data-field]` in `src/ui.html`); empty, the cell holds a
   slim dashed "+ <label>" button that opens the field in place. Fixed order and pairs whatever is set – status and owner
-  (always set) share the first pair, then short label | source (nearly always set), waiting on | due
+  (always set) share the first pair, then source (nearly always set, full width), waiting on | due
   (mostly both empty – D42), labels | also in (D48); a pair with both empty keeps its two columns on phones too. Nothing moves or reorders.
+  The short form (`short`) is called "Kurz"/"Short" in the UI, not "label" (that is D48), and sits right below the title (A185).
 - Web app version (A124): the worker hashes `src/ui.html` (`UI_VERSION`, `fnv1a`) and writes it into the page (placeholder in
   `const UI_VERSION` in `src/ui.html` – keep exactly one occurrence). `json()`/`plain()` send it as `x-cotrack-ui`; `api()` in the
   page sends its own and calls `uiOutdated` on a mismatch (reloads when no dialog is open and nothing is typed, at most once a

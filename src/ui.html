@@ -1334,7 +1334,7 @@ const STRINGS = {
     keepEditing: "Weiter bearbeiten", save: "Speichern", cancel: "Abbrechen", close: "Schließen", del: "Löschen",
     shortPh: "1–3 Wörter für die Fußzeile", nobody: "– niemand –", waitingPh: "z. B. D2, A1, IMM:A2", sourcePh: "Link oder Datei – eine pro Zeile, höchstens 3",
     sourcesMax: (n) => `Höchstens ${n} Quellen – eine überholte ersetzen statt anhängen`,
-    fTitle: "Titel", fBody: "Beschreibung", fShort: "Kurzlabel", fStatus: "Status", fWaiting: "Wartet auf", fSource: "Quelle", fDue: "Fällig", fReview: "Prüfhinweis",
+    fTitle: "Titel", fBody: "Beschreibung", fShort: "Kurz", fStatus: "Status", fWaiting: "Wartet auf", fSource: "Quelle", fDue: "Fällig", fReview: "Prüfhinweis",
     fSession: "Session",
     sessCreated: "Angelegt in", sessLast: "zuletzt bearbeitet in", sessOnly: "Bearbeitet in", sessionTitle: (l) => `Session öffnen (${l})`,
     via: (c) => `über ${c}`, viaTitle: (raw) => `Herkunft: ${raw}`,
@@ -1649,7 +1649,7 @@ const STRINGS = {
     keepEditing: "Keep editing", save: "Save", cancel: "Cancel", close: "Close", del: "Delete",
     shortPh: "1–3 words for the footer", nobody: "– nobody –", waitingPh: "e.g. D2, A1, IMM:A2", sourcePh: "Link or file – one per line, at most 3",
     sourcesMax: (n) => `At most ${n} sources – replace an outdated one instead of adding`,
-    fTitle: "Title", fBody: "Description", fShort: "Short label", fStatus: "Status", fWaiting: "Waiting for", fSource: "Source", fDue: "Due", fReview: "Review note",
+    fTitle: "Title", fBody: "Description", fShort: "Short", fStatus: "Status", fWaiting: "Waiting for", fSource: "Source", fDue: "Due", fReview: "Review note",
     fSession: "Session",
     sessCreated: "Created in", sessLast: "last worked on in", sessOnly: "Worked on in", sessionTitle: (l) => `Open the session (${l})`,
     via: (c) => `via ${c}`, viaTitle: (raw) => `Origin: ${raw}`,
@@ -6377,20 +6377,21 @@ function openEdit(it) {
           svg("path", { d: "M14 10.5a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2" })))),
     rvBox, wBox,
     h("label", null, tr("fTitle"), f.title, titleCount),
+    // Right below the title, whose short form it is; named "Kurz"/"Short" – labels (D48) are something else (A185).
+    optCell("short", field(tr("fShort"), f.short), f.short, !!it.short, "+ " + tr("fShort")),
     h("label", null, tr("fBody"), f.body, bodyCount),
     checkCell,
     // Fixed order (I34): always-set fields first, then the optional ones in pairs – an empty one is a slim button in its
     // own cell, so nothing moves whether a field is set or not, on wide screens and on phones. Pairs by how often they are
-    // filled (D42, open items on the live instance): short label and source nearly always, so together; waiting on | due
+    // filled (D42, open items on the live instance): the source nearly always, so a row of its own; waiting on | due
     // are mostly both empty, so their row turns slim as a whole; labels | also in (D48) (the session is a line of links, A152).
     sz ? h("div", { class: "row2" }, optCell("effort", field(tr("effort"), sz.effort), sz.effort, !!it.effort, "+ " + tr("effort")),
       optCell("benefit", field(tr("benefit"), sz.benefit), sz.benefit, !!it.benefit, "+ " + tr("benefit"))) : null,
     sz?.confirm ? h("label", { class: "chk size-confirm" }, sz.confirm, h("span", null, `${tr("sizeEstimated")} – ${tr("sizeConfirm")}`)) : null,
     h("div", { class: "row2" }, field(tr("fStatus"), f.status), field(tr("responsible"), f.owner)),
     noteField,
-    h("div", { class: "row2" }, optCell("short", field(tr("fShort"), f.short), f.short, !!it.short, "+ " + tr("fShort")),
-      optCell("source", h("label", null, tr("fSource"), h("div", { class: "src-row" }, f.source, srcOpen), srcCount),
-        f.source, !!it.source, "+ " + tr("fSource"), fitSrc)),
+    optCell("source", h("label", null, tr("fSource"), h("div", { class: "src-row" }, f.source, srcOpen), srcCount),
+      f.source, !!it.source, "+ " + tr("fSource"), fitSrc),
     h("div", { class: "row2" }, optCell("waiting_on", field(tr("fWaiting"), f.waiting_on), f.waiting_on, !!f.waiting_on.value, "+ " + tr("fWaiting")),
       optCell("due", field(tr("fDue"), f.due), f.due, !!it.due, "+ " + tr("fDue"))),
     h("div", { class: "row2" }, h("div", { class: "opt", "data-field": "labels" }, lb.field, lb.add),
