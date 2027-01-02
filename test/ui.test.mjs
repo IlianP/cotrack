@@ -1263,4 +1263,26 @@ describe("web app", { skip }, () => {
     assert.deepEqual(errors, []);
     await ctx.close();
   });
+
+  it("edit dialog: reference + title are copied at the top, the three buttons share one row on a phone (A186)", async () => {
+    const slug = await freshProject("ui-headcopy");
+    const { ref } = (await api(`/projects/${slug}/items`, { method: "POST", body: { kind: "W", title: "Nur ein Titel" } })).body.item;
+    for (const locale of ["de-DE", "en-US"]) for (const width of [431, 412, 390, 360, 320]) {
+      const { page, ctx, errors } = await open(`${slug}/${ref}`, { viewport: { width, height: 900 }, locale });
+      await page.waitForSelector("#dlg .head-copy");
+      await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; });
+      await page.click("#dlg .head-copy button >> nth=0");
+      assert.match(await page.evaluate(() => window.copied), new RegExp(`^(\\w+:)?${ref} Nur ein Titel$`));
+      await page.click("#dlg .head-copy button >> nth=1");
+      assert.match(await page.evaluate(() => window.copied), new RegExp(`#${slug}/${ref}$`), "the link stays beside it");
+      const at = `${locale}, ${width} px`;
+      const top = await page.$$eval("#dlg h3 > *, #dlg .head-copy button", (els) => els.map((e) => e.getBoundingClientRect()).map((r) => r.top + r.height / 2));
+      assert.ok(Math.max(...top) - Math.min(...top) < 2, `${at}: the head is one row`);
+      const foot = await page.$$eval("#dlg .edit-foot button", (els) => els.map((e) => e.getBoundingClientRect().top));
+      assert.equal(foot.length, 3, at);
+      assert.equal(new Set(foot).size, 1, `${at}: one row`);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  });
 });

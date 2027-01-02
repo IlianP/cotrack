@@ -64,6 +64,8 @@ Developer notes moved out of `CLAUDE.md` (A174): overview, quick access, board l
   (always set) share the first pair, then source (nearly always set, full width), waiting on | due
   (mostly both empty – D42), labels | also in (D48); a pair with both empty keeps its two columns on phones too. Nothing moves or reorders.
   The short form (`short`) is called "Kurz"/"Short" in the UI, not "label" (that is D48), and sits right below the title (A185).
+- Head and foot of the edit dialog (A186): reference + title and the link to the item are copied by two icons at the top right
+  (`.head-copy`); the foot (`.edit-foot`) holds only delete, cancel and save, so that they share one row on every phone.
 - Web app version (A124): the worker hashes `src/ui.html` (`UI_VERSION`, `fnv1a`) and writes it into the page (placeholder in
   `const UI_VERSION` in `src/ui.html` – keep exactly one occurrence). `json()`/`plain()` send it as `x-cotrack-ui`; `api()` in the
   page sends its own and calls `uiOutdated` on a mismatch (reloads when no dialog is open and nothing is typed, at most once a
